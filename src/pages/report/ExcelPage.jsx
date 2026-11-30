@@ -1,0 +1,155 @@
+import { useRef, useState } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
+import { exportRowsToXlsx, readXlsxRows } from '../../lib/export/excel.js';
+import { notify } from '../../lib/core/toast.js';
+
+/**
+ * นำเข้า/ส่งออก Excel (admin และหัวหน้าคลัง)
+ * ส่งออก: สินค้า, ยอดคงเหลือ, ความเคลื่อนไหวตามช่วงวันที่
+ * นำเข้า: แก้ไขจุดขั้นต่ำ/ชื่อ/หน่วยของสินค้าที่มีอยู่ (อ้างรหัสสินค้า) และนำเข้ายอดนับ (ปรับยอดผ่าน adjust_stock)
+ * ทุกการนำเข้าแสดงตัวอย่างก่อนยืนยัน ไม่เขียนข้อมูลจนกว่าผู้ใช้กดยืนยัน
+ */
+const num = (v) => Number(v || 0);
+const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `x-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+const HEAD_PARTS = ['รหัส', 'ชื่อสินค้า', 'ประเภทหลัก', 'หน่วย', 'จุดขั้นต่ำ'];
+
+export default function ExcelPage() {
+  const [busy, setBusy] = useState('');
+  const partsInputRef = useRef(null);
+  const countInputRef = useRef(null);
+  const [error, setError] = useState('');
+  const [from, setFrom] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [preview, setPreview] = useState(null); // { kind, rows: [...], warehouseId }
+  const [warehouses, setWarehouses] = useState(null);
+  const [whId, setWhId] = useState('');
+
+  const run = async (label, fn) => { setBusy(label); setError(''); try { await fn(); } catch (e) { setError(`${label}ไม่สำเร็จ: ${e?.message || e}`); } finally { setBusy(''); } };
+
+  const exportParts = () => run('ส่งออกสินค้า', async () => {
+    const parts = await loadAllActiveParts();
+    await exportRowsToXlsx('parts', 'สินค้า', [HEAD_PARTS, ...parts.map((p) => [p.part_code, p.part_name, getCategoryCode(p), p.unit || '', num(p.min_stock)])]);
+  });
+
+  const exportBalances = () => run('ส่งออกยอดคงเหลือ', async () => {
+    const [parts, wh] = await Promise.all([loadAllActiveParts(), supabase.from('warehouses').select('id, name')]);
+    const wName = new Map((wh.data ?? []).map((w) => [w.id, w.name]));
+    const pMap = new Map(parts.map((p) => [p.id, p]));
+    const out = [['รหัส', 'ชื่อสินค้า', 'คลัง', 'หน่วย', 'คงเหลือ', 'จอง', 'พร้อมเบิก']];
+    for (let f = 0; f < 50000; f += 1000) {
+      const { data, error: err } = await supabase.from('stock_balances').select('part_id, warehouse_id, quantity_on_hand, quantity_reserved').range(f, f + 999);
+      if (err) throw err;
+      for (const b of data ?? []) { const p = pMap.get(b.part_id); if (p) out.push([p.part_code, p.part_name, wName.get(b.warehouse_id) || '', p.unit || '', num(b.quantity_on_hand), num(b.quantity_reserved), num(b.quantity_on_hand) - num(b.quantity_reserved)]); }
+      if ((data ?? []).length < 1000) break;
+    }
+    await exportRowsToXlsx('balances', 'ยอดคงเหลือ', out);
+  });
+
+  const exportMovements = () => run('ส่งออกความเคลื่อนไหว', async () => {
+    const parts = await loadAllActiveParts();
+    const pMap = new Map(parts.map((p) => [p.id, p]));
+    const out = [['วันที่', 'รหัส', 'ชื่อสินค้า', 'ประเภทรายการ', 'จำนวน(+/-)', 'อ้างอิง']];
+    const startIso = `${from}T00:00:00+07:00`; const endIso = `${to}T23:59:59+07:00`;
+    for (let f = 0; f < 100000; f += 1000) {
+      const { data, error: err } = await supabase.from('stock_transactions').select('*').gte('created_at', startIso).lte('created_at', endIso).order('created_at').range(f, f + 999);
+      if (err) throw err;
+      for (const r of data ?? []) { const p = pMap.get(r.part_id); out.push([new Date(r.created_at).toLocaleString('th-TH'), p?.part_code || '', p?.part_name || '', r.transaction_type || '', num(r.quantity_delta), r.reference_no || r.reference_id || '']); }
+      if ((data ?? []).length < 1000) break;
+    }
+    await exportRowsToXlsx(`movements-${from}_${to}`, 'ความเคลื่อนไหว', out);
+  });
+
+  const downloadTemplate = (kind) => exportRowsToXlsx(kind === 'parts' ? 'template-parts' : 'template-count', 'แม่แบบ',
+    kind === 'parts' ? [HEAD_PARTS, ['A-001', 'ตัวอย่างสินค้า', 'A', 'ชิ้น', 10]] : [['รหัส', 'จำนวนที่นับได้'], ['A-001', 25]]);
+
+  async function pickFile(kind, file) {
+    if (!file) return;
+    await run('อ่านไฟล์', async () => {
+      const raw = await readXlsxRows(file);
+      const parts = await loadAllActiveParts();
+      const byCode = new Map(parts.map((p) => [String(p.part_code).trim().toLowerCase(), p]));
+      const body = raw.slice(1).filter((r) => String(r[0] ?? '').trim());
+      if (kind === 'parts') {
+        const rows = body.map((r) => {
+          const p = byCode.get(String(r[0]).trim().toLowerCase());
+          const min = r[4] === '' || r[4] == null ? null : Number(r[4]);
+          const problem = !p ? 'ไม่พบรหัสสินค้านี้ (นำเข้าได้เฉพาะสินค้าที่มีอยู่)' : min != null && (Number.isNaN(min) || min < 0) ? 'จุดขั้นต่ำไม่ถูกต้อง' : '';
+          return { code: String(r[0]).trim(), part: p, name: String(r[1] ?? '').trim(), unit: String(r[3] ?? '').trim(), min, problem };
+        });
+        setPreview({ kind, rows });
+      } else {
+        if (!warehouses) { const { data } = await supabase.from('warehouses').select('id, name').order('name'); setWarehouses(data ?? []); if ((data ?? []).length === 1) setWhId(data[0].id); }
+        const rows = body.map((r) => {
+          const p = byCode.get(String(r[0]).trim().toLowerCase()); const qty = Number(r[1]);
+          return { code: String(r[0]).trim(), part: p, qty, key: uid(), problem: !p ? 'ไม่พบรหัสสินค้า' : Number.isNaN(qty) || qty < 0 ? 'จำนวนไม่ถูกต้อง' : '' };
+        });
+        setPreview({ kind, rows });
+      }
+    });
+  }
+
+  async function commit() {
+    if (!preview) return;
+    const good = preview.rows.filter((r) => !r.problem);
+    if (!good.length) { setError('ไม่มีแถวที่นำเข้าได้'); return; }
+    if (preview.kind === 'count' && !whId) { setError('กรุณาเลือกคลัง'); return; }
+    if (!window.confirm(`ยืนยันนำเข้า ${good.length} แถว?`)) return;
+    await run('นำเข้า', async () => {
+      let ok = 0; const fails = [];
+      for (const r of good) {
+        let err;
+        if (preview.kind === 'parts') {
+          const patch = {}; if (r.name) patch.part_name = r.name; if (r.unit) patch.unit = r.unit; if (r.min != null) patch.min_stock = r.min;
+          if (!Object.keys(patch).length) continue;
+          ({ error: err } = await supabase.from('parts').update(patch).eq('id', r.part.id));
+        } else {
+          ({ error: err } = await supabase.rpc('adjust_stock', { p_part_id: r.part.id, p_warehouse_id: whId, p_mode: 'adjust', p_quantity: r.qty, p_reference_no: 'นำเข้า Excel', p_note: 'ปรับยอดจากไฟล์ Excel', p_idempotency_key: r.key }));
+        }
+        if (err) fails.push(`${r.code}: ${err.message}`); else ok += 1;
+      }
+      notify.success(`นำเข้าสำเร็จ ${ok} แถว`);
+      if (fails.length) setError(`ไม่สำเร็จ ${fails.length} แถว: ${fails.slice(0, 5).join(' | ')}`); else setPreview(null);
+    });
+  }
+
+  const btn = (label, fn, key) => <button type="button" className="refresh-button" disabled={Boolean(busy)} onClick={fn} key={key || label}>{busy === label ? 'กำลังทำงาน...' : label}</button>;
+
+  return (
+    <section className="parts-panel">
+      <div className="parts-heading"><div><h3>นำเข้า / ส่งออก Excel</h3><p className="description">ส่งออกสินค้า ยอดคงเหลือ และความเคลื่อนไหว หรือนำเข้าจุดขั้นต่ำและยอดนับจากไฟล์ .xlsx</p></div></div>
+      {error && <p className="error-message" role="alert">{error}</p>}
+      <h4>ส่งออก</h4>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {btn('ส่งออกสินค้า', exportParts)}{btn('ส่งออกยอดคงเหลือ', exportBalances)}
+        <input type="date" className="search-input" style={{ width: 'auto', minHeight: 40, margin: 0, padding: '0 12px' }} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="ตั้งแต่วันที่" /> ถึง <input type="date" className="search-input" style={{ width: 'auto', minHeight: 40, margin: 0, padding: '0 12px' }} value={to} onChange={(e) => setTo(e.target.value)} aria-label="ถึงวันที่" />
+        {btn('ส่งออกความเคลื่อนไหว', exportMovements)}
+      </div>
+      <h4 style={{ marginTop: 22 }}>นำเข้า</h4>
+      <div style={{ display: 'grid', gap: 16, maxWidth: 640 }}>
+        {[
+          { kind: 'parts', ref: partsInputRef, title: 'แก้ไขสินค้าที่มีอยู่ (ชื่อ / หน่วย / จุดขั้นต่ำ)' },
+          { kind: 'count', ref: countInputRef, title: 'ยอดนับสต็อก (ปรับยอดให้ตรงไฟล์)' },
+        ].map(({ kind, ref, title }) => (
+          <div key={kind} style={{ display: 'grid', gap: 8 }}>
+            <span>{title}</span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input ref={ref} type="file" accept=".xlsx" hidden onChange={(e) => { pickFile(kind, e.target.files?.[0]); e.target.value = ''; }} />
+              <button type="button" className="refresh-button" disabled={Boolean(busy)} onClick={() => ref.current?.click()}>เลือกไฟล์ .xlsx</button>
+              <button type="button" className="refresh-button" disabled={Boolean(busy)} onClick={() => downloadTemplate(kind)}>ดาวน์โหลดแม่แบบ</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {preview && (
+        <div style={{ marginTop: 18 }}>
+          <h4>ตัวอย่างก่อนนำเข้า ({preview.rows.filter((r) => !r.problem).length} ใช้ได้ / {preview.rows.filter((r) => r.problem).length} มีปัญหา)</h4>
+          {preview.kind === 'count' && <label>คลัง <select value={whId} onChange={(e) => setWhId(e.target.value)}><option value="">-- เลือกคลัง --</option>{(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}
+          <div className="table-wrap"><table className="parts-table"><thead><tr><th>รหัส</th><th>{preview.kind === 'parts' ? 'ชื่อ/หน่วย/ขั้นต่ำ ใหม่' : 'จำนวนที่นับ'}</th><th>สถานะ</th></tr></thead>
+            <tbody>{preview.rows.slice(0, 200).map((r, i) => <tr key={i}><td>{r.code}</td><td>{preview.kind === 'parts' ? `${r.name || '-'} / ${r.unit || '-'} / ${r.min ?? '-'}` : r.qty}</td><td style={{ color: r.problem ? '#b91c1c' : '#047857' }}>{r.problem || 'พร้อมนำเข้า'}</td></tr>)}</tbody></table></div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{btn('นำเข้า', commit)}<button type="button" className="refresh-button" onClick={() => setPreview(null)}>ยกเลิก</button></div>
+        </div>
+      )}
+    </section>
+  );
+}

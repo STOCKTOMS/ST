@@ -1,0 +1,26 @@
+node_modules
+dist
+
+# ค่าลับ / ค่าตั้งค่าเครื่อง: ห้าม commit (เก็บเฉพาะ .env.example ที่ไม่มีค่าจริง)
+.env
+.env.*
+!.env.example
+*.download
+.dev.vars
+.wrangler
+.DS_Store
+*.log
+
+# สำรองฐานข้อมูล / ข้อมูลพนักงานจริง: ห้ามขึ้น git
+backup-*.sql
+*.dump
+private/
+
+# ไฟล์ที่เกิดจากการแพตช์ที่ไม่สำเร็จ
+*.rej
+*.orig
+
+schema.sql
+data.sql
+auth_data.sql
+*_errors.log

@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
+import { notify } from '../../lib/core/toast.js';
+import { exportRowsToXlsx } from '../../lib/export/excel.js';
+import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
+
+/**
+ * นับสต็อกประจำงวด (Cycle count) ผ่านมือถือ
+ * 1) เลือกคลัง (และประเภทหลักถ้าต้องการนับเป็นโซน)  2) สแกน/ค้นหาสินค้า -> กรอกจำนวนที่นับได้
+ * 3) ดูสรุปส่วนต่าง  4) ยืนยันปรับยอด (เรียก adjust_stock ทีละรายการ ที่มีส่วนต่าง)
+ * ข้อมูลที่นับค้างไว้เก็บในเครื่อง (localStorage) กันเน็ตหลุด/ปิดหน้า
+ */
+const num = (v) => Number(v || 0);
+const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
+const storeKey = (wh) => `toms-cycle-count:${wh}`;
+const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `cc-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+function readDraft(wh) {
+  try { return JSON.parse(localStorage.getItem(storeKey(wh)) || 'null'); } catch { return null; }
+}
+
+export default function CycleCountPage({ openPage }) {
+  const [parts, setParts] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+  const [warehouseId, setWarehouseId] = useState('');
+  const [system, setSystem] = useState(new Map()); // part_id -> ยอดในระบบ
+  const [counts, setCounts] = useState({}); // part_id -> { qty, key }
+  // ชื่องวด: ค่าเริ่มต้นเป็น "นับสต็อก <วันที่วันนี้ตามเวลาเครื่อง>" อัตโนมัติ — เก็บเฉพาะชื่อที่ผู้ใช้พิมพ์เองเท่านั้น
+  const [customSession, setSession] = useState(null);
+  const session = customSession ?? `นับสต็อก ${new Date().toLocaleDateString('en-CA')}`;
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadAllActiveParts(), supabase.from('warehouses').select('id, name').order('name')])
+      .then(([p, w]) => {
+        if (!active) return;
+        setParts(p);
+        const list = w.data ?? [];
+        setWarehouses(list);
+        if (list.length === 1) setWarehouseId(list[0].id);
+      })
+      .catch((e) => active && setError(`โหลดข้อมูลไม่สำเร็จ: ${e?.message || e}`))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, []);
+
+  const loadSystem = useCallback(async (wh) => {
+    if (!wh) return;
+    const map = new Map();
+    for (let from = 0; from < 50000; from += 1000) {
+      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', wh).range(from, from + 999);
+      if (err) { setError(`โหลดยอดในระบบไม่สำเร็จ: ${err.message}`); return; }
+      for (const b of data ?? []) map.set(b.part_id, (map.get(b.part_id) || 0) + num(b.quantity_on_hand));
+      if ((data ?? []).length < 1000) break;
+    }
+    setSystem(map);
+  }, []);
+
+  useEffect(() => {
+    if (!warehouseId) return;
+     
+    loadSystem(warehouseId);
+    const d = readDraft(warehouseId);
+    setCounts(d?.counts || {});
+    // ฉบับเก่าที่เป็นชื่ออัตโนมัติ (นับสต็อก YYYY-MM-DD) ไม่กู้คืน เพื่อให้เป็นวันที่ปัจจุบันเสมอ
+    setSession(d?.session && !/^นับสต็อก \d{4}-\d{2}-\d{2}$/.test(d.session) ? d.session : null);
+  }, [warehouseId, loadSystem]);
+
+  useEffect(() => {
+    if (!warehouseId) return;
+    try { localStorage.setItem(storeKey(warehouseId), JSON.stringify({ counts, session: customSession })); } catch { /* เต็ม/ปิดไว้ ข้ามได้ */ }
+  }, [counts, customSession, warehouseId]);
+
+  const categories = useMemo(() => [...new Set(parts.map(getCategoryCode).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th', { numeric: true })), [parts]);
+  const byCode = useMemo(() => new Map(parts.map((p) => [String(p.part_code).toLowerCase(), p])), [parts]);
+
+  const setQty = (partId, value) => setCounts((c) => {
+    const next = { ...c };
+    if (value === '' || value == null) delete next[partId];
+    else next[partId] = { qty: value, key: c[partId]?.key || uid() };
+    return next;
+  });
+
+  function onScan(code) {
+    const p = byCode.get(String(code).trim().toLowerCase());
+    if (!p) { notify.error?.(`ไม่พบสินค้ารหัส ${code}`); setSearch(code); return; }
+    setSearch(p.part_code);
+    setCounts((c) => (c[p.id] ? c : { ...c, [p.id]: { qty: '', key: uid() } }));
+    setTimeout(() => document.getElementById(`cc-${p.id}`)?.focus(), 50);
+  }
+
+  const list = useMemo(() => {
+    const t = search.trim().toLowerCase();
+    return parts.filter((p) => (!category || getCategoryCode(p) === category) && (!t || `${p.part_code} ${p.part_name}`.toLowerCase().includes(t))).slice(0, 80);
+  }, [parts, category, search]);
+
+  const counted = useMemo(() => parts
+    .filter((p) => counts[p.id] && counts[p.id].qty !== '' && !Number.isNaN(Number(counts[p.id].qty)))
+    .map((p) => {
+      const sys = system.get(p.id) || 0;
+      const qty = Number(counts[p.id].qty);
+      return { p, sys, qty, diff: qty - sys, key: counts[p.id].key };
+    }), [parts, counts, system]);
+  const diffs = counted.filter((r) => r.diff !== 0);
+
+  async function commit() {
+    if (!diffs.length) { setError('ไม่มีรายการที่ยอดต่างจากระบบ'); return; }
+    if (!window.confirm(`ยืนยันปรับยอด ${diffs.length} รายการ จากการนับ "${session}" ?`)) return;
+    setBusy(true); setError(''); setResult(null);
+    const ok = []; const fail = [];
+    for (const r of diffs) {
+      const { error: err } = await supabase.rpc('adjust_stock', {
+        p_part_id: r.p.id, p_warehouse_id: warehouseId, p_mode: 'adjust', p_quantity: r.qty,
+        p_reference_no: session, p_note: `นับสต็อกประจำงวด: ${session} (ระบบ ${fmt(r.sys)} → นับได้ ${fmt(r.qty)})`,
+        p_idempotency_key: r.key, // กดซ้ำ/ส่งซ้ำไม่ทำให้ปรับสองรอบ
+      });
+      if (err) fail.push({ ...r, message: err.message }); else ok.push(r);
+    }
+    setBusy(false);
+    setResult({ ok: ok.length, fail });
+    if (ok.length) {
+      setCounts((c) => { const n = { ...c }; ok.forEach((r) => delete n[r.p.id]); return n; });
+      loadSystem(warehouseId);
+      notify.success(`ปรับยอดสำเร็จ ${ok.length} รายการ`);
+    }
+  }
+
+  const exportSummary = () => exportRowsToXlsx('cycle-count', 'สรุปการนับ', [
+    ['รหัส', 'ชื่อสินค้า', 'หน่วย', 'ยอดในระบบ', 'นับได้', 'ส่วนต่าง'],
+    ...counted.map((r) => [r.p.part_code, r.p.part_name, r.p.unit || '', r.sys, r.qty, r.diff]),
+  ]);
+
+  return (
+    <section className="parts-panel">
+      <style>{`
+        .cc-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 12px; }
+        .cc-grid label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: #3b5273; }
+        .cc-grid input, .cc-grid select { min-height: 40px; padding: 8px 12px; border: 1.5px solid #c9d7e8; border-radius: 10px; font: inherit; }
+        .cc-item { display: grid; grid-template-columns: 1fr 110px; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #dbe6f3; border-radius: 14px; background: #fff; margin-bottom: 8px; }
+        .cc-item input { min-height: 46px; font-size: 18px; text-align: right; padding: 0 10px; border: 1.5px solid #c9d7e8; border-radius: 12px; }
+        .cc-item small { color: #667487; } .cc-diff-pos { color: #047857; font-weight: 700; } .cc-diff-neg { color: #b91c1c; font-weight: 700; }
+        .cc-sum { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #dbe6f3; padding: 10px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      `}</style>
+      <div className="parts-heading"><div><h3>นับสต็อกประจำงวด</h3><p className="description">สแกนหรือค้นหาสินค้า กรอกจำนวนที่นับได้จริง แล้วดูส่วนต่างก่อนยืนยันปรับยอด — บันทึกค้างไว้ในเครื่องอัตโนมัติ</p></div></div>
+      {error && <p className="error-message" role="alert">{error}</p>}
+      <div className="cc-grid">
+        <label>คลัง<select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={loading}><option value="">-- เลือกคลัง --</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+        <label>ชื่องวดการนับ<input value={session} onChange={(e) => setSession(e.target.value)} /></label>
+        <label>ประเภทหลัก (โซนที่นับ)<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">ทุกประเภท</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>ค้นหา / สแกน<div style={{ display: 'flex', gap: 6 }}><input style={{ flex: 1, minWidth: 0 }} type="search" value={search} onChange={(e) => setSearch(e.target.value)} /><ScanButton continuous onDetected={onScan} label="" /></div></label>
+      </div>
+
+      {!warehouseId ? <p className="empty-state">เลือกคลังก่อนเริ่มนับ</p> : (
+        <>
+          {list.map((p) => {
+            const sys = system.get(p.id) || 0; const c = counts[p.id]; const diff = c && c.qty !== '' ? Number(c.qty) - sys : null;
+            return (
+              <div className="cc-item" key={p.id}>
+                <div><b>{p.part_code}</b> {p.part_name}<br /><small>ในระบบ {fmt(sys)} {p.unit || ''}{diff != null && diff !== 0 && <> · <span className={diff > 0 ? 'cc-diff-pos' : 'cc-diff-neg'}>ต่าง {diff > 0 ? '+' : ''}{fmt(diff)}</span></>}</small></div>
+                <input id={`cc-${p.id}`} type="number" inputMode="decimal" min="0" step="any" placeholder="นับได้" value={c?.qty ?? ''} onChange={(e) => setQty(p.id, e.target.value)} />
+              </div>
+            );
+          })}
+          <div className="cc-sum">
+            <span>นับแล้ว <b>{counted.length}</b> · ต่างจากระบบ <b>{diffs.length}</b> รายการ</span>
+            <button type="button" className="refresh-button" onClick={exportSummary} disabled={!counted.length}>ส่งออกสรุป Excel</button>
+            <button type="button" className="refresh-button" onClick={commit} disabled={busy || !diffs.length}>{busy ? 'กำลังบันทึก...' : `ยืนยันปรับยอด (${diffs.length})`}</button>
+            <button type="button" className="refresh-button" onClick={() => openPage?.('stock-adjust')}>ไปหน้ารับเข้า/ปรับยอด</button>
+          </div>
+          {diffs.length > 0 && (
+            <div className="table-wrap"><table className="parts-table"><thead><tr><th>รหัส</th><th>ชื่อ</th><th className="num">ระบบ</th><th className="num">นับได้</th><th className="num">ต่าง</th></tr></thead>
+              <tbody>{diffs.map((r) => <tr key={r.p.id}><td>{r.p.part_code}</td><td>{r.p.part_name}</td><td className="num">{fmt(r.sys)}</td><td className="num">{fmt(r.qty)}</td><td className={`num ${r.diff > 0 ? 'cc-diff-pos' : 'cc-diff-neg'}`}>{r.diff > 0 ? '+' : ''}{fmt(r.diff)}</td></tr>)}</tbody></table></div>
+          )}
+          {result && <p role="status">สำเร็จ {result.ok} รายการ{result.fail.length > 0 && <> · ไม่สำเร็จ {result.fail.length}: {result.fail.map((f) => `${f.p.part_code} (${f.message})`).join(', ')}</>}</p>}
+        </>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,677 @@
+import Icon from '../../components/common/Icon.jsx';
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
+import { thaiPartName, matchesPart } from '../../lib/stock/partSearch.js';
+
+const DATA_BATCH_SIZE = 1000;
+const CATEGORY_COLUMN = 'ประเภทหลัก';
+const NO_CATEGORY = 'ไม่ระบุประเภท';
+
+function errorText(error) {
+  return error?.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่';
+}
+
+async function loadAllActiveParts() {
+  const all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('parts')
+      .select(`id, part_code, part_name, unit, min_stock, "${CATEGORY_COLUMN}"`)
+      .eq('is_active', true)
+      .order('part_code', { ascending: true })
+      .range(from, from + DATA_BATCH_SIZE - 1);
+    if (error) throw error;
+    const batch = data ?? [];
+    all.push(...batch);
+    if (batch.length < DATA_BATCH_SIZE) break;
+    from += DATA_BATCH_SIZE;
+  }
+  return all;
+}
+
+function categoryOf(part) {
+  return String(part?.[CATEGORY_COLUMN] ?? '').trim() || NO_CATEGORY;
+}
+
+// อนุญาตเฉพาะตัวเลข และทศนิยมไม่เกิน 2 ตำแหน่ง
+function sanitizeQuantity(raw) {
+  let value = String(raw).replace(/,/g, '.').replace(/[^0-9.]/g, '');
+  const firstDot = value.indexOf('.');
+  if (firstDot !== -1) {
+    value =
+      value.slice(0, firstDot + 1) +
+      value.slice(firstDot + 1).replace(/\./g, '').slice(0, 2);
+  }
+  return value;
+}
+
+function parseQuantity(text) {
+  if (!/^\d+(\.\d{1,2})?$/.test(String(text).trim())) return null;
+  const number = Math.round(Number(text) * 100) / 100;
+  return number > 0 ? number : null;
+}
+
+const box = { padding: 16, border: '1px solid #dbe3ee', borderRadius: 10, background: '#fff' };
+const input = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '10px 12px',
+  border: '1px solid #cbd5e1',
+  borderRadius: 8,
+  font: 'inherit',
+  background: '#fff',
+};
+const label = { display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, color: '#334155' };
+const required = <span style={{ color: '#b91c1c' }}>*</span>;
+
+/** ข้อความยอดคงเหลือของสินค้า เช่น "คงเหลือ 12 ชิ้น · พร้อมเบิก 10 ชิ้น" (พร้อมเบิก = คงเหลือ − ที่ถูกจอง) */
+function stockSummary(part) {
+  const onHand = Number(part?.stock?.onHand || 0);
+  const available = Math.max(0, onHand - Number(part?.stock?.reserved || 0));
+  const unit = part?.unit || 'ชิ้น';
+  const fmt = (n) => n.toLocaleString('th-TH');
+  return { onHand, available, text: `คงเหลือ ${fmt(onHand)} ${unit} · พร้อมเบิก ${fmt(available)} ${unit}` };
+}
+
+export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
+  // ข้อมูลที่กำหนดอัตโนมัติ (ไม่แสดงในฟอร์ม)
+  const [, setProfile] = useState(null);
+  const [departmentId, setDepartmentId] = useState('');
+  const [authorizedDepartments, setAuthorizedDepartments] = useState([]);
+  const [warehouseId, setWarehouseId] = useState('');
+  const [createdRequest, setCreatedRequest] = useState(null); // { id, request_no } ใบเบิกที่เพิ่งส่ง
+  const [exporting, setExporting] = useState(false);
+
+  // ข้อมูลงาน
+  const [jobName, setJobName] = useState('');
+  const [jobNo, setJobNo] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [otherReason, setOtherReason] = useState('');
+
+  // เลือกสินค้า
+  const [parts, setParts] = useState([]);
+  const [category, setCategory] = useState('');
+  const [partId, setPartId] = useState('');
+  const [partSearch, setPartSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [quantityText, setQuantityText] = useState('');
+  const [items, setItems] = useState([]); // { part, description(auto), extra, quantity, note }
+
+  const [initLoading, setInitLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [pageError, setPageError] = useState('');
+  const [pageMessage, setPageMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data: auth, error: authError } = await supabase.auth.getUser();
+        if (authError || !auth?.user) throw new Error('กรุณาเข้าสู่ระบบใหม่');
+
+        const [profileResult, warehouseResult, allParts, stockMap, accessResult] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('user_id, full_name, position, department_id')
+            .eq('user_id', auth.user.id)
+            .maybeSingle(),
+          supabase
+            .from('warehouses')
+            .select('id, name, code')
+            .order('name', { ascending: true })
+            .limit(1),
+          loadAllActiveParts(),
+          (async () => {
+            const map = {};
+            for (let from = 0; ; from += DATA_BATCH_SIZE) {
+              const { data, error } = await supabase.from('stock_balances').select('part_id, quantity_on_hand, quantity_reserved').range(from, from + DATA_BATCH_SIZE - 1);
+              if (error) throw error;
+              for (const row of data || []) {
+                const cur = map[row.part_id] || { onHand: 0, reserved: 0 };
+                cur.onHand += Number(row.quantity_on_hand || 0);
+                cur.reserved += Number(row.quantity_reserved || 0);
+                map[row.part_id] = cur;
+              }
+              if ((data || []).length < DATA_BATCH_SIZE) break;
+            }
+            return map;
+          })(),
+          supabase
+            .from('employee_department_access')
+            .select('department_id, departments(id, name, is_active)')
+            .eq('user_id', auth.user.id),
+        ]);
+        if (profileResult.error) throw profileResult.error;
+        if (warehouseResult.error) throw warehouseResult.error;
+        if (!active) return;
+
+        const prof = profileResult.data;
+        if (!prof) throw new Error('ไม่พบข้อมูลโปรไฟล์ผู้ใช้งาน');
+        if (accessResult.error) throw accessResult.error;
+        const accessDepartments = (accessResult.data || [])
+          .map((row) => row.departments)
+          .filter((department) => department && department.is_active);
+        // รองรับข้อมูลเดิม: ถ้ายังไม่มีแถวในตารางสิทธิ์ ให้ใช้แผนกหลักจาก profiles
+        let availableDepartments = accessDepartments;
+        if (!availableDepartments.length && prof.department_id) {
+          const { data: primaryDepartment, error: primaryDepartmentError } = await supabase
+            .from('departments').select('id, name, is_active').eq('id', prof.department_id).eq('is_active', true).maybeSingle();
+          if (primaryDepartmentError) throw primaryDepartmentError;
+          if (primaryDepartment) availableDepartments = [primaryDepartment];
+        }
+        if (!availableDepartments.length) {
+          throw new Error('บัญชีของคุณยังไม่ได้รับสิทธิ์แผนก กรุณาติดต่อผู้ดูแลระบบ');
+        }
+        const wh = warehouseResult.data?.[0];
+        if (!wh) throw new Error('ไม่พบข้อมูลคลังสินค้า หรือไม่มีสิทธิ์อ่านตาราง warehouses');
+
+        setProfile(prof);
+        setAuthorizedDepartments(availableDepartments);
+        setDepartmentId(availableDepartments[0].id);
+        setWarehouseId(wh.id);
+        setParts(allParts.map((part) => ({ ...part, stock: stockMap[part.id] || { onHand: 0, reserved: 0 } })));
+
+      } catch (error) {
+        console.error('Init create request error:', error);
+        if (active) setPageError(errorText(error));
+      } finally {
+        if (active) setInitLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categories = useMemo(() => {
+    const set = new Set(parts.map(categoryOf));
+    return [...set].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+  }, [parts]);
+
+  const partsInCategory = useMemo(
+    () => (category ? parts.filter((part) => categoryOf(part) === category) : []),
+    [parts, category]
+  );
+
+  // ค้นหาสินค้าด้วยการพิมพ์ (รหัส / ชื่อ / ประเภทหลัก) จากสินค้าทั้งหมด ไม่ต้องเลือกประเภทก่อน
+  const searchResults = useMemo(() => {
+    if (!partSearch.trim()) return [];
+    return parts.filter((part) => matchesPart(part, partSearch)).slice(0, 50);
+  }, [parts, partSearch]);
+
+  const pickFromSearch = (part) => {
+    setCategory(categoryOf(part));
+    setPartId(part.id);
+    setPartSearch('');
+    setSearchOpen(false);
+  };
+
+  const selectedPart = useMemo(
+    () => parts.find((part) => part.id === partId) || null,
+    [parts, partId]
+  );
+
+  const addItem = () => {
+    setPageError('');
+    setPageMessage('');
+    if (!category) return setPageError('กรุณาเลือกประเภทหลักก่อน');
+    if (!selectedPart) return setPageError('กรุณาเลือกรายการสินค้า');
+
+    const quantity = parseQuantity(quantityText);
+    if (quantity === null) {
+      return setPageError('กรุณาระบุจำนวนเป็นตัวเลขมากกว่า 0 (ทศนิยมไม่เกิน 2 ตำแหน่ง)');
+    }
+
+    setItems((current) => {
+      const existing = current.find((row) => row.part.id === selectedPart.id);
+      if (existing) {
+        return current.map((row) =>
+          row.part.id === selectedPart.id
+            ? { ...row, quantity: String(Math.round((Number(row.quantity) + quantity) * 100) / 100) }
+            : row
+        );
+      }
+      return [
+        ...current,
+        { part: selectedPart, description: selectedPart.part_name || '', extra: '', quantity: String(quantity), note: '' },
+      ];
+    });
+    setPartId('');
+    setQuantityText('');
+  };
+
+  const updateItem = (id, patch) =>
+    setItems((current) => current.map((row) => (row.part.id === id ? { ...row, ...patch } : row)));
+
+  const removeItem = (id) => setItems((current) => current.filter((row) => row.part.id !== id));
+
+  const resetForm = () => {
+    setItems([]);
+    setJobName('');
+    setJobNo('');
+    setCustomerName('');
+    setOtherReason('');
+    setCategory('');
+    setPartId('');
+    setPartSearch('');
+    setQuantityText('');
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setPageError('');
+    setPageMessage('');
+    setCreatedRequest(null);
+
+    if (!departmentId || !warehouseId) return setPageError('ไม่พบแผนกหรือคลังของผู้ใช้');
+    if (!jobName.trim()) return setPageError('กรุณาระบุชื่องาน');
+    if (!jobNo.trim()) return setPageError('กรุณาระบุเลขที่งาน');
+    if (!customerName.trim()) return setPageError('กรุณาระบุชื่อลูกค้า');
+    if (items.length === 0) return setPageError('กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ');
+
+    const payload = [];
+    for (const row of items) {
+      const quantity = parseQuantity(row.quantity);
+      if (quantity === null) {
+        return setPageError(
+          `จำนวนเบิกของ ${row.part.part_code} ต้องเป็นตัวเลขมากกว่า 0 (ทศนิยมไม่เกิน 2 ตำแหน่ง)`
+        );
+      }
+      payload.push({
+        part_id: row.part.id,
+        description:
+          [row.description || row.part.part_name, row.extra.trim()]
+            .filter(Boolean)
+            .join(' — ') || null,
+        quantity_requested: quantity,
+        note: row.note.trim() || null,
+      });
+    }
+
+    if (
+      !window.confirm(
+        `ยืนยันส่งใบเบิก ${payload.length} รายการ เพื่อขออนุมัติหรือไม่?\nการส่งใบเบิกจะยังไม่ตัดสต็อก`
+      )
+    ) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('create_stock_request', {
+        p_department_id: departmentId,
+        p_warehouse_id: warehouseId,
+        p_job_name: jobName.trim(),
+        p_job_no: jobNo.trim(),
+        p_customer_name: customerName.trim(),
+        p_other_reason: otherReason.trim() || null,
+        p_items: payload,
+      });
+      if (error) throw error;
+
+      const result = Array.isArray(data) ? data[0] : data;
+      setPageMessage(`ส่งใบเบิกสำเร็จ เลขที่ ${result?.request_no || '—'} (รอหัวหน้าแผนกอนุมัติ)`);
+      setCreatedRequest({ id: result?.id || result?.request_id || null, request_no: result?.request_no || '' });
+      resetForm();
+      if (onCreated) onCreated(result);
+    } catch (error) {
+      console.error('Create stock request error:', error);
+      setPageError(errorText(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // บันทึกเป็นฉบับร่าง: ยังไม่ส่งอนุมัติ ไม่ตัดสต็อก ชื่องาน/เลขที่งาน/ลูกค้าเว้นว่างได้ (ต้องครบตอนส่งขออนุมัติ)
+  const saveDraft = async () => {
+    if (submitting) return;
+    setPageError('');
+    setPageMessage('');
+    setCreatedRequest(null);
+
+    if (!departmentId || !warehouseId) return setPageError('ไม่พบแผนกหรือคลังของผู้ใช้');
+    if (items.length === 0) return setPageError('กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ');
+
+    const payload = [];
+    for (const row of items) {
+      const quantity = parseQuantity(row.quantity);
+      if (quantity === null) {
+        return setPageError(
+          `จำนวนเบิกของ ${row.part.part_code} ต้องเป็นตัวเลขมากกว่า 0 (ทศนิยมไม่เกิน 2 ตำแหน่ง)`
+        );
+      }
+      payload.push({
+        part_id: row.part.id,
+        description:
+          [row.description || row.part.part_name, row.extra.trim()]
+            .filter(Boolean)
+            .join(' — ') || null,
+        quantity_requested: quantity,
+        note: row.note.trim() || null,
+      });
+    }
+
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('create_stock_request_draft', {
+        p_department_id: departmentId,
+        p_warehouse_id: warehouseId,
+        p_job_name: jobName.trim() || null,
+        p_job_no: jobNo.trim() || null,
+        p_customer_name: customerName.trim() || null,
+        p_other_reason: otherReason.trim() || null,
+        p_items: payload,
+      });
+      if (error) throw error;
+
+      const result = Array.isArray(data) ? data[0] : data;
+      setPageMessage(
+        `บันทึกฉบับร่างสำเร็จ เลขที่ ${result?.request_no || '—'} (ยังไม่ส่งอนุมัติ — เปิดจากประวัติใบเบิกเพื่อแก้ไขหรือส่งขออนุมัติได้ภายหลัง)`
+      );
+      resetForm();
+    } catch (error) {
+      console.error('Save stock request draft error:', error);
+      setPageError(errorText(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const canAdd = !submitting && category && partId && quantityText;
+
+  const exportCreatedPdf = async () => {
+    if (!createdRequest || exporting) return;
+    setExporting(true);
+    setPageError('');
+    try {
+      await exportStockRequestPdf({ id: createdRequest.id, requestNo: createdRequest.request_no });
+    } catch (error) {
+      console.error('Export request PDF error:', error);
+      setPageError(`ดาวน์โหลด PDF ไม่สำเร็จ: ${errorText(error)}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <section className="parts-panel" style={{ padding: 20 }}>
+      <div className="parts-heading">
+        <div>
+          <h3>สร้างใบเบิกวัสดุ</h3>
+          <p className="description">
+            ใบเบิกจะถูกส่งให้หัวหน้าแผนกอนุมัติ แล้วส่งต่อให้คลังจ่ายวัสดุ สต็อกจะถูกตัดเมื่อคลังจ่ายวัสดุจริงเท่านั้น
+          </p>
+        </div>
+      </div>
+
+      {pageError && <p className="error-message" role="alert">{pageError}</p>}
+      {pageMessage && <p className="message" role="status">{pageMessage}</p>}
+      {createdRequest && (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '4px 0 12px' }}>
+          <button type="button" className="refresh-button" onClick={exportCreatedPdf} disabled={exporting}>
+            {exporting ? 'กำลังสร้าง PDF...' : <><Icon name="download" size={16} /> ดาวน์โหลด PDF</>}
+          </button>
+          {onViewRequests && (
+            <button type="button" className="refresh-button" onClick={onViewRequests}>
+              ดูใบเบิกทั้งหมด
+            </button>
+          )}
+        </div>
+      )}
+
+      {initLoading ? (
+        <p className="empty-state">กำลังโหลดข้อมูลและรายการสินค้า...</p>
+      ) : !departmentId || !warehouseId ? null : (
+        <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
+          {authorizedDepartments.length > 1 && (
+            <label className="form-row" style={label}>
+              <span>แผนกที่ต้องการเบิก {required}</span>
+              <select style={input} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} required disabled={submitting}>
+                {authorizedDepartments.map((department) => (
+                  <option key={department.id} value={department.id}>{department.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {/* ข้อมูลงาน */}
+          <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            <label className="form-row" style={label}>
+              <span>ชื่องาน {required}</span>
+              <input type="text" style={input} value={jobName} onChange={(e) => setJobName(e.target.value)} disabled={submitting} />
+            </label>
+            <label className="form-row" style={label}>
+              <span>เลขที่งาน {required}</span>
+              <input type="text" style={input} value={jobNo} onChange={(e) => setJobNo(e.target.value)} disabled={submitting} />
+            </label>
+            <label className="form-row" style={label}>
+              <span>ชื่อลูกค้า {required}</span>
+              <input type="text" style={input} value={customerName} onChange={(e) => setCustomerName(e.target.value)} disabled={submitting} />
+            </label>
+            <label className="form-row" style={label}>
+              <span>เหตุผลอื่นๆ</span>
+              <input type="text" style={input} value={otherReason} onChange={(e) => setOtherReason(e.target.value)} disabled={submitting} />
+            </label>
+          </div>
+
+          {/* เพิ่มรายการสินค้า */}
+          <div className="form-box" style={{ ...box, display: 'grid', gap: 12 }}>
+            <strong>เพิ่มรายการวัสดุ</strong>
+            <div className="form-row" style={{ ...label, position: 'relative' }}>
+              <span>ค้นหาสินค้า (พิมพ์รหัสหรือชื่อสินค้า)</span>
+              <input
+                type="search"
+                style={input}
+                value={partSearch}
+                onChange={(e) => { setPartSearch(e.target.value); setSearchOpen(true); }}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (searchResults[0]) pickFromSearch(searchResults[0]);
+                  } else if (e.key === 'Escape') setSearchOpen(false);
+                }}
+                placeholder="เช่น สายไฟ, BRG-001 ..."
+                autoComplete="off"
+                disabled={submitting}
+              />
+              {searchOpen && partSearch.trim() && (
+                <div
+                  role="listbox"
+                  style={{
+                    position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, marginTop: 4,
+                    maxHeight: 260, overflowY: 'auto', background: '#fff',
+                    border: '1px solid #cbd5e1', borderRadius: 8, boxShadow: '0 8px 24px rgba(15,23,42,.15)',
+                  }}
+                >
+                  {searchResults.length === 0 ? (
+                    <div style={{ padding: '10px 12px', fontWeight: 400, color: '#667487' }}>ไม่พบสินค้าที่ตรงกับคำค้น</div>
+                  ) : (
+                    searchResults.map((part) => (
+                      <button
+                        key={part.id}
+                        type="button"
+                        role="option"
+                        aria-selected={part.id === partId}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => pickFromSearch(part)}
+                        style={{
+                          display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 0,
+                          borderBottom: '1px solid #eef2f7', background: part.id === partId ? '#eff6ff' : '#fff',
+                          font: 'inherit', fontWeight: 400, cursor: 'pointer',
+                        }}
+                      >
+                        <b>{part.part_code}</b> — {part.part_name}{thaiPartName(part.part_name) && <span style={{ color: '#0f766e' }}> ({thaiPartName(part.part_name)})</span>}
+                        <small style={{ display: 'block', color: '#667487' }}>{categoryOf(part)}{part.unit ? ` · หน่วย ${part.unit}` : ''}</small>
+                        <small style={{ display: 'block', color: '#166534', fontWeight: 700 }}>{stockSummary(part).text}</small>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+              <label className="form-row" style={label}>
+                <span>1) ประเภทหลัก</span>
+                <select
+                  style={input}
+                  value={category}
+                  onChange={(e) => {
+                    setCategory(e.target.value);
+                    setPartId('');
+                  }}
+                  disabled={submitting}
+                >
+                  <option value="">— เลือกประเภทหลัก —</option>
+                  {categories.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="form-row" style={label}>
+                <span>2) รายการสินค้า</span>
+                <select style={input} value={partId} onChange={(e) => setPartId(e.target.value)} disabled={submitting || !category}>
+                  <option value="">{category ? '— เลือกรายการสินค้า —' : 'เลือกประเภทหลักก่อน'}</option>
+                  {partsInCategory.map((part) => (
+                    <option key={part.id} value={part.id}>{part.part_code} — {part.part_name} · {stockSummary(part).text}</option>
+                  ))}
+                </select>
+                {selectedPart && (
+                  <small style={{ display: 'block', marginTop: 4, fontWeight: 700, color: stockSummary(selectedPart).available > 0 ? '#166534' : '#b91c1c' }}>
+                    {stockSummary(selectedPart).text}
+                  </small>
+                )}
+              </label>
+
+              <label className="form-row" style={label}>
+                <span>3) จำนวนเบิก {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  style={input}
+                  value={quantityText}
+                  onChange={(e) => setQuantityText(sanitizeQuantity(e.target.value))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (canAdd) addItem();
+                    }
+                  }}
+                  placeholder="เช่น 2 หรือ 1.25"
+                  disabled={submitting}
+                />
+              </label>
+            </div>
+            <div>
+              <button type="button" className="refresh-button" onClick={addItem} disabled={!canAdd}>
+                <Icon name="plus" size={16} /> เพิ่มลงใบเบิก
+              </button>
+            </div>
+          </div>
+
+          {/* ตารางรายการในใบเบิก */}
+          <div>
+            <h4 style={{ margin: '0 0 8px' }}>รายการในใบเบิก ({items.length})</h4>
+            {items.length === 0 ? (
+              <p className="empty-state">ยังไม่มีรายการ เลือกประเภทหลัก สินค้า และจำนวน แล้วกด “เพิ่มลงใบเบิก”</p>
+            ) : (
+              <div>
+                <div className="table-wrap">
+                  <table className="parts-table">
+                    <thead>
+                      <tr>
+                        <th>ลำดับ</th>
+                        <th>รหัสวัสดุ</th>
+                        <th>รายละเอียดวัสดุ</th>
+                        <th>รายละเอียดเพิ่มเติม</th>
+                        <th>จำนวนเบิก</th>
+                        <th>หน่วย</th>
+                        <th>หมายเหตุ</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((row, index) => (
+                        <tr key={row.part.id}>
+                          <td>{index + 1}</td>
+                          <td>{row.part.part_code}</td>
+                          <td style={{ minWidth: 180 }}>{row.description || '—'}</td>
+                          <td>
+                            <input
+                              type="text"
+                              value={row.extra}
+                              onChange={(e) => updateItem(row.part.id, { extra: e.target.value })}
+                              disabled={submitting}
+                              placeholder="ระบุเพิ่มเติม (ถ้ามี)"
+                              style={{ ...input, minWidth: 180, padding: 8 }}
+                              aria-label={`รายละเอียดเพิ่มเติม ${row.part.part_code}`}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={row.quantity}
+                              onChange={(e) => updateItem(row.part.id, { quantity: sanitizeQuantity(e.target.value) })}
+                              disabled={submitting}
+                              style={{ ...input, width: 90, padding: 8 }}
+                              aria-label={`จำนวนเบิก ${row.part.part_code}`}
+                            />
+                          </td>
+                          <td>{row.part.unit || '—'}</td>
+                          <td>
+                            <input
+                              type="text"
+                              value={row.note}
+                              onChange={(e) => updateItem(row.part.id, { note: e.target.value })}
+                              disabled={submitting}
+                              style={{ ...input, minWidth: 130, padding: 8 }}
+                              aria-label={`หมายเหตุ ${row.part.part_code}`}
+                            />
+                          </td>
+                          <td>
+                            <button type="button" className="text-action" onClick={() => removeItem(row.part.id)} disabled={submitting}>
+                              ลบ
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary"
+       type="submit"
+       disabled={submitting || items.length === 0} >
+              {submitting ? 'กำลังส่งใบเบิก...' : 'ส่งใบเบิกเพื่อขออนุมัติ'}
+            </button>
+            <button
+              type="button"
+              className="refresh-button"
+              onClick={saveDraft}
+              disabled={submitting || items.length === 0}
+            >
+              บันทึกฉบับร่าง
+            </button>
+            <button
+              type="button"
+              className="refresh-button"
+              onClick={resetForm}
+              disabled={submitting || (items.length === 0 && !jobName && !jobNo && !customerName && !otherReason)}
+            >
+              ล้างแบบฟอร์ม
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

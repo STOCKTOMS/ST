@@ -1,0 +1,250 @@
+diff -ruN a/package.json b/package.json
+--- a/package.json	2026-11-11 01:58:59.570431589 +0000
++++ b/package.json	2026-11-11 01:58:59.569513869 +0000
+@@ -7,6 +7,7 @@
+     "dev": "vite",
+     "build": "vite build",
+     "lint": "eslint .",
++    "check": "npm run lint && npm run build",
+     "preview": "vite preview"
+   },
+   "dependencies": {
+diff -ruN a/src/App.jsx b/src/App.jsx
+--- a/src/App.jsx	2026-11-11 01:58:59.565257416 +0000
++++ b/src/App.jsx	2026-11-11 01:58:59.567325049 +0000
+@@ -1,7 +1,6 @@
+-import { useCallback, useEffect, useRef, useState } from 'react';
++import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+ import { supabase } from './supabase.js';
+ import SetPassword from './SetPassword.jsx';
+-import AdminUsers from './AdminUsers.jsx';
+ import './App.css';
+ import Icon from './Icon.jsx';
+ import DashboardPage from './pages/DashboardPage.jsx';
+@@ -11,30 +10,35 @@
+ import { loadAllActiveParts, getCategoryCode } from './lib/parts.js';
+ import { matchesPart } from './lib/partSearch.js';
+ import PartSearchBox from './components/PartSearchBox.jsx';
+-import StockRequestPage from './StockRequestPage.jsx';
+-import ApprovalPage from './ApprovalPage.jsx';
+-import StoreIssuePage from './StoreIssuePage.jsx';
+-import ReturnMaterialPage from './ReturnMaterialPage.jsx';
+-import CreateStockRequestPage from './CreateStockRequestPage.jsx';
+-import RequestReturnPage from './RequestReturnPage.jsx';
+-import MyDraftsPage from './MyDraftsPage.jsx';
+-import SignatureManager from './SignatureManager.jsx';
+-import ChainOfCommandPage from './ChainOfCommandPage.jsx';
+-import NotificationHistoryPage from './NotificationHistoryPage.jsx';
+-import StockCardPage from './StockCardPage.jsx';
+-import ReportsPage from './ReportsPage.jsx';
+-import LowStockPage from './LowStockPage.jsx';
+-import StockAdjustPage from './StockAdjustPage.jsx';
+-import ForecastPage from './features/ForecastPage.jsx';
+-import CycleCountPage from './features/CycleCountPage.jsx';
+-import ExcelPage from './features/ExcelPage.jsx';
+-import LineSettingsPage from './LineSettingsPage.jsx';
+ import { usePartStock } from './PartStockInfo.jsx';
+ import { installActivityTracking, setActivityListener } from './activityLog.js';
+ import { notify } from './toast.js';
+ 
+ import { useLocation, useNavigate } from 'react-router-dom';
+ 
++import lazyPage from './lib/lazyPage.js';
++
++// หน้าที่โหลดเมื่อเปิดใช้งานจริง (แยกไฟล์ ทำให้เข้าเว็บครั้งแรกเร็วขึ้น)
++const AdminUsers = lazyPage(() => import('./AdminUsers.jsx'));
++const StockRequestPage = lazyPage(() => import('./StockRequestPage.jsx'));
++const ApprovalPage = lazyPage(() => import('./ApprovalPage.jsx'));
++const StoreIssuePage = lazyPage(() => import('./StoreIssuePage.jsx'));
++const ReturnMaterialPage = lazyPage(() => import('./ReturnMaterialPage.jsx'));
++const CreateStockRequestPage = lazyPage(() => import('./CreateStockRequestPage.jsx'));
++const RequestReturnPage = lazyPage(() => import('./RequestReturnPage.jsx'));
++const MyDraftsPage = lazyPage(() => import('./MyDraftsPage.jsx'));
++const SignatureManager = lazyPage(() => import('./SignatureManager.jsx'));
++const ChainOfCommandPage = lazyPage(() => import('./ChainOfCommandPage.jsx'));
++const NotificationHistoryPage = lazyPage(() => import('./NotificationHistoryPage.jsx'));
++const StockCardPage = lazyPage(() => import('./StockCardPage.jsx'));
++const ReportsPage = lazyPage(() => import('./ReportsPage.jsx'));
++const LowStockPage = lazyPage(() => import('./LowStockPage.jsx'));
++const StockAdjustPage = lazyPage(() => import('./StockAdjustPage.jsx'));
++const ForecastPage = lazyPage(() => import('./features/ForecastPage.jsx'));
++const CycleCountPage = lazyPage(() => import('./features/CycleCountPage.jsx'));
++const ExcelPage = lazyPage(() => import('./features/ExcelPage.jsx'));
++const LineSettingsPage = lazyPage(() => import('./LineSettingsPage.jsx'));
++
+ // ติดตามการเพิ่ม/แก้ไข/ลบข้อมูลทุกอย่างผ่าน supabase แล้วส่งเป็นการแจ้งเตือน (ติดตั้งครั้งเดียว)
+ installActivityTracking(supabase);
+ 
+@@ -2242,6 +2246,7 @@
+         </header>
+ 
+         <main className="dashboard">
++          <Suspense fallback={<div style={{ padding: 24, color: '#667487' }}>กำลังโหลด...</div>}>
+           {/* Dashboard (แยกไปอยู่ใน pages/DashboardPage.jsx) */}
+           {activePage === 'dashboard' && (
+             <DashboardPage
+@@ -3203,6 +3208,7 @@
+                 </p>
+               </section>
+             )}
++          </Suspense>
+         </main>
+ 
+         <footer>
+diff -ruN a/src/ApprovalPage.jsx b/src/ApprovalPage.jsx
+--- a/src/ApprovalPage.jsx	2026-11-11 01:58:59.565712525 +0000
++++ b/src/ApprovalPage.jsx	2026-11-11 01:58:59.568182846 +0000
+@@ -10,7 +10,7 @@
+   loadRequestDocument,
+   personLabel,
+ } from './RequestDocument.jsx';
+-import { exportStockRequestPdf } from './exportPdf.js';
++import { exportStockRequestPdf } from './exportPdfLazy.js';
+ import BatchApproveBar from './features/BatchApproveBar.jsx';
+ import { STATUS_LABELS as BASE_STATUS_LABELS, STATUS_COLORS } from './constants.js';
+ 
+diff -ruN a/src/CreateStockRequestPage.jsx b/src/CreateStockRequestPage.jsx
+--- a/src/CreateStockRequestPage.jsx	2026-11-11 01:58:59.565013428 +0000
++++ b/src/CreateStockRequestPage.jsx	2026-11-11 01:58:59.567103136 +0000
+@@ -1,7 +1,7 @@
+ import Icon from './Icon.jsx';
+ import { useEffect, useMemo, useState } from 'react';
+ import { supabase } from './supabase.js';
+-import { exportStockRequestPdf } from './exportPdf.js';
++import { exportStockRequestPdf } from './exportPdfLazy.js';
+ import { thaiPartName } from './lib/partSearch.js';
+ 
+ const DATA_BATCH_SIZE = 1000;
+diff -ruN a/src/LowStockPage.jsx b/src/LowStockPage.jsx
+--- a/src/LowStockPage.jsx	2026-11-11 01:58:59.565985499 +0000
++++ b/src/LowStockPage.jsx	2026-11-11 01:58:59.568474278 +0000
+@@ -2,7 +2,7 @@
+ import { supabase } from './supabase.js';
+ import Icon from './Icon.jsx';
+ import { loadAllActiveParts, getCategoryCode } from './lib/parts.js';
+-import { exportLowStockPdf } from './exportPdf.js';
++import { exportLowStockPdf } from './exportPdfLazy.js';
+ import { exportRowsToXlsx } from './lib/excel.js';
+ 
+ /**
+diff -ruN a/src/ReportsPage.jsx b/src/ReportsPage.jsx
+--- a/src/ReportsPage.jsx	2026-11-11 01:58:59.565973263 +0000
++++ b/src/ReportsPage.jsx	2026-11-11 01:58:59.568461861 +0000
+@@ -2,7 +2,7 @@
+ import { supabase } from './supabase.js';
+ import Icon from './Icon.jsx';
+ import { STATUS_LABELS } from './constants.js';
+-import { exportReportPdf } from './exportPdf.js';
++import { exportReportPdf } from './exportPdfLazy.js';
+ import { exportRowsToXlsx } from './lib/excel.js';
+ 
+ /**
+diff -ruN a/src/StockCardPage.jsx b/src/StockCardPage.jsx
+--- a/src/StockCardPage.jsx	2026-11-11 01:58:59.565411091 +0000
++++ b/src/StockCardPage.jsx	2026-11-11 01:58:59.567470875 +0000
+@@ -2,7 +2,7 @@
+ import { supabase } from './supabase.js';
+ import Icon from './Icon.jsx';
+ import { TYPE_LABELS } from './PartStockInfo.jsx';
+-import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from './exportPdf.js';
++import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from './exportPdfLazy.js';
+ import { exportStockCardXlsx, exportAllProductsXlsx } from './exportForms.js';
+ import { progressText } from './lib/stockCards.js';
+ import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from './lib/parts.js';
+diff -ruN a/src/StockRequestPage.jsx b/src/StockRequestPage.jsx
+--- a/src/StockRequestPage.jsx	2026-11-11 01:58:59.565787203 +0000
++++ b/src/StockRequestPage.jsx	2026-11-11 01:58:59.568259065 +0000
+@@ -2,7 +2,7 @@
+ 
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { supabase } from './supabase.js';
+-import { exportStockRequestPdf, exportReturnRequestPdf } from './exportPdf.js';
++import { exportStockRequestPdf, exportReturnRequestPdf } from './exportPdfLazy.js';
+ import { exportStockRequestXlsx, exportReturnRequestXlsx } from './exportForms.js';
+ import { RequestDetailStyle } from './RequestListStyle.jsx';
+ import { STEPS, STAGES, classifyRequest } from './lib/workflow.js';
+diff -ruN a/src/components/PartSearchBox.jsx b/src/components/PartSearchBox.jsx
+--- a/src/components/PartSearchBox.jsx	2026-11-11 01:58:59.565114752 +0000
++++ b/src/components/PartSearchBox.jsx	2026-11-11 01:58:59.567188711 +0000
+@@ -1,4 +1,4 @@
+-import { useMemo, useState } from 'react';
++import { useDeferredValue, useMemo, useState } from 'react';
+ import { usePartStock } from '../PartStockInfo.jsx';
+ import { getCategoryCode } from '../lib/parts.js';
+ import { matchParts, thaiPartName } from '../lib/partSearch.js';
+@@ -14,7 +14,8 @@
+  */
+ export default function PartSearchBox({ id, parts, value, onChange, onPick, disabled = false, placeholder = 'พิมพ์รหัสสินค้าหรือชื่อสินค้า...' }) {
+   const [open, setOpen] = useState(false);
+-  const results = useMemo(() => matchParts(parts, value, 50), [parts, value]);
++  const deferredValue = useDeferredValue(value); // ให้ช่องพิมพ์ตอบสนองทันที ส่วนรายการแนะนำตามมาทีหลัง
++  const results = useMemo(() => matchParts(parts, deferredValue, 50), [parts, deferredValue]);
+   const shown = open && value.trim() ? results : NO_PARTS;
+   const { stockMap } = usePartStock(shown); // ดึงยอดคงเหลือเฉพาะรายการที่แสดง (ไม่เกิน 50)
+ 
+@@ -39,7 +40,8 @@
+         onKeyDown={(e) => {
+           if (e.key === 'Enter') {
+             e.preventDefault();
+-            if (results[0]) pick(results[0]);
++            const first = matchParts(parts, e.currentTarget.value, 1)[0]; // ใช้ค่าที่พิมพ์ล่าสุดจริง
++            if (first) pick(first);
+           } else if (e.key === 'Escape') setOpen(false);
+         }}
+       />
+diff -ruN a/src/exportPdfLazy.js b/src/exportPdfLazy.js
+--- a/src/exportPdfLazy.js	1970-01-01 00:00:00.000000000 +0000
++++ b/src/exportPdfLazy.js	2026-11-11 01:58:59.568621732 +0000
+@@ -0,0 +1,7 @@
++// ห่อฟังก์ชันส่งออก PDF ให้โหลดไลบรารีหนัก (html2pdf / html2canvas / jsPDF) เมื่อกดพิมพ์จริงเท่านั้น
++export const exportStockRequestPdf = async (...args) => (await import('./exportPdf.js')).exportStockRequestPdf(...args);
++export const exportReturnRequestPdf = async (...args) => (await import('./exportPdf.js')).exportReturnRequestPdf(...args);
++export const exportStockCardPdf = async (...args) => (await import('./exportPdf.js')).exportStockCardPdf(...args);
++export const exportAllProductsPdf = async (...args) => (await import('./exportPdf.js')).exportAllProductsPdf(...args);
++export const exportLowStockPdf = async (...args) => (await import('./exportPdf.js')).exportLowStockPdf(...args);
++export const exportReportPdf = async (...args) => (await import('./exportPdf.js')).exportReportPdf(...args);
+diff -ruN a/src/lib/lazyPage.js b/src/lib/lazyPage.js
+--- a/src/lib/lazyPage.js	1970-01-01 00:00:00.000000000 +0000
++++ b/src/lib/lazyPage.js	2026-11-11 01:58:59.568407741 +0000
+@@ -0,0 +1,22 @@
++import { lazy } from 'react';
++
++/**
++ * lazy() ที่ทนต่อการ deploy เวอร์ชันใหม่ระหว่างที่ผู้ใช้เปิดหน้าเว็บค้างไว้
++ * (ไฟล์ chunk เก่าถูกลบแล้วทำให้โหลดไม่ได้) → รีโหลดหน้าเว็บให้อัตโนมัติ 1 ครั้ง
++ */
++export default function lazyPage(factory) {
++  return lazy(async () => {
++    try {
++      const mod = await factory();
++      sessionStorage.removeItem('chunk-reloaded');
++      return mod;
++    } catch (err) {
++      if (!sessionStorage.getItem('chunk-reloaded')) {
++        sessionStorage.setItem('chunk-reloaded', '1');
++        window.location.reload();
++        return new Promise(() => {}); // รอให้หน้าเว็บรีโหลด
++      }
++      throw err;
++    }
++  });
++}
+diff -ruN a/src/lib/partSearch.js b/src/lib/partSearch.js
+--- a/src/lib/partSearch.js	2026-11-11 01:58:59.565913440 +0000
++++ b/src/lib/partSearch.js	2026-11-11 01:58:59.568399208 +0000
+@@ -21,8 +21,14 @@
+ }
+ 
+ /** ข้อความที่ใช้ค้นหาของสินค้า: รหัส / ชื่อ / ชื่อภาษาไทย (แปลงจากคำอังกฤษ) / ประเภทหลัก */
++const haystackCache = new WeakMap(); // เก็บผลไว้ต่อชิ้น ไม่ต้องคำนวณใหม่ทุกครั้งที่พิมพ์ (อ็อบเจกต์ใหม่ = คำนวณใหม่เอง)
+ function haystack(part) {
+-  return `${part.part_code || ''} ${part.part_name || ''} ${thaiPartName(part.part_name)} ${getCategoryCode(part)}`.toLowerCase();
++  let hay = haystackCache.get(part);
++  if (hay === undefined) {
++    hay = `${part.part_code || ''} ${part.part_name || ''} ${thaiPartName(part.part_name)} ${getCategoryCode(part)}`.toLowerCase();
++    haystackCache.set(part, hay);
++  }
++  return hay;
+ }
+ 
+ /** พิมพ์หลายคำได้ (เว้นวรรค) สินค้าต้องมีครบทุกคำ; ไม่พิมพ์อะไร = ตรงทุกรายการ */

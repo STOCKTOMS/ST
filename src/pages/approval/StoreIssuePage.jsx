@@ -1,0 +1,330 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { clickable } from '../../lib/core/clickable.js';
+import { RequestListStyle } from '../../components/request/RequestListStyle.jsx';
+import { STATUS_COLORS } from '../../lib/core/constants.js';
+
+const PAGE_SIZE = 20;
+const ISSUABLE_STATUSES = ['pending_issue', 'approved', 'waiting_stock', 'reserved', 'partially_issued'];
+const STATUS_LABELS = {
+  pending_issue: 'รอจ่ายวัสดุ',
+  approved: 'อนุมัติแล้ว',
+  waiting_stock: 'รอสินค้า',
+  reserved: 'จองสินค้าแล้ว',
+  partially_issued: 'จ่ายบางส่วน',
+};
+
+const fmtDate = (v) => (v ? new Date(v).toLocaleString('th-TH') : '—');
+const num = (v) => Number(v || 0);
+const round = (v) => Math.round(v * 10000) / 10000;
+const fmtQty = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 4 });
+const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+function errorText(error) {
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    return 'ยังไม่ได้ติดตั้งฟังก์ชัน issue_stock_request ในฐานข้อมูล (รัน supabase/migrations/20261112_issue_stock_request.sql ก่อน)';
+  }
+  return error?.message || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ';
+}
+
+/** แผงจ่ายวัสดุของใบเบิกหนึ่งใบ: กรอกจำนวนจ่ายจริง แล้วเรียก issue_stock_request (ตัดสต็อกใน transaction เดียว) */
+function IssuePanel({ request, onDone }) {
+  const [items, setItems] = useState([]);
+  const [balances, setBalances] = useState(new Map());
+  const [qty, setQty] = useState({});
+  const [note, setNote] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const submittingRef = useRef(false);
+  const keyRef = useRef(null); // ใช้ key เดิมเมื่อกดซ้ำ เพื่อให้ฐานข้อมูลกันตัดสต็อกซ้ำ
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data: itemRows, error: itemError } = await supabase
+      .from('stock_request_items')
+      .select('id, part_id, location_id, description, quantity_requested, quantity_reserved, quantity_issued, note, part:parts!stock_request_items_part_id_fkey(part_code, part_name, unit)')
+      .eq('request_id', request.id)
+      .order('created_at', { ascending: true });
+    if (itemError) { setError(errorText(itemError)); setLoading(false); return; }
+
+    const partIds = [...new Set((itemRows || []).map((row) => row.part_id))];
+    const map = new Map();
+    if (partIds.length) {
+      const { data: balanceRows, error: balanceError } = await supabase
+        .from('stock_balances')
+        .select('part_id, location_id, quantity_on_hand, quantity_reserved')
+        .eq('warehouse_id', request.warehouse_id)
+        .in('part_id', partIds);
+      if (balanceError) { setError(errorText(balanceError)); setLoading(false); return; }
+      for (const row of balanceRows || []) map.set(`${row.part_id}|${row.location_id || ''}`, row);
+    }
+
+    const initial = {};
+    for (const item of itemRows || []) {
+      const balance = map.get(`${item.part_id}|${item.location_id || ''}`);
+      const remaining = num(item.quantity_requested) - num(item.quantity_issued);
+      const available = balance ? num(balance.quantity_on_hand) - num(balance.quantity_reserved) + num(item.quantity_reserved) : 0;
+      const suggest = Math.max(0, Math.min(remaining, available));
+      initial[item.id] = suggest > 0 ? String(round(suggest)) : '';
+    }
+    setItems(itemRows || []);
+    setBalances(map);
+    setQty(initial);
+    setLoading(false);
+  }, [request.id, request.warehouse_id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const rows = useMemo(() => items.map((item) => {
+    const balance = balances.get(`${item.part_id}|${item.location_id || ''}`);
+    const remaining = round(num(item.quantity_requested) - num(item.quantity_issued));
+    const onHand = balance ? num(balance.quantity_on_hand) : 0;
+    // ยอดพร้อมจ่าย = คงเหลือ - ยอดจองทั้งหมด + ยอดจองของรายการนี้เอง (ตรงกับตรรกะในฐานข้อมูล)
+    const available = balance ? round(onHand - num(balance.quantity_reserved) + num(item.quantity_reserved)) : 0;
+    return { item, remaining, onHand, available, hasBalance: !!balance };
+  }), [items, balances]);
+
+  const submit = async () => {
+    if (submittingRef.current) return;
+    setError('');
+
+    const payload = [];
+    for (const row of rows) {
+      const raw = String(qty[row.item.id] ?? '').trim();
+      if (raw === '') continue;
+      const value = Number(raw);
+      const label = row.item.part?.part_code || row.item.description || 'รายการ';
+      if (!Number.isFinite(value) || value < 0) { setError(`จำนวนจ่ายของ ${label} ไม่ถูกต้อง`); return; }
+      if (value === 0) continue;
+      if (value > row.remaining) { setError(`จำนวนจ่ายของ ${label} เกินจำนวนที่ค้างจ่าย (${fmtQty(row.remaining)})`); return; }
+      if (value > row.available) { setError(`สต็อกของ ${label} ไม่พอ (พร้อมจ่าย ${fmtQty(row.available)})`); return; }
+      payload.push({ request_item_id: row.item.id, quantity_to_issue: value });
+    }
+    if (payload.length === 0) { setError('กรุณากรอกจำนวนจ่ายอย่างน้อย 1 รายการ'); return; }
+
+    const requestNo = request.request_no || String(request.id).slice(0, 8);
+    if (!window.confirm(`ยืนยันจ่ายวัสดุ ${payload.length} รายการ ตามใบเบิก ${requestNo} และตัดสต็อกทันที?`)) return;
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      if (!keyRef.current) keyRef.current = newKey();
+      const { data, error: rpcError } = await supabase.rpc('issue_stock_request', {
+        p_request_id: request.id,
+        p_items: payload,
+        p_note: note.trim() || null,
+        p_idempotency_key: keyRef.current,
+      });
+      if (rpcError) throw rpcError;
+      const result = Array.isArray(data) ? data[0] : data;
+      keyRef.current = null;
+      onDone(result?.out_duplicate
+        ? `รายการนี้ถูกบันทึกไปแล้ว (เลขที่จ่าย ${result.out_issue_no}) ไม่มีการตัดสต็อกซ้ำ`
+        : `จ่ายวัสดุตามใบเบิก ${requestNo} สำเร็จ เลขที่จ่าย ${result?.out_issue_no || '—'}`);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) return <div className="empty-state">กำลังโหลดรายการวัสดุ…</div>;
+
+  return (
+    <div style={{ padding: '4px 0 8px' }}>
+      {error && <div className="error-message" role="alert" style={{ marginBottom: 10 }}>{error}</div>}
+      <div className="table-wrap">
+        <table className="parts-table">
+          <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>ขอเบิก</th><th>จ่ายแล้ว</th><th>ค้างจ่าย</th><th>พร้อมจ่าย</th><th>จ่ายครั้งนี้</th></tr></thead>
+          <tbody>
+            {rows.map(({ item, remaining, available, hasBalance }) => {
+              const done = remaining <= 0;
+              return (
+                <tr key={item.id}>
+                  <td><strong>{item.part?.part_code || '—'}</strong> {item.part?.part_name || item.description || ''}</td>
+                  <td>{fmtQty(item.quantity_requested)} {item.part?.unit || ''}</td>
+                  <td>{fmtQty(item.quantity_issued)}</td>
+                  <td>{fmtQty(remaining)}</td>
+                  <td style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}</td>
+                  <td>
+                    {done ? <span className="description">จ่ายครบแล้ว</span> : (
+                      <input
+                        type="number" min="0" step="any" inputMode="decimal"
+                        className="search-input" style={{ width: 110 }}
+                        value={qty[item.id] ?? ''} disabled={submitting || !hasBalance}
+                        aria-label={`จำนวนจ่าย ${item.part?.part_code || ''}`}
+                        onChange={(e) => setQty((cur) => ({ ...cur, [item.id]: e.target.value }))}
+                      />
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
+        <input className="search-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="หมายเหตุการจ่าย (ถ้ามี)" aria-label="หมายเหตุการจ่าย" disabled={submitting} style={{ flex: '1 1 260px', minWidth: 0 }} />
+        <button type="button" className="btn-action" onClick={submit} disabled={submitting}>{submitting ? 'กำลังจ่าย…' : 'ยืนยันจ่ายวัสดุและตัดสต็อก'}</button>
+      </div>
+    </div>
+  );
+}
+
+export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [expandedId, setExpandedId] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data, error: queryError } = await supabase
+      .from('stock_requests')
+      .select('id, request_no, status, created_at, submitted_at, warehouse_id, job_name, requester:profiles!stock_requests_requester_id_fkey(full_name), department:departments!stock_requests_department_id_fkey(name)')
+      .in('status', ISSUABLE_STATUSES)
+      .order('created_at', { ascending: true });
+    if (queryError) {
+      setError(queryError.message || 'ไม่สามารถโหลดรายการรอจ่ายได้');
+      setRows([]);
+    } else setRows(data || []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  useEffect(() => {
+    if (focusId && rows.some((row) => row.id === focusId)) setExpandedId(focusId);
+  }, [focusId, rows]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    if (!term) return rows;
+    return rows.filter((row) => `${row.request_no || ''} ${row.id || ''} ${row.job_name || ''} ${row.requester?.full_name || ''} ${row.department?.name || ''} ${STATUS_LABELS[row.status] || row.status}`.toLocaleLowerCase().includes(term));
+  }, [rows, search]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  const handleDone = (text) => {
+    setMessage(text);
+    setExpandedId('');
+    load();
+  };
+
+  return (
+    <section className="parts-panel stock-request-history request-list-page">
+      <RequestListStyle />
+
+      <header className="request-list-header">
+        <div>
+          <h2 className="request-list-title">รายการรอจ่ายวัสดุ</h2>
+          <p className="request-list-subtitle">ตรวจสอบและจ่ายวัสดุตามใบเบิกที่อนุมัติแล้ว (จ่ายบางส่วนได้)</p>
+        </div>
+        <button type="button" className="request-list-refresh" onClick={load} disabled={loading}>
+          <span aria-hidden="true">↻</span>
+          {loading ? 'กำลังโหลด...' : 'รีเฟรช'}
+        </button>
+      </header>
+
+      <div className="request-list-toolbar">
+        <label className="request-list-label">
+          ค้นหาใบเบิก
+          <input
+            type="search"
+            className="request-list-input"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+            placeholder="เลขที่ใบเบิก ผู้เบิก แผนก หรืองาน"
+            aria-label="ค้นหาใบเบิก"
+          />
+        </label>
+      </div>
+
+      {message && <div role="status" style={{ margin: '0 0 12px', padding: 12, borderRadius: 10, background: '#ecfdf5', color: '#047857', fontSize: 14 }}>{message}</div>}
+      {error && <div className="error-message" role="alert">โหลดข้อมูลไม่สำเร็จ: {error}</div>}
+
+      <div className="request-list-count">
+        <span>พบ <strong>{filtered.length.toLocaleString('th-TH')}</strong> ใบเบิก</span>
+        <span>ทั้งหมด {rows.length.toLocaleString('th-TH')} ใบ</span>
+      </div>
+
+      {loading ? (
+        <div className="request-list-empty">กำลังโหลดรายการ...</div>
+      ) : visible.length === 0 ? (
+        <div className="request-list-empty">
+          <span className="request-list-empty-title">ไม่พบรายการรอจ่ายวัสดุ</span>
+          {rows.length === 0 ? 'ไม่มีใบเบิกที่รอจ่ายวัสดุในตอนนี้' : 'ลองเปลี่ยนคำค้นหา'}
+        </div>
+      ) : (
+        <div className="request-list-cards">
+          {visible.map((row) => {
+            const open = expandedId === row.id;
+            const chip = STATUS_COLORS[row.status] || ['#f1f5f9', '#475569'];
+            const toggle = () => { setMessage(''); setExpandedId(open ? '' : row.id); };
+            return (
+              <div key={row.id} style={{ display: 'grid', gap: 10, minWidth: 0 }}>
+                <article
+                  id={`request-${row.id}`}
+                  {...clickable(toggle, {
+                    label: `${open ? 'ปิด' : 'เปิดจ่ายวัสดุ'} ใบเบิก ${row.request_no || ''}`,
+                    className: 'request-list-card',
+                    role: 'button',
+                  })}
+                >
+                  <div className="request-list-card-main request-list-card-main-inline">
+                    <div className="request-list-card-content">
+                      <div className="request-list-number-row">
+                        <span className="request-list-number-button">
+                          {row.request_no || `REQ-${String(row.id).slice(0, 8)}`}
+                        </span>
+                        <span className="request-list-status" style={{ color: chip[1], background: chip[0] }}>
+                          <span className="request-list-status-dot" />
+                          {STATUS_LABELS[row.status] || row.status}
+                        </span>
+                        <span className="request-list-inline-meta">
+                          <span className="request-list-inline-meta-item">
+                            <strong>ผู้ขอเบิก:</strong>
+                            {row.requester?.full_name || '—'}
+                          </span>
+                          <span className="request-list-inline-meta-separator">·</span>
+                          <span className="request-list-inline-meta-item">
+                            <strong>แผนก:</strong>
+                            {row.department?.name || '—'}
+                          </span>
+                          <span className="request-list-inline-meta-separator">·</span>
+                          <span className="request-list-inline-meta-item">
+                            <strong>งาน:</strong>
+                            {row.job_name || '—'}
+                          </span>
+                          <span className="request-list-inline-meta-separator">·</span>
+                          <span className="request-list-inline-meta-item">
+                            <strong>วันที่ส่ง:</strong>
+                            {fmtDate(row.submitted_at || row.created_at)}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" className="btn-action" onClick={toggle}>{open ? 'ปิด' : 'จ่ายวัสดุ'}</button>
+                </article>
+                {open && <IssuePanel request={row} onDone={handleDone} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!loading && filtered.length > PAGE_SIZE && <div style={{ display:'flex', justifyContent:'center', alignItems:'center', gap:12, padding:14 }}>
+        <button type="button" className="btn-action" disabled={page===0} onClick={() => setPage((p)=>Math.max(0,p-1))}>ก่อนหน้า</button>
+        <span className="description">หน้า {page+1} / {pages}</span>
+        <button type="button" className="btn-action" disabled={page>=pages-1} onClick={() => setPage((p)=>Math.min(pages-1,p+1))}>ถัดไป</button>
+      </div>}
+    </section>
+  );
+}

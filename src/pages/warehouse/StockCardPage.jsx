@@ -1,0 +1,682 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { clickable } from '../../lib/core/clickable.js';
+import Icon from '../../components/common/Icon.jsx';
+import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
+import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
+import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
+import { progressText } from '../../lib/stock/stockCards.js';
+import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
+import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
+
+/**
+ * สต็อคการ์ด (Stock Card)
+ * - เลือกสินค้า (ค้นหาด้วยรหัส/ชื่อ) + ช่วงวันที่ + คลัง (ถ้ามีหลายคลัง)
+ * - แสดงยอดยกมา / รับเข้า / จ่ายออก / คงเหลือ ทุกรายการเคลื่อนไหวจาก stock_transactions
+ * - ยอดคงเหลือหลังแต่ละรายการคำนวณย้อนจากยอดจริงใน stock_balances
+ *   (ถ้า stock_transactions มีคอลัมน์ balance_after / quantity_after จะใช้ค่านั้นก่อน)
+ * - ประวัติ: ใบเบิกที่ค้างอยู่ + ความเคลื่อนไหว (เรียงวันที่จากเก่าไปใหม่)
+ * - ดาวน์โหลด PDF และ CSV (เปิดใน Excel ได้)
+ */
+
+const OPEN_STATUSES = [
+  'pending_department', 'pending_final', 'pending_approval', 'approved',
+  'pending_issue', 'waiting_stock', 'reserved', 'partially_issued',
+];
+const BATCH = 1000;
+const MAX_ROWS = 10000;
+
+const num = (value) => Number(value || 0);
+const fmtQty = (value) =>
+  num(value).toLocaleString('th-TH', { maximumFractionDigits: 3 });
+
+function fmtDateTime(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString('th-TH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const rowTime = (row) =>
+  new Date(row.created_at || row.performed_at || row.transaction_at || 0).getTime();
+
+/** คำนวณยอดคงเหลือหลังทุกรายการ (rows เรียงเก่า → ใหม่) */
+export function buildLedger(rows, currentOnHand) {
+  const sorted = [...rows].sort((a, b) => rowTime(a) - rowTime(b));
+  const hasStored = sorted.length > 0 && sorted.every((r) => r.balance_after != null || r.quantity_after != null);
+
+  let after;
+  if (hasStored) {
+    after = sorted.map((r) => num(r.balance_after ?? r.quantity_after));
+  } else if (currentOnHand != null) {
+    // ย้อนจากยอดจริงปัจจุบัน
+    after = new Array(sorted.length);
+    let running = currentOnHand;
+    for (let i = sorted.length - 1; i >= 0; i -= 1) {
+      after[i] = running;
+      running -= num(sorted[i].quantity_delta);
+    }
+  } else {
+    let running = 0;
+    after = sorted.map((r) => {
+      running += num(r.quantity_delta);
+      return running;
+    });
+  }
+
+  return sorted.map((row, i) => {
+    const delta = num(row.quantity_delta);
+    return {
+      ...row,
+      delta,
+      qtyIn: delta > 0 ? delta : 0,
+      qtyOut: delta < 0 ? -delta : 0,
+      balanceAfter: after[i],
+      balanceBefore: after[i] - delta,
+    };
+  });
+}
+
+// อ้างถึง: เลขที่อ้างอิง หรือ PO / ใบส่งของ (จากหน้ารับเข้า)
+const refText = (r) =>
+  r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `ใบส่งของ ${r.delivery_note_no}`].filter(Boolean).join(' / ') || '-';
+const noteText = (r) =>
+  [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || '-';
+
+export default function StockCardPage({ openPage, focusId = '' }) {
+  // เลือกแบบเดียวกับหน้า "รายการสินค้า": 1) ประเภทหลัก 2) รายการสินค้า 3) ค้นหารหัส/ชื่อ
+  const [allParts, setAllParts] = useState([]);
+  const [partsLoading, setPartsLoading] = useState(true);
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const [partId, setPartId] = useState(focusId || '');
+
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [warehouseId, setWarehouseId] = useState('all');
+
+  const [rawRows, setRawRows] = useState([]);
+  const [balances, setBalances] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+  const [names, setNames] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [requestPdfId, setRequestPdfId] = useState(null);
+  const [pending, setPending] = useState([]);
+  const [allBusy, setAllBusy] = useState('');
+  const [allProgress, setAllProgress] = useState(null);
+  const [minInput, setMinInput] = useState('');
+  const [maxInput, setMaxInput] = useState('');
+  const [levelSaving, setLevelSaving] = useState(false);
+  const [levelMsg, setLevelMsg] = useState('');
+
+  /* ---------- โหลดสินค้าทั้งหมด (ใช้ตัวโหลดเดียวกับหน้ารายการสินค้า) ---------- */
+  useEffect(() => {
+    let active = true;
+    loadAllActiveParts()
+      .then((data) => {
+        if (active) setAllParts(data);
+      })
+      .catch((err) => {
+        if (active) setError(`โหลดรายการสินค้าไม่สำเร็จ: ${err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS'}`);
+      })
+      .finally(() => {
+        if (active) setPartsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categories = useMemo(
+    () =>
+      [...new Set(allParts.map((p) => getCategoryCode(p)).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'th', { numeric: true })
+      ),
+    [allParts]
+  );
+
+  // รายการสินค้าในประเภทที่เลือก (ถ้ายังไม่เลือกประเภท = ทุกประเภท) แล้วกรองด้วยคำค้น
+  const productOptions = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return allParts.filter((p) => {
+      if (category && getCategoryCode(p) !== category) return false;
+      if (!text) return true;
+      return `${p.part_code} ${p.part_name}`.toLowerCase().includes(text);
+    });
+  }, [allParts, category, search]);
+
+  const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
+
+  useEffect(() => {
+     
+    setMinInput(part?.min_stock != null && Number(part.min_stock) > 0 ? String(part.min_stock) : '');
+    setMaxInput(part?.max_stock != null && part.max_stock !== '' ? String(part.max_stock) : '');
+    setLevelMsg('');
+  }, [part]);
+
+  /* ---------- โหลดความเคลื่อนไหวของสินค้า ---------- */
+  const loadCard = useCallback(async (target) => {
+    if (!target) return;
+    setLoading(true);
+    setError('');
+    try {
+      const rows = [];
+      for (let from = 0; from < MAX_ROWS; from += BATCH) {
+        const { data, error: err } = await supabase
+          .from('stock_transactions')
+          .select('*')
+          .eq('part_id', target.id)
+          .order('created_at', { ascending: true })
+          .range(from, from + BATCH - 1);
+        if (err) throw err;
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < BATCH) break;
+      }
+
+      const [balanceResult, warehouseResult] = await Promise.all([
+        supabase.from('stock_balances').select('*').eq('part_id', target.id),
+        supabase.from('warehouses').select('id, name'),
+      ]);
+
+      const userIds = [...new Set(rows.map((r) => r.performed_by).filter(Boolean))];
+      const nameMap = {};
+      for (let i = 0; i < userIds.length; i += 150) {
+        const { data } = await supabase
+          .from('profiles')
+          .select('user_id, full_name')
+          .in('user_id', userIds.slice(i, i + 150));
+        (data ?? []).forEach((p) => {
+          nameMap[p.user_id] = p.full_name || '';
+        });
+      }
+
+      // ใบเบิกที่ยังค้างอยู่ที่มีสินค้านี้
+      let pendingList = [];
+      try {
+        const itemRes = await supabase
+          .from('stock_request_items')
+          .select('request_id, quantity_requested')
+          .eq('part_id', target.id)
+          .limit(500);
+        const qtyByRequest = {};
+        (itemRes.error ? [] : itemRes.data ?? []).forEach((r) => {
+          qtyByRequest[r.request_id] = (qtyByRequest[r.request_id] || 0) + num(r.quantity_requested);
+        });
+        const ids = Object.keys(qtyByRequest);
+        for (let i = 0; i < ids.length; i += 150) {
+          const { data } = await supabase
+            .from('stock_requests')
+            .select('id, request_no, status, created_at')
+            .in('id', ids.slice(i, i + 150))
+            .in('status', OPEN_STATUSES);
+          pendingList = pendingList.concat(data ?? []);
+        }
+        pendingList = pendingList
+          .map((r) => ({ ...r, qty: qtyByRequest[r.id] }))
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      } catch (err) {
+        console.error('Load pending requests error:', err);
+        pendingList = [];
+      }
+
+      setPending(pendingList);
+      setRawRows(rows);
+      setBalances(balanceResult.error ? [] : balanceResult.data ?? []);
+      setWarehouses(warehouseResult.error ? [] : warehouseResult.data ?? []);
+      setNames(nameMap);
+    } catch (err) {
+      console.error('Load stock card error:', err);
+      setError(`โหลดสต็อคการ์ดไม่สำเร็จ: ${err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS ของ stock_transactions'}`);
+      setRawRows([]);
+      setPending([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+     
+    if (part) loadCard(part);
+  }, [part, loadCard]);
+
+  /* ---------- คำนวณสมุดบัญชีสต็อก ---------- */
+  const hasWarehouseColumn = rawRows.some((r) => r.warehouse_id);
+  const warehouseOptions = useMemo(() => {
+    const ids = new Set([
+      ...rawRows.map((r) => r.warehouse_id).filter(Boolean),
+      ...balances.map((b) => b.warehouse_id).filter(Boolean),
+    ]);
+    return warehouses.filter((w) => ids.has(w.id));
+  }, [rawRows, balances, warehouses]);
+  const showWarehouseFilter = hasWarehouseColumn && warehouseOptions.length > 1;
+  const warehouseName =
+    warehouseId === 'all'
+      ? showWarehouseFilter
+        ? 'ทุกคลัง'
+        : ''
+      : warehouseOptions.find((w) => w.id === warehouseId)?.name || '';
+
+  const scoped = useMemo(() => {
+    const byWh = (row) => warehouseId === 'all' || !row.warehouse_id || row.warehouse_id === warehouseId;
+    const rows = rawRows.filter(byWh);
+    const bal = balances.filter(byWh);
+    const onHand = balances.length ? bal.reduce((s, b) => s + num(b.quantity_on_hand), 0) : null;
+    const reserved = bal.reduce((s, b) => s + num(b.quantity_reserved), 0);
+    return { rows, onHand, reserved };
+  }, [rawRows, balances, warehouseId]);
+
+  const fullLedger = useMemo(() => buildLedger(scoped.rows, scoped.onHand), [scoped]);
+
+  const view = useMemo(() => {
+    const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : -Infinity;
+    const toMs = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : Infinity;
+    const inRange = fullLedger.filter((r) => {
+      const t = rowTime(r);
+      return t >= fromMs && t <= toMs;
+    });
+    const opening = inRange.length
+      ? inRange[0].balanceBefore
+      : fullLedger.length
+        ? fullLedger.filter((r) => rowTime(r) < fromMs).slice(-1)[0]?.balanceAfter ?? 0
+        : scoped.onHand ?? 0;
+    const totalIn = inRange.reduce((s, r) => s + r.qtyIn, 0);
+    const totalOut = inRange.reduce((s, r) => s + r.qtyOut, 0);
+    const closing = inRange.length ? inRange[inRange.length - 1].balanceAfter : opening;
+    // แสดง/ส่งออกโดยเรียงวันที่จากเก่าไปใหม่
+    return { rows: inRange, opening, totalIn, totalOut, closing };
+  }, [fullLedger, dateFrom, dateTo, scoped.onHand]);
+
+  const lowStock = part && scoped.onHand != null && scoped.onHand <= 0;
+
+  function handleCategoryChange(event) {
+    setCategory(event.target.value);
+    setPartId('');
+    setWarehouseId('all');
+  }
+
+  function handlePartChange(event) {
+    setPartId(event.target.value);
+    setWarehouseId('all');
+  }
+
+  
+
+  async function printRequestPdf(requestId) {
+    if (requestPdfId) return;
+    setRequestPdfId(requestId);
+    try {
+      await exportStockRequestPdf({ id: requestId });
+    } catch (err) {
+      setError(err?.message || 'ดาวน์โหลด PDF ไม่สำเร็จ');
+    } finally {
+      setRequestPdfId(null);
+    }
+  }
+
+  async function saveLevels() {
+    if (!part || levelSaving) return;
+    setLevelSaving(true);
+    setLevelMsg('');
+    try {
+      const saved = await updatePartLevels(part.id, minInput, maxInput);
+      setAllParts((prev) => prev.map((p) => (p.id === part.id ? { ...p, ...saved } : p)));
+      setLevelMsg('บันทึก Min / Max Level แล้ว');
+    } catch (err) {
+      setLevelMsg(`บันทึกไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setLevelSaving(false);
+    }
+  }
+
+  // ส่งออกรายการสินค้าทั้งหมด (ตามประเภทหลักที่เลือก ถ้าไม่เลือก = ทุกประเภท) พร้อมยอดคงเหลือ, Min Level, Max Level
+  async function exportAll(kind) {
+    if (allBusy) return;
+    setAllBusy(kind);
+    setError('');
+    try {
+      const list = category ? allParts.filter((p) => getCategoryCode(p) === category) : allParts;
+      if (list.length === 0) throw new Error('ไม่มีสินค้าให้ส่งออก');
+      const stockMap = await loadStockByPart();
+      const args = { parts: list, stockMap, categoryLabel: category, onProgress: setAllProgress };
+      if (kind === 'pdf') await exportAllProductsPdf(args);
+      else await exportAllProductsXlsx(args);
+    } catch (err) {
+      setError(err?.message || 'ส่งออกรายการสินค้าไม่สำเร็จ');
+    } finally {
+      setAllBusy('');
+      setAllProgress(null);
+    }
+  }
+
+  const cardArgs = () => ({
+    part,
+    rows: view.rows,
+    names,
+    summary: { opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing, reserved: scoped.reserved, onHand: scoped.onHand },
+    pending,
+    range: { from: dateFrom, to: dateTo },
+    warehouseName,
+    typeLabels: TYPE_LABELS,
+  });
+
+  async function downloadXlsx() {
+    setPdfBusy(true);
+    try {
+      await exportStockCardXlsx(cardArgs());
+    } catch (err) {
+      setError(err?.message || 'ดาวน์โหลด Excel ไม่สำเร็จ');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  async function printPdf() {
+    setPdfBusy(true);
+    try {
+      await exportStockCardPdf({
+        part,
+        rows: view.rows,
+        names,
+        summary: { opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing, reserved: scoped.reserved, onHand: scoped.onHand },
+        pending,
+        range: { from: dateFrom, to: dateTo },
+        warehouseName,
+        typeLabels: TYPE_LABELS,
+      });
+    } catch (err) {
+      setError(err?.message || 'ดาวน์โหลด PDF ไม่สำเร็จ');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  return (
+    <section className="parts-panel stock-card-page">
+      <style>{`
+        .sc-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 14px 0; padding: 14px 16px;
+          background: #f6f9fd; border: 1px solid #dbe6f3; border-radius: 16px; }
+        .sc-filters label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #3b5273; }
+          .sc-filters input[type="date"], .sc-filters input[type="number"], .sc-filters select {
+          appearance: none; -webkit-appearance: none; min-height: 40px; min-width: 170px; padding: 9px 14px;
+          font: inherit; font-size: 14px; font-weight: 500; color: #1f2d40; background-color: #fff;
+          border: 1.5px solid #c9d7e8; border-radius: 10px; box-shadow: 0 1px 2px rgba(25, 60, 104, .06);
+          transition: border-color .15s, box-shadow .15s; }
+        .sc-filters input[type="date"]:hover, .sc-filters select:hover { border-color: #8fb0d9; }
+        .sc-filters input[type="date"]:focus, .sc-filters select:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 4px rgba(15, 118, 110, .15); }
+        .sc-filters input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; padding: 4px; border-radius: 8px; opacity: .75; }
+        .sc-filters input[type="date"]::-webkit-calendar-picker-indicator:hover { background: #e8f0fa; opacity: 1; }
+        .sc-part { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center;
+          background: linear-gradient(135deg, #0b5f58, #0f766e); color: #fff; border-radius: 12px; padding: 14px 18px; margin-top: 16px; }
+        #root .sc-part h4, #root .sc-part small { color: #fff; -webkit-text-fill-color: #fff; }
+        .sc-part h4 { margin: 0; font-size: 17px; }
+        .sc-part small { opacity: .92; }
+        .sc-history { margin-top: 6px; }
+        .sc-history h4 { margin: 18px 0 8px; font-size: 16px; }
+        .sc-pending { display: grid; gap: 8px; margin-bottom: 14px; }
+        .sc-pending-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px;
+          border: 1px solid #e1e8f1; border-radius: 12px; background: #fff; }
+        .sc-pending-row button.sc-link { all: unset; cursor: pointer; color: #1d4ed8; font-weight: 700; text-decoration: underline; }
+        .sc-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+        .sc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .sc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+        .sc-card { border: 1px solid #e1e8f1; border-radius: 12px; padding: 12px 14px; background: #fff; }
+        .sc-card span { display: block; font-size: 12px; color: #667487; }
+        .sc-card strong { font-size: 22px; }
+        .sc-card.in strong { color: #15803d; }
+        .sc-card.out strong { color: #b91c1c; }
+        .sc-card.low { border-color: #fca5a5; background: #fef2f2; }
+        .sc-table td.num, .sc-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .sc-table tr.sc-open td { background: #f4f7fb; font-weight: 600; }
+        .sc-in { color: #15803d; font-weight: 600; }
+        .sc-out { color: #b91c1c; font-weight: 600; }
+        .sc-bal { font-weight: 700; }
+      `}</style>
+
+      <div className="parts-heading">
+        <div>
+          <h3>สต็อคการ์ด</h3>
+          <p className="description">ดูความเคลื่อนไหว รับเข้า–จ่ายออก และยอดคงเหลือของสินค้าแต่ละรายการ</p>
+        </div>
+        {part && (
+          <button type="button" className="refresh-button" onClick={() => loadCard(part)} disabled={loading}>
+            <Icon name="refresh-cw" size={15} /> รีเฟรช
+          </button>
+        )}
+      </div>
+
+      <div className="parts-filters">
+        <label htmlFor="sc-category">1. เลือกประเภทหลัก</label>
+        <select
+          id="sc-category"
+          className="search-input"
+          value={category}
+          disabled={partsLoading}
+          onChange={handleCategoryChange}
+        >
+          <option value="">
+            {partsLoading ? 'กำลังโหลดประเภทหลัก...' : '-- ทุกประเภท --'}
+          </option>
+          {categories.map((code) => (
+            <option key={code} value={code}>{code}</option>
+          ))}
+        </select>
+
+        <label htmlFor="sc-part">2. เลือกรายการสินค้า</label>
+        <select
+          id="sc-part"
+          className="search-input"
+          value={partId}
+          disabled={partsLoading}
+          onChange={handlePartChange}
+        >
+          <option value="">
+            {partsLoading ? 'กำลังโหลดรายการสินค้า...' : '-- เลือกสินค้าเพื่อดูสต็อคการ์ด --'}
+          </option>
+          {productOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.part_code} - {item.part_name}
+            </option>
+          ))}
+        </select>
+
+        <label htmlFor="sc-search">3. ค้นหารหัสหรือชื่อสินค้า</label>
+        <input
+          id="sc-search"
+          className="search-input"
+          type="search"
+          placeholder="พิมพ์รหัสสินค้าหรือชื่อสินค้า..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+
+        {!partsLoading && (
+          <p className="description">
+            {category && (
+              <>
+                ประเภทหลัก: <strong>{category}</strong>
+                {' · '}
+              </>
+            )}
+            พบสินค้า {productOptions.length.toLocaleString('th-TH')} รายการ
+          </p>
+        )}
+
+        <div className="sc-actions" style={{ marginTop: 10 }}>
+          <button type="button" className="refresh-button" onClick={() => exportAll('pdf')} disabled={partsLoading || Boolean(allBusy)}>
+            <Icon name="file-text" size={15} /> {allBusy === 'pdf' ? progressText(allProgress, 'pdf') : 'ส่งออกรายการสินค้าทั้งหมด PDF'}
+          </button>
+          <button type="button" className="refresh-button" onClick={() => exportAll('xlsx')} disabled={partsLoading || Boolean(allBusy)}>
+            <Icon name="download" size={15} /> {allBusy === 'xlsx' ? progressText(allProgress, 'xlsx') : 'ส่งออกรายการสินค้าทั้งหมด Excel'}
+          </button>
+        </div>
+        <p className="description" style={{ marginTop: 6 }}>
+          ไฟล์ที่ส่งออกคือสต็อคการ์ดของแต่ละสินค้าเรียงต่อกัน (1 สินค้า = 1 สต็อคการ์ด) {category ? `(เฉพาะประเภท ${category})` : '(ทุกประเภท — เลือกประเภทหลักด้านบนเพื่อส่งออกเฉพาะประเภท)'}
+        </p>
+      </div>
+
+      {error && <p className="error-message">{error}</p>}
+
+      {!part && !error && !partsLoading && <p className="empty-state">เลือกสินค้าเพื่อดูสต็อคการ์ด</p>}
+
+      {part && (
+        <>
+          <div className="sc-part">
+            <div>
+              <h4>{part.part_code} · {part.part_name}</h4>
+              <small>
+                หน่วย: {part.unit || '-'}
+                {warehouseName && ` · ${warehouseName}`}
+              </small>
+            </div>
+            <div className="sc-actions">
+              <button type="button" className="refresh-button" onClick={printPdf} disabled={loading || pdfBusy}>
+                <Icon name="file-text" size={15} /> {pdfBusy ? 'กำลังสร้าง...' : 'ดาวน์โหลด PDF'}
+              </button>
+              <button type="button" className="refresh-button" onClick={downloadXlsx} disabled={loading || pdfBusy}>
+                <Icon name="download" size={15} /> ดาวน์โหลด Excel
+              </button>
+            </div>
+          </div>
+
+          <div className="sc-filters">
+            <label>
+              Min Level
+              <input type="number" min="0" step="any" inputMode="decimal" value={minInput} onChange={(e) => setMinInput(e.target.value)} placeholder="จุดขั้นต่ำ" />
+            </label>
+            <label>
+              Max Level
+              <input type="number" min="0" step="any" inputMode="decimal" value={maxInput} onChange={(e) => setMaxInput(e.target.value)} placeholder="จุดสูงสุด" />
+            </label>
+            <button type="button" className="refresh-button sc-clear" onClick={saveLevels} disabled={levelSaving}>
+              {levelSaving ? 'กำลังบันทึก...' : 'บันทึก Min / Max'}
+            </button>
+            {levelMsg && <span style={{ alignSelf: 'center', fontSize: 13, color: levelMsg.startsWith('บันทึกไม่สำเร็จ') ? '#b91c1c' : '#15803d' }}>{levelMsg}</span>}
+          </div>
+
+          <div className="sc-filters">
+            <label>
+              ตั้งแต่วันที่
+              <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
+            </label>
+            <label>
+              ถึงวันที่
+              <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
+            </label>
+            {showWarehouseFilter && (
+              <label>
+                คลัง
+                <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+                  <option value="all">ทุกคลัง</option>
+                  {warehouseOptions.map((w) => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(dateFrom || dateTo) && (
+              <button type="button" className="refresh-button sc-clear" onClick={() => { setDateFrom(''); setDateTo(''); }}>
+                ล้างช่วงวันที่
+              </button>
+            )}
+          </div>
+
+          <div className="sc-cards">
+            <div className="sc-card"><span>ยอดยกมา</span><strong>{fmtQty(view.opening)}</strong></div>
+            <div className="sc-card in"><span>รับเข้ารวม</span><strong>+{fmtQty(view.totalIn)}</strong></div>
+            <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(view.totalOut)}</strong></div>
+            <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(view.closing)}</strong></div>
+            <div className="sc-card"><span>Min / Max Level</span><strong>{part.min_stock > 0 ? fmtQty(part.min_stock) : '-'} / {part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : '-'}</strong></div>
+            <div className={`sc-card ${lowStock ? 'low' : ''}`}>
+              <span>คงเหลือจริงตอนนี้{scoped.reserved > 0 ? ` (จอง ${fmtQty(scoped.reserved)})` : ''}</span>
+              <strong>{scoped.onHand == null ? '-' : fmtQty(scoped.onHand)}</strong>
+              {lowStock && <span style={{ color: '#b91c1c' }}>สินค้าหมด</span>}
+            </div>
+          </div>
+
+          <div className="sc-history">
+          <h4>ประวัติ</h4>
+          <h4 style={{ fontSize: 14, margin: '10px 0 8px' }}>ความเคลื่อนไหวสต็อก (เก่าสุด → ใหม่สุด)</h4>
+          <div className="table-wrap">
+            <table className="parts-table sc-table">
+              <thead>
+                <tr>
+                  <th>วันที่เวลา</th>
+                  <th>เลขที่อ้างอิง</th>
+                  <th>รายการ</th>
+                  <th className="num">รับเข้า</th>
+                  <th className="num">จ่ายออก</th>
+                  <th className="num">คงเหลือ</th>
+                  <th>ผู้ทำรายการ</th>
+                  <th>หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr><td colSpan="8" className="empty-state">กำลังโหลดสต็อคการ์ด...</td></tr>
+                )}
+                {!loading && !error && view.rows.length === 0 && (
+                  <tr><td colSpan="8" className="empty-state">ไม่มีความเคลื่อนไหวในช่วงที่เลือก</td></tr>
+                )}
+                {!loading && (
+                  <tr className="sc-open">
+                    <td colSpan="5">ยอดยกมา</td>
+                    <td className="num">{fmtQty(view.opening)}</td>
+                    <td colSpan="2" />
+                  </tr>
+                )}
+                {!loading &&
+                  view.rows.map((row) => (
+                    <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`}>
+                      <td>{fmtDateTime(row.created_at)}</td>
+                      <td>{refText(row)}</td>
+                      <td>{TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก')}</td>
+                      <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : ''}</td>
+                      <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : ''}</td>
+                      <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
+                      <td>{names[row.performed_by] || '-'}</td>
+                      <td>{noteText(row)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          <h4 style={{ fontSize: 14, margin: '18px 0 8px' }}>ใบเบิกที่ค้างอยู่</h4>
+          {pending.length === 0 ? (
+            <p className="empty-state" style={{ margin: '0 0 14px' }}>ไม่มีใบเบิกค้าง</p>
+          ) : (
+            <div className="sc-pending">
+              {pending.slice(0, 10).map((r) => {
+                const [bg, color] = STATUS_COLORS[r.status] || ['#f1f5f9', '#475569'];
+                return (
+                  <div key={r.id} {...clickable(() => openPage?.('requests', r.id), { className: 'sc-pending-row', label: `เปิดใบเบิก ${r.request_no || ''}` })}>
+                    <button type="button" className="sc-link" onClick={() => openPage?.('requests', r.id)}>
+                      {r.request_no}
+                    </button>
+                    <span className="sc-pill" style={{ background: bg, color }}>{STATUS_LABELS[r.status] || r.status}</span>
+                    <span>{fmtQty(r.qty)} {part.unit || ''}</span>
+                    <small style={{ color: '#667487' }}>{fmtDateTime(r.created_at)}</small>
+                    <button style={{ marginLeft: 'auto' }} className="refresh-button btn-sm"
+      type="button"
+      onClick={() => printRequestPdf(r.id)}
+      disabled={Boolean(requestPdfId)}
+     >
+                      <Icon name="file-text" size={13} /> {requestPdfId === r.id ? 'กำลังสร้าง...' : 'PDF'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

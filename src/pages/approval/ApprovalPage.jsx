@@ -1,0 +1,471 @@
+import Icon from '../../components/common/Icon.jsx';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
+import {
+  ItemsTable,
+  RequestInfo,
+  formatDateTime,
+  loadMySignature,
+  loadRequestDocument,
+  personLabel,
+} from '../../components/request/RequestDocument.jsx';
+import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
+import BatchApproveBar from '../../components/request/BatchApproveBar.jsx';
+import { STATUS_LABELS as BASE_STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
+
+const STATUS_LABELS = { ...BASE_STATUS_LABELS, pending_issue: 'อนุมัติแล้ว / รอคลังจ่าย' };
+
+function errorText(error) {
+  return error?.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่';
+}
+
+export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey = 0 }) {
+  const [mySignature, setMySignature] = useState(undefined); // undefined=กำลังตรวจ, null=ไม่มี
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
+  const [pageMessage, setPageMessage] = useState('');
+  const [expandedId, setExpandedId] = useState('');
+  const [details, setDetails] = useState({});
+  const [detailLoadingId, setDetailLoadingId] = useState('');
+  const [comments, setComments] = useState({});
+  const [submittingId, setSubmittingId] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [approvedDoc, setApprovedDoc] = useState(null); // { id, request_no } ใบเบิกที่เพิ่งอนุมัติ
+  const [exporting, setExporting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]); // เลือกอนุมัติหลายใบพร้อมกัน
+
+  const loadRequests = useCallback(async () => {
+    setLoading(true);
+    setPageError('');
+    try {
+      const { data, error } = await supabase
+        .from('stock_requests')
+        .select(`
+          id, request_no, requester_id, department_id, warehouse_id, purpose,
+          job_name, job_no, customer_name, status, submitted_at, created_at, approved_at,
+          requester:profiles!stock_requests_requester_id_fkey(user_id, full_name, position)
+        `)
+        .in('status', ['pending_department', 'pending_final'])
+        .order('submitted_at', { ascending: true, nullsFirst: false });
+
+      if (error) throw error;
+      setRequests(data ?? []);
+    } catch (error) {
+      console.error('Load approval requests error:', error);
+      setPageError(errorText(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRequests();
+  }, [loadRequests]);
+
+  useEffect(() => {
+    let active = true;
+    loadMySignature().then((value) => {
+      if (active) setMySignature(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleDetails = async (requestId) => {
+    if (expandedId === requestId) {
+      setExpandedId('');
+      return;
+    }
+
+    setExpandedId(requestId);
+    if (details[requestId]) return;
+
+    setDetailLoadingId(requestId);
+    setPageError('');
+    try {
+      const doc = await loadRequestDocument(requestId);
+      setDetails((current) => ({ ...current, [requestId]: doc }));
+    } catch (error) {
+      console.error('Load approval request details error:', error);
+      setPageError(`โหลดรายละเอียดใบเบิกไม่สำเร็จ: ${errorText(error)}`);
+    } finally {
+      setDetailLoadingId('');
+    }
+  };
+
+  const exportPdf = async (target) => {
+    if (!target || exporting) return;
+    setExporting(true);
+    setPageError('');
+    try {
+      await exportStockRequestPdf({ id: target.id, requestNo: target.request_no });
+    } catch (error) {
+      console.error('Export approved request PDF error:', error);
+      setPageError(`ดาวน์โหลด PDF ไม่สำเร็จ: ${errorText(error)}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const decide = async (request, action) => {
+    const comment = (comments[request.id] || '').trim();
+    if (action === 'rejected' && !comment) {
+      setPageError(`กรุณาระบุเหตุผลที่ไม่อนุมัติใบเบิก ${request.request_no || ''}`);
+      return;
+    }
+
+    if (action === 'approved' && !mySignature) {
+      setPageError('กรุณาเพิ่มลายเซ็นในเมนู “จัดการลายเซ็น” ก่อนอนุมัติใบเบิก');
+      return;
+    }
+
+    const confirmText =
+      action === 'approved'
+        ? `ยืนยันอนุมัติใบเบิก ${request.request_no || ''} หรือไม่?\nลายเซ็นของคุณจะถูกใส่อัตโนมัติ และใบเบิกจะถูกส่งต่อให้คลังจ่ายวัสดุ\n(การอนุมัติจะไม่ตัดสต็อกสินค้า)`
+        : `ยืนยันไม่อนุมัติใบเบิก ${request.request_no || ''} หรือไม่?`;
+    if (!window.confirm(confirmText)) return;
+
+    setSubmittingId(request.id);
+    setPageError('');
+    setPageMessage('');
+    setApprovedDoc(null);
+    try {
+      const { data, error } = await supabase.rpc('decide_stock_request', {
+        p_request_id: request.id,
+        p_action: action,
+        p_comment: comment || null,
+      });
+      if (error) throw error;
+
+      const result = Array.isArray(data) ? data[0] : data;
+      const nextStatus = result?.status;
+      const nextLabel = STATUS_LABELS[nextStatus] || nextStatus || 'บันทึกแล้ว';
+      setPageMessage(`${request.request_no || 'ใบเบิก'}: ลงนามและบันทึกผลแล้ว — ${nextLabel}`);
+      if (action === 'approved') setApprovedDoc({ id: request.id, request_no: request.request_no });
+      setComments((current) => ({ ...current, [request.id]: '' }));
+      setDetails((current) => {
+        const copy = { ...current };
+        delete copy[request.id];
+        return copy;
+      });
+      setExpandedId('');
+      await loadRequests();
+    } catch (error) {
+      console.error('Decide stock request error:', error);
+      setPageError(errorText(error));
+    } finally {
+      setSubmittingId('');
+    }
+  };
+
+  const statusOptions = [...new Set(requests.map((row) => row.status).filter(Boolean))];
+  const keyword = search.trim().toLowerCase();
+  const filteredRequests = requests.filter((row) => {
+    if (statusFilter !== 'all' && row.status !== statusFilter) return false;
+    if (!keyword) return true;
+    return [
+      row.request_no,
+      row.requester?.full_name,
+      row.job_no,
+      row.job_name,
+      row.customer_name,
+      row.purpose,
+    ]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(keyword));
+  });
+
+  const messages = (
+    <>
+      {pageError && <p className="error-message" role="alert">{pageError}</p>}
+      {mySignature === null && (
+        <p className="error-message" role="alert">
+          คุณยังไม่มีลายเซ็นในระบบ จึงยังไม่สามารถอนุมัติใบเบิก ได้
+          {onOpenSignature && (
+            <>
+              {' '}
+              <button type="button" className="text-action" onClick={onOpenSignature}>
+                ไปเพิ่มลายเซ็น
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {pageMessage && <p className="message" role="status">{pageMessage}</p>}
+      {approvedDoc && (
+        <div style={{ margin: '4px 0 12px' }}>
+          <button type="button" className="refresh-button" onClick={() => exportPdf(approvedDoc)} disabled={exporting}>
+            {exporting ? 'กำลังสร้าง PDF...' : <><Icon name="download" size={16} /> {`ดาวน์โหลด PDF ${approvedDoc.request_no || ''} (ที่อนุมัติแล้ว)`}</>}
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  /* ---------- หน้ารายละเอียด (เหมือนหน้าใบเบิกทั้งหมด) ---------- */
+  // รีโหลดรายการเมื่อมีแจ้งเตือนใหม่เข้ามา (refreshKey เปลี่ยน)
+  const firstRefreshRef = useRef(true);
+  useEffect(() => {
+    if (firstRefreshRef.current) {
+      firstRefreshRef.current = false;
+      return;
+    }
+    loadRequests();
+  }, [refreshKey, loadRequests]);
+
+  // เปิดใบที่ระบุใน URL (เช่น /approvals/<id>) อัตโนมัติเมื่อโหลดรายการเสร็จ
+  const focusedRef = useRef('');
+  useEffect(() => {
+    if (!focusId || loading || focusedRef.current === focusId) return;
+    focusedRef.current = focusId;
+    const target = requests.find((row) => row.id === focusId);
+    if (target) {
+      if (expandedId !== target.id) toggleDetails(target.id);
+    } else {
+      setPageMessage('ไม่พบใบเบิกที่ระบุในรายการที่รอดำเนินการ (อาจถูกดำเนินการไปแล้ว)');
+    }
+    // focusedRef กันไม่ให้เปิดซ้ำ จึงตั้งใจไม่ใส่ expandedId/toggleDetails ใน deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, loading, requests]);
+
+  const selected = requests.find((row) => row.id === expandedId);
+  if (expandedId && selected) {
+    const request = selected;
+    const detail = details[request.id];
+    const isSubmitting = submittingId === request.id;
+    const chip = STATUS_COLORS[request.status] || ['#f1f5f9', '#475569'];
+
+    return (
+      <section
+        className="parts-panel stock-request-history"
+        style={{ display: 'grid', gap: 16, minWidth: 0, width: '100%', boxSizing: 'border-box' }}
+      >
+        <RequestDetailStyle />
+
+        <div className="history-detail-header">
+          <div style={{ display: 'grid', gap: 8 }}>
+            <button
+              type="button"
+              className="history-back-button"
+              onClick={() => setExpandedId('')}
+              disabled={Boolean(submittingId)}
+            >
+              ← กลับไปรายการใบเบิกที่รออนุมัติ
+            </button>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 9 }}>
+                <h2 className="history-detail-title" style={{ margin: 0 }}>
+                  {request.request_no || `ใบเบิก ${String(request.id).slice(0, 8)}`}
+                </h2>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    borderRadius: 999,
+                    padding: '5px 10px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: chip[1],
+                    background: chip[0],
+                  }}
+                >
+                  {STATUS_LABELS[request.status] || request.status}
+                </span>
+              </div>
+              <p style={{ color: '#667487', margin: '6px 0 0', fontSize: 13 }}>
+                ผู้ขอเบิก {personLabel(request.requester, request.requester_id)} · ส่งใบเบิก {formatDateTime(request.submitted_at || request.created_at)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {messages}
+
+        <div style={{ minWidth: 0 }}>
+                    {!detail ? (
+                      <p className="empty-state">กำลังโหลดข้อมูลใบเบิก...</p>
+                    ) : (
+                      <>
+                        <RequestInfo request={detail.request} />
+                        <h4 style={{ margin: '16px 0 8px' }}>รายการวัสดุ</h4>
+                        <ItemsTable items={detail.items} returnedByItem={detail.returnedByItem} />
+                      </>
+                    )}
+
+                    <label htmlFor={`approval-comment-${request.id}`} style={{ display: 'block', marginTop: 18, fontWeight: 600 }}>
+                      ความคิดเห็น / เหตุผลที่ไม่อนุมัติ
+                    </label>
+                    <textarea
+                      id={`approval-comment-${request.id}`}
+                      className="search-input"
+                      rows={3}
+                      value={comments[request.id] || ''}
+                      onChange={(event) => setComments((current) => ({ ...current, [request.id]: event.target.value }))}
+                      placeholder="หากไม่อนุมัติ กรุณาระบุเหตุผล"
+                      disabled={isSubmitting}
+                      style={{ width: '100%', marginTop: 8, boxSizing: 'border-box' }}
+                    />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+                      <button type="button" className="btn-action btn-approve" onClick={() => decide(request, 'approved')} disabled={isSubmitting || !detail || !mySignature}>
+                        {isSubmitting ? 'กำลังบันทึก...' : 'ลงนามอนุมัติ'}
+                      </button>
+                      <button type="button" className="btn-action btn-reject" onClick={() => decide(request, 'rejected')} disabled={isSubmitting || !detail}>
+                        {isSubmitting ? 'กำลังบันทึก...' : 'ไม่อนุมัติ'}
+                      </button>
+                      <button type="button" className="btn-action btn-cancel" onClick={() => setExpandedId('')} disabled={isSubmitting}>
+                        ยกเลิก
+                      </button>
+                    </div>
+        </div>
+      </section>
+    );
+  }
+
+  /* ---------- หน้ารายการ (เหมือนหน้าใบเบิกทั้งหมด) ---------- */
+  return (
+    <section className="parts-panel stock-request-history request-list-page">
+      <RequestListStyle />
+
+      <header className="request-list-header">
+        <div>
+          <h2 className="request-list-title">ใบเบิกที่รออนุมัติ</h2>
+          <p className="request-list-subtitle">
+            ตรวจสอบรายการก่อนตัดสินใจ เมื่ออนุมัติ ระบบจะใส่ลายเซ็นของคุณอัตโนมัติและส่งต่อให้คลังจ่ายวัสดุ (การอนุมัติไม่ปรับยอดสต็อก)
+          </p>
+        </div>
+        <button
+          type="button"
+          className="request-list-refresh"
+          onClick={loadRequests}
+          disabled={loading || Boolean(submittingId)}
+        >
+          <span aria-hidden="true">↻</span>
+          {loading ? 'กำลังโหลด...' : 'รีเฟรช'}
+        </button>
+      </header>
+
+      <div className="request-list-toolbar">
+        <label className="request-list-label">
+          ค้นหาใบเบิก
+          <input
+            type="search"
+            className="request-list-input"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="เลขที่ใบเบิก ชื่อผู้เบิก หรือชื่องาน"
+          />
+        </label>
+        <label className="request-list-label">
+          กรองตามสถานะ
+          <select
+            className="request-list-input"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="all">ทุกสถานะ</option>
+            {statusOptions.map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABELS[status] || status}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {messages}
+
+      <div className="request-list-count">
+        <span>พบ <strong>{filteredRequests.length.toLocaleString('th-TH')}</strong> ใบเบิก</span>
+        <span>ทั้งหมด {requests.length.toLocaleString('th-TH')} ใบ</span>
+      </div>
+
+      {loading ? (
+        <div className="request-list-empty">กำลังโหลดใบเบิก...</div>
+      ) : filteredRequests.length === 0 ? (
+        <div className="request-list-empty">
+          <span className="request-list-empty-title">ไม่พบใบเบิก</span>
+          {requests.length === 0
+            ? 'ไม่มีใบเบิกที่รออนุมัติ หรือบัญชีนี้ไม่มีสิทธิ์อนุมัติรายการที่รออยู่'
+            : 'ลองเปลี่ยนคำค้นหา หรือเลือกสถานะเป็น “ทุกสถานะ”'}
+        </div>
+      ) : (
+        <div className="request-list-cards">
+          {filteredRequests.map((request) => {
+            const chip = STATUS_COLORS[request.status] || ['#f1f5f9', '#475569'];
+            const open = () => {
+              if (detailLoadingId !== request.id) toggleDetails(request.id);
+            };
+            return (
+              <article
+                key={request.id}
+                className="request-list-card"
+                role="button"
+                tabIndex={0}
+                aria-label={`เปิดใบเบิก ${request.request_no || ''}`}
+                onClick={open}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    open();
+                  }
+                }}
+              >
+                <div className="request-list-card-main request-list-card-main-inline">
+                  <div className="request-list-card-content">
+                    <div className="request-list-number-row">
+                      <input
+                        type="checkbox"
+                        aria-label={`เลือกใบเบิก ${request.request_no || ''}`}
+                        checked={selectedIds.includes(request.id)}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        onChange={() =>
+                          setSelectedIds((cur) =>
+                            cur.includes(request.id) ? cur.filter((x) => x !== request.id) : [...cur, request.id]
+                          )
+                        }
+                        style={{ width: 20, height: 20, flex: '0 0 auto' }}
+                      />
+                      <span className="request-list-number-button">
+                        {detailLoadingId === request.id ? 'กำลังโหลด...' : request.request_no || 'ไม่พบเลขที่ใบเบิก'}
+                      </span>
+                      <span className="request-list-status" style={{ color: chip[1], background: chip[0] }}>
+                        <span className="request-list-status-dot" />
+                        {STATUS_LABELS[request.status] || request.status}
+                      </span>
+                      <span className="request-list-inline-meta">
+                        <span className="request-list-inline-meta-item">
+                          <strong>ผู้ขอเบิก:</strong>
+                          {personLabel(request.requester, request.requester_id)}
+                        </span>
+                        <span className="request-list-inline-meta-separator">·</span>
+                        <span className="request-list-inline-meta-item">
+                          <strong>งาน:</strong>
+                          {[request.job_no, request.job_name].filter(Boolean).join(' · ') || request.purpose || '—'}
+                        </span>
+                        <span className="request-list-inline-meta-separator">·</span>
+                        <span className="request-list-inline-meta-item">
+                          <strong>วันที่ส่ง:</strong>
+                          {formatDateTime(request.submitted_at || request.created_at)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <BatchApproveBar
+        selectedIds={selectedIds}
+        hasSignature={Boolean(mySignature)}
+        onDone={loadRequests}
+        onClear={() => setSelectedIds([])}
+      />
+    </section>
+  );
+}

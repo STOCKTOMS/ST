@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../../lib/core/supabase.js';
+import { clickable } from '../../lib/core/clickable.js';
+import { RECENT_RETURN_COLORS, RECENT_RETURN_LABELS } from '../../lib/core/constants.js';
+import { loadPendingReturnApprovals } from '../../lib/stock/dashboardData.js';
+
+const num = (v) => Number(v || 0);
+const fmtQty = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 4 });
+const fmtDate = (v) => (v ? new Date(v).toLocaleString('th-TH') : '—');
+const errorText = (e) => e?.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่';
+
+/**
+ * ใบคืนของที่รอผู้อนุมัติ (สถานะ pending_approval)
+ * - ผู้อนุมัติเห็นเฉพาะใบคืนของใบเบิกในแผนกตัวเอง, admin เห็นทั้งหมด
+ * - สิทธิ์จริงตรวจซ้ำที่ฐานข้อมูลใน decide_return_approval
+ * - อนุมัติแล้วใบคืนจะไปรอคลัง (ผู้รับคืน) ตรวจรับในหน้ารับคืนวัสดุ ยังไม่เพิ่มสต็อก
+ */
+export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, standalone = false }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [expandedId, setExpandedId] = useState('');
+  const [details, setDetails] = useState({});
+  const [detailLoadingId, setDetailLoadingId] = useState('');
+  const [comments, setComments] = useState({});
+  const [busyId, setBusyId] = useState('');
+  const busyRef = useRef(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const list = await loadPendingReturnApprovals();
+      setRows(list);
+      onCountChange?.(list.length);
+    } catch (err) {
+      console.error('Load return approvals error:', err);
+      setError(errorText(err));
+      setRows([]);
+      onCountChange?.(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [onCountChange]);
+
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  const toggle = async (row) => {
+    if (expandedId === row.id) { setExpandedId(''); return; }
+    setExpandedId(row.id);
+    if (details[row.id]) return;
+    setDetailLoadingId(row.id);
+    try {
+      const { data, error: lineError } = await supabase
+        .from('stock_return_request_items')
+        .select('request_item_id, quantity, item:stock_request_items!stock_return_request_items_request_item_id_fkey(quantity_issued, part:parts!stock_request_items_part_id_fkey(part_code, part_name, unit))')
+        .eq('return_request_id', row.id);
+      if (lineError) throw lineError;
+      setDetails((cur) => ({ ...cur, [row.id]: data ?? [] }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setDetailLoadingId('');
+    }
+  };
+
+  const decide = async (row, action) => {
+    if (busyRef.current) return;
+    const comment = (comments[row.id] || '').trim();
+    if (action === 'rejected' && !comment) {
+      setError('กรุณาระบุเหตุผลที่ไม่อนุมัติ');
+      return;
+    }
+    const no = row.return_request_no || String(row.id).slice(0, 8);
+    const text = action === 'approved'
+      ? `ยืนยันอนุมัติใบคืนของ ${no} ?\n\nอนุมัติแล้วจะส่งต่อให้คลัง (ผู้รับคืน) ตรวจรับ สต็อกยังไม่เพิ่มจนกว่าคลังจะตรวจรับ`
+      : `ยืนยันไม่อนุมัติใบคืนของ ${no} ?\n\nเหตุผล: ${comment}`;
+    if (!window.confirm(text)) return;
+
+    busyRef.current = true;
+    setBusyId(row.id);
+    setError('');
+    setMessage('');
+    try {
+      const { error: rpcError } = await supabase.rpc('decide_return_approval', {
+        p_return_request_id: row.id,
+        p_action: action,
+        p_comment: comment || null,
+      });
+      if (rpcError) throw rpcError;
+      setMessage(action === 'approved'
+        ? `อนุมัติใบคืนของ ${no} แล้ว — ส่งต่อให้คลังตรวจรับ`
+        : `ไม่อนุมัติใบคืนของ ${no} แล้ว`);
+      setExpandedId('');
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      busyRef.current = false;
+      setBusyId('');
+    }
+  };
+
+  return (
+    <section id="return-approvals" className="history-detail-shell" style={{ marginTop: standalone ? 0 : 18, scrollMarginTop: 16 }} aria-label="ใบคืนของที่รออนุมัติ">
+      {standalone ? (
+        <div className="request-list-count">
+          <span>พบ <strong>{rows.length.toLocaleString('th-TH')}</strong> ใบคืนของ</span>
+          <span>{loading ? 'กำลังโหลด…' : 'รอพิจารณา'}</span>
+        </div>
+      ) : (
+        <div className="history-section-heading">
+          <h3 className="request-list-title" style={{ fontSize: 17 }}>ใบคืนของที่รออนุมัติ</h3>
+          <span>{loading ? 'กำลังโหลด…' : `${rows.length.toLocaleString('th-TH')} ใบ`}</span>
+        </div>
+      )}
+      {message && <p className="success-message" role="status">{message}</p>}
+      {error && <p className="error-message" role="alert">{error}</p>}
+      {!loading && rows.length === 0 && !error && <div className="history-empty">ไม่มีใบคืนของที่รออนุมัติ</div>}
+
+      {rows.map((row) => {
+        const open = expandedId === row.id;
+        const lines = details[row.id];
+        const busy = busyId === row.id;
+        const chip = RECENT_RETURN_COLORS.pending_approval;
+        return (
+          <div key={row.id} style={{ display: 'grid', gap: 10 }}>
+            <article
+              {...clickable(() => toggle(row), {
+                label: `${open ? 'ปิด' : 'เปิด'}ใบคืนของ ${row.return_request_no || ''}`,
+                className: 'request-list-card',
+                role: 'button',
+              })}
+            >
+              <div className="request-list-card-main request-list-card-main-inline">
+                <div className="request-list-card-content">
+                  <div className="request-list-number-row">
+                    <span className="request-list-number-button">
+                      {detailLoadingId === row.id ? 'กำลังโหลด...' : row.return_request_no || String(row.id).slice(0, 8)}
+                    </span>
+                    <span className="request-list-status" style={{ color: chip[1], background: chip[0] }}>
+                      <span className="request-list-status-dot" />
+                      {RECENT_RETURN_LABELS.pending_approval}
+                    </span>
+                    <span className="request-list-inline-meta">
+                      <span className="request-list-inline-meta-item">
+                        <strong>ผู้ขอคืน:</strong>
+                        {row.requesterName || '—'}
+                      </span>
+                      <span className="request-list-inline-meta-separator">·</span>
+                      <span className="request-list-inline-meta-item">
+                        <strong>อ้างอิงใบเบิก:</strong>
+                        {row.request?.request_no || '—'}
+                      </span>
+                      <span className="request-list-inline-meta-separator">·</span>
+                      <span className="request-list-inline-meta-item">
+                        <strong>แผนก:</strong>
+                        {row.request?.department?.name || '—'}
+                      </span>
+                      <span className="request-list-inline-meta-separator">·</span>
+                      <span className="request-list-inline-meta-item">
+                        <strong>วันที่ส่ง:</strong>
+                        {fmtDate(row.created_at)}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            {open && (
+              <div style={{ padding: '0 4px 6px', display: 'grid', gap: 10 }}>
+                <div style={{ fontSize: 13 }}><strong>เหตุผลที่คืน:</strong> {row.reason || '—'}</div>
+                {detailLoadingId === row.id || !lines ? <div className="empty-state">กำลังโหลดรายการ…</div> : (
+                  <div className="table-wrap">
+                    <table className="parts-table">
+                      <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>จ่ายแล้ว</th><th>ขอคืน</th></tr></thead>
+                      <tbody>
+                        {lines.map((line) => (
+                          <tr key={line.request_item_id}>
+                            <td><strong>{line.item?.part?.part_code || '—'}</strong> {line.item?.part?.part_name || ''}</td>
+                            <td>{fmtQty(line.item?.quantity_issued)} {line.item?.part?.unit || ''}</td>
+                            <td><strong>{fmtQty(line.quantity)}</strong> {line.item?.part?.unit || ''}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <input
+                  className="request-list-input"
+                  value={comments[row.id] || ''}
+                  onChange={(e) => setComments((cur) => ({ ...cur, [row.id]: e.target.value }))}
+                  placeholder="ความเห็น (จำเป็นเมื่อไม่อนุมัติ)"
+                  aria-label="ความเห็นผู้อนุมัติ"
+                  disabled={busy}
+                />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn-action btn-approve" onClick={() => decide(row, 'approved')} disabled={busy}>
+                    {busy ? 'กำลังดำเนินการ…' : 'อนุมัติใบคืนของ'}
+                  </button>
+                  <button type="button" className="btn-action btn-reject" onClick={() => decide(row, 'rejected')} disabled={busy}>
+                    ไม่อนุมัติ
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

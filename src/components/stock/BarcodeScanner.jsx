@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+
+/**
+ * สแกนบาร์โค้ด/QR ด้วยกล้องมือถือ
+ * - ใช้ BarcodeDetector ของเบราว์เซอร์ (Android Chrome) ถ้ามี
+ * - ถ้าไม่มี (เช่น iOS Safari) จะ fallback ไปใช้ @zxing/browser (โหลดเมื่อเปิดสแกนเท่านั้น)
+ * props: open, onClose, onDetected(code), continuous=false (สแกนต่อเนื่อง เช่น ตอนนับสต็อก)
+ */
+const FORMATS = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'data_matrix'];
+
+function feedback() {
+  try { navigator.vibrate?.(60); } catch { /* ignore */ }
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 1100;
+    osc.connect(ctx.destination);
+    osc.start();
+    setTimeout(() => { osc.stop(); ctx.close(); }, 90);
+  } catch { /* ignore */ }
+}
+
+export default function BarcodeScanner({ open, onClose, onDetected, continuous = false }) {
+  const videoRef = useRef(null);
+  const [error, setError] = useState('');
+  const [manual, setManual] = useState('');
+  const [last, setLast] = useState('');
+  const onDetectedRef = useRef(onDetected);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onDetectedRef.current = onDetected; onCloseRef.current = onClose; }, [onDetected, onClose]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let stopped = false;
+    let stream = null;
+    let rafId = 0;
+    let zxingControls = null;
+    let lastCode = '';
+    let lastAt = 0;
+
+    const handle = (raw) => {
+      const code = String(raw || '').trim();
+      if (!code) return;
+      const now = Date.now();
+      if (code === lastCode && now - lastAt < 2000) return; // กันอ่านซ้ำรัว ๆ
+      lastCode = code;
+      lastAt = now;
+      feedback();
+      setLast(code);
+      onDetectedRef.current?.(code);
+      if (!continuous) onCloseRef.current?.();
+    };
+
+    async function start() {
+      setError('');
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setError('เบราว์เซอร์นี้ไม่รองรับกล้อง (ต้องเปิดผ่าน https) — พิมพ์รหัสด้านล่างแทนได้');
+        return;
+      }
+      try {
+        if ('BarcodeDetector' in window) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+          if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+          const video = videoRef.current;
+          video.srcObject = stream;
+          await video.play();
+          let detector;
+          try {
+            const supported = await window.BarcodeDetector.getSupportedFormats();
+            detector = new window.BarcodeDetector({ formats: FORMATS.filter((f) => supported.includes(f)) });
+          } catch {
+            detector = new window.BarcodeDetector();
+          }
+          const tick = async () => {
+            if (stopped) return;
+            try {
+              if (video.readyState >= 2) {
+                const codes = await detector.detect(video);
+                if (codes.length) handle(codes[0].rawValue);
+              }
+            } catch { /* frame ผิดพลาดเป็นครั้งคราว ข้ามได้ */ }
+            rafId = requestAnimationFrame(tick);
+          };
+          tick();
+        } else {
+          const { BrowserMultiFormatReader } = await import('@zxing/browser');
+          const reader = new BrowserMultiFormatReader();
+          zxingControls = await reader.decodeFromConstraints(
+            { video: { facingMode: { ideal: 'environment' } }, audio: false },
+            videoRef.current,
+            (result) => { if (result) handle(result.getText()); }
+          );
+        }
+      } catch (err) {
+        console.error('Scanner error:', err);
+        setError(
+          err?.name === 'NotAllowedError'
+            ? 'ไม่ได้รับอนุญาตใช้กล้อง — เปิดสิทธิ์กล้องในเบราว์เซอร์แล้วลองใหม่ หรือพิมพ์รหัสด้านล่างแทน'
+            : `เปิดกล้องไม่สำเร็จ: ${err?.message || err}`
+        );
+      }
+    }
+    start();
+
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+      try { zxingControls?.stop(); } catch { /* ignore */ }
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [open, continuous]);
+
+  if (!open) return null;
+
+  return (
+    <div className="scan-overlay" role="dialog" aria-modal="true" aria-label="สแกนบาร์โค้ด">
+      <style>{`
+        .scan-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(8,15,28,.92); display: grid; grid-template-rows: auto 1fr auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+        .scan-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; color: #fff; font-weight: 700; }
+        .scan-top button { all: unset; cursor: pointer; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.16); }
+        .scan-stage { position: relative; display: grid; place-items: center; overflow: hidden; }
+        .scan-stage video { width: 100%; height: 100%; object-fit: cover; }
+        .scan-frame { position: absolute; width: min(72vw, 320px); aspect-ratio: 1; border: 3px solid #4ade80; border-radius: 20px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
+        .scan-bottom { padding: 14px 16px 18px; display: grid; gap: 10px; color: #fff; }
+        .scan-bottom form { display: flex; gap: 8px; }
+        .scan-bottom input { flex: 1; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; font: inherit; }
+        .scan-bottom form button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #1d4ed8; color: #fff; font: inherit; font-weight: 700; }
+        .scan-error { color: #fecaca; font-size: 14px; }
+        .scan-last { font-size: 13px; color: #bbf7d0; }
+      `}</style>
+      <div className="scan-top">
+        <span>สแกนบาร์โค้ด / QR</span>
+        <button type="button" onClick={onClose}>ปิด</button>
+      </div>
+      <div className="scan-stage">
+        <video ref={videoRef} playsInline muted />
+        <div className="scan-frame" />
+      </div>
+      <div className="scan-bottom">
+        {error && <div className="scan-error" role="alert">{error}</div>}
+        {continuous && last && <div className="scan-last">สแกนล่าสุด: {last}</div>}
+        <form onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onDetectedRef.current?.(manual.trim()); setManual(''); if (!continuous) onClose?.(); } }}>
+          <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="หรือพิมพ์รหัสสินค้า" inputMode="text" autoCapitalize="characters" />
+          <button type="submit">ตกลง</button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/** ปุ่มเปิดสแกน วางข้างช่องค้นหาได้เลย */
+export function ScanButton({ onDetected, continuous = false, label = 'สแกน', style }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="refresh-button" style={{ minHeight: 44, ...style }} onClick={() => setOpen(true)}>
+        📷 {label}
+      </button>
+      <BarcodeScanner open={open} continuous={continuous} onClose={() => setOpen(false)} onDetected={onDetected} />
+    </>
+  );
+}

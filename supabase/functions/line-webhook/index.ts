@@ -1,0 +1,325 @@
+// Edge Function: line-webhook (เวอร์ชันฟรี ไม่ใช้ AI)
+// 1) ผูกบัญชี LINE ด้วยรหัส 6 หลัก (เหมือนเดิม)
+// 2) ผู้ที่ผูกบัญชีแล้วพิมพ์คำสั่งสั้นๆ เพื่อเช็กสต็อก/สถานะใบเบิกได้
+// 3) กดปุ่ม อนุมัติ / ไม่อนุมัติ ในการ์ดใบเบิก (ต้องรัน 20261109_line_approve.sql และใช้ line-push ฉบับใหม่)
+// Secrets ที่ใช้: LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN (ไม่ต้องใช้ ANTHROPIC_API_KEY)
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const CHANNEL_SECRET = Deno.env.get('LINE_CHANNEL_SECRET') ?? '';
+const ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? '';
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+const STAFF = ['admin', 'store_head'];
+const APPROVER = ['admin', 'approver', 'department_approver'];
+const n = (v: unknown) => Number(v ?? 0);
+const fmt = (v: number) => v.toLocaleString('th-TH', { maximumFractionDigits: 2 });
+const clean = (s: unknown, max = 60) => String(s ?? '').replace(/[%_,()*\\]/g, ' ').trim().slice(0, max);
+const STATUS_TH: Record<string, string> = {
+  draft: 'ฉบับร่าง', pending_department: 'รออนุมัติจากแผนก', pending_final: 'รออนุมัติขั้นสุดท้าย', pending_approval: 'รออนุมัติ',
+  approved: 'อนุมัติแล้ว', pending_issue: 'รอคลังจ่าย', waiting_stock: 'รอสินค้า', reserved: 'จองสินค้าแล้ว',
+  partially_issued: 'จ่ายบางส่วน', issued: 'จ่ายแล้ว', partially_returned: 'รับคืนบางส่วน', returned: 'รับคืนครบแล้ว',
+  rejected: 'ไม่อนุมัติ', cancelled: 'ยกเลิกแล้ว', pending_issue: 'อนุมัติแล้ว / รอคลังจ่าย',
+};
+const thDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
+
+const HELP = `คำสั่งที่ใช้ได้
+• สกรู 4x20 เหลือเท่าไหร่
+• สต็อก A-001
+• ใบเบิกของฉัน
+• สถานะ REQ-202611-0015
+• รออนุมัติ (ผู้อนุมัติ)
+• ใกล้หมด (admin/หัวหน้าคลัง)
+• เบิกผิดปกติ (admin/หัวหน้าคลัง)`;
+
+// ---------- คำสั่ง ----------
+async function stockAnswer(key: string): Promise<string> {
+  const words = clean(key).split(/\s+/).filter(Boolean).slice(0, 4);
+  if (!words.length) return HELP;
+  let q = admin.from('parts').select('id, part_code, part_name, unit, min_stock').eq('is_active', true).limit(6);
+  for (const w of words) q = q.or(`part_name.ilike.%${w}%,part_code.ilike.%${w}%`);
+  const { data: parts } = await q;
+  if (!parts?.length) return `ไม่พบสินค้า "${key}"`;
+  const { data: bal } = await admin.from('stock_balances').select('part_id, quantity_on_hand, quantity_reserved').in('part_id', parts.map((p) => p.id));
+  const lines = parts.map((p) => {
+    const rows = (bal ?? []).filter((b) => b.part_id === p.id);
+    const onHand = rows.reduce((s, b) => s + n(b.quantity_on_hand), 0);
+    const reserved = rows.reduce((s, b) => s + n(b.quantity_reserved), 0);
+    const warn = n(p.min_stock) > 0 && onHand <= n(p.min_stock) ? ' ⚠️ ต่ำกว่าจุดขั้นต่ำ' : '';
+    return `${p.part_code} ${p.part_name}\nคงเหลือ ${fmt(onHand)} ${p.unit ?? ''} (จอง ${fmt(reserved)} / พร้อมเบิก ${fmt(onHand - reserved)})${warn}`;
+  });
+  return lines.join('\n\n') + (parts.length >= 6 ? '\n\n(แสดง 6 รายการแรก — พิมพ์ให้เจาะจงขึ้นเพื่อลดผลลัพธ์)' : '');
+}
+
+async function lowStock(): Promise<string> {
+  const { data: parts } = await admin.from('parts').select('id, part_code, part_name, unit, min_stock').eq('is_active', true).gt('min_stock', 0).limit(2000);
+  const { data: bal } = await admin.from('stock_balances').select('part_id, quantity_on_hand').in('part_id', (parts ?? []).map((p) => p.id));
+  const sum = new Map<string, number>();
+  for (const b of bal ?? []) sum.set(b.part_id, (sum.get(b.part_id) ?? 0) + n(b.quantity_on_hand));
+  const low = (parts ?? []).map((p) => ({ ...p, onHand: sum.get(p.id) ?? 0 })).filter((p) => p.onHand <= n(p.min_stock))
+    .sort((x, y) => x.onHand / n(x.min_stock) - y.onHand / n(y.min_stock));
+  if (!low.length) return '✅ ไม่มีสินค้าต่ำกว่าจุดขั้นต่ำ';
+  return `⚠️ ต่ำกว่าจุดขั้นต่ำ ${low.length} รายการ (แสดง 15 แรก)\n` +
+    low.slice(0, 15).map((p) => `• ${p.part_code} ${p.part_name}: ${fmt(p.onHand)}/${fmt(n(p.min_stock))} ${p.unit ?? ''}`).join('\n');
+}
+
+async function requestStatus(userId: string, seeAll: boolean, no: string | null): Promise<string> {
+  let q = admin.from('stock_requests').select('request_no, status, job_name, submitted_at, requester_id').order('created_at', { ascending: false }).limit(5);
+  if (!seeAll) q = q.eq('requester_id', userId);
+  if (no) q = q.ilike('request_no', clean(no, 30));
+  const { data, error } = await q;
+  if (error) return 'ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง';
+  if (!data?.length) return no ? `ไม่พบใบ ${no}${seeAll ? '' : ' (หรือไม่ใช่ใบของคุณ)'}` : 'ยังไม่มีใบเบิกของคุณ';
+  return data.map((r) => `${r.request_no}\nสถานะ: ${STATUS_TH[r.status] ?? r.status}\nงาน: ${r.job_name || '—'}\nส่งเมื่อ: ${thDate(r.submitted_at)}`).join('\n\n');
+}
+
+async function pendingApprovals(): Promise<string> {
+  const { data } = await admin.from('stock_requests').select('request_no, status, job_name, submitted_at')
+    .in('status', ['pending_department', 'pending_final', 'pending_approval']).order('submitted_at', { ascending: true }).limit(15);
+  if (!data?.length) return '✅ ไม่มีใบรออนุมัติ';
+  return `ใบรออนุมัติ ${data.length} ใบ (เก่าสุดก่อน)\n` + data.map((r) => `• ${r.request_no} ${STATUS_TH[r.status] ?? r.status} (${thDate(r.submitted_at)}) ${r.job_name ?? ''}`).join('\n') + '\n\nอนุมัติได้ในเว็บแอป';
+}
+
+async function anomalies(): Promise<string> {
+  const { data, error } = await admin.rpc('detect_issue_anomalies');
+  if (error) return 'ตรวจไม่สำเร็จ (ยังไม่ได้ติดตั้งฟังก์ชันตรวจความผิดปกติ)';
+  if (!data?.length) return '✅ 7 วันล่าสุดไม่พบการเบิกผิดปกติ';
+  return 'เบิกสูงผิดปกติ 7 วันล่าสุด\n' + (data as { part_code: string; part_name: string; recent_qty: number; ratio: number | null }[]).slice(0, 10)
+    .map((r) => `• ${r.part_code} ${r.part_name}: ${fmt(n(r.recent_qty))}${r.ratio ? ` (${r.ratio} เท่าของปกติ)` : ' (ไม่เคยเบิกมาก่อน)'}`).join('\n');
+}
+
+async function command(userId: string, roles: string[], text: string): Promise<string> {
+  const isStaff = roles.some((r) => STAFF.includes(r));
+  const isApprover = roles.some((r) => APPROVER.includes(r));
+  const t = text.replace(/\s+/g, ' ').trim();
+
+  if (/^(ช่วยเหลือ|เมนู|help|\?|วิธีใช้)$/i.test(t)) return HELP;
+  if (/^(ใกล้หมด|ของใกล้หมด|สินค้าใกล้หมด)/.test(t)) return isStaff ? await lowStock() : 'คำสั่งนี้ใช้ได้เฉพาะ admin / หัวหน้าคลัง';
+  if (/^(เบิกผิดปกติ|ผิดปกติ)/.test(t)) return isStaff ? await anomalies() : 'คำสั่งนี้ใช้ได้เฉพาะ admin / หัวหน้าคลัง';
+  if (/^(รออนุมัติ|ใบรออนุมัติ)/.test(t)) return isApprover ? await pendingApprovals() : 'คำสั่งนี้ใช้ได้เฉพาะผู้อนุมัติ';
+
+  const reqNo = t.match(/\bREQ-[A-Za-z0-9-]+/i)?.[0];
+  if (reqNo) return await requestStatus(userId, isStaff || isApprover, reqNo);
+  if (/^(ใบเบิกของฉัน|ใบเบิก|สถานะใบเบิก|สถานะ)$/.test(t)) return await requestStatus(userId, false, null);
+
+  const m1 = t.match(/^(?:สต็อก|สต๊อก|stock)\s+(.+)$/i);
+  if (m1) return await stockAnswer(m1[1]);
+  const m2 = t.match(/^(.+?)\s*(?:เหลือเท่าไหร่|เหลือเท่าไร|เหลือกี่|คงเหลือเท่าไหร่|คงเหลือ|เหลือ)\s*(?:ครับ|ค่ะ|คะ|นะ|หน่อย)?\s*\??$/);
+  if (m2) return await stockAnswer(m2[1]);
+
+  return 'ไม่เข้าใจคำสั่ง\n\n' + HELP;
+}
+
+// ---------- LINE ----------
+async function verifySignature(body: string, signature: string | null) {
+  if (!signature || !CHANNEL_SECRET) return false;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(CHANNEL_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+  return btoa(String.fromCharCode(...new Uint8Array(mac))) === signature;
+}
+
+async function reply(replyToken: string, text: string, message?: Record<string, unknown>) {
+  const chunks = text.match(/[\s\S]{1,4500}/g) ?? [''];
+  const res = await fetch('https://api.line.me/v2/bot/message/reply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ACCESS_TOKEN}` },
+    body: JSON.stringify({ replyToken, messages: message ? [message] : chunks.slice(0, 5).map((t) => ({ type: 'text', text: t })) }),
+  });
+  if (!res.ok) console.error('line reply', res.status, await res.text());
+}
+
+async function profileName(lineUserId: string) {
+  try {
+    const res = await fetch(`https://api.line.me/v2/bot/profile/${lineUserId}`, { headers: { Authorization: `Bearer ${ACCESS_TOKEN}` } });
+    if (res.ok) return (await res.json()).displayName as string;
+  } catch { /* ignore */ }
+  return null;
+}
+
+// ---------- อนุมัติ/ไม่อนุมัติผ่าน LINE ----------
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function decide(userId: string, requestId: string, action: 'approved' | 'rejected', comment: string | null): Promise<string> {
+  const { data, error } = await admin.rpc('line_decide_request', { p_user_id: userId, p_request_id: requestId, p_action: action, p_comment: comment });
+  if (error) { console.error('decide error', error); return `ทำรายการไม่สำเร็จ: ${error.message}`; }
+  const r = (Array.isArray(data) ? data[0] : data) as { request_no?: string; status?: string } | null;
+  const label = STATUS_TH[r?.status ?? ''] ?? r?.status ?? '';
+
+  // บันทึกลงประวัติแจ้งเตือนในเว็บ (หน้าเว็บบันทึกเองไม่ได้ เพราะกดอนุมัติใน LINE)
+  // ไม่ใส่ target_page เพื่อให้ line-push ข้ามแถวนี้ ไม่ส่งข้อความกลับ LINE
+  try {
+    const verb = action === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ';
+    const note = comment ? ` (ความเห็น: ${comment.slice(0, 60)})` : '';
+    const { error: logError } = await admin.from('user_notifications').insert({
+      user_id: userId,
+      message: `${verb}ใบเบิก${r?.request_no ? ` เลขที่ ${r.request_no}` : ''}${note} ผ่าน LINE สำเร็จ`,
+      category: 'update',
+      is_read: true,
+    });
+    if (logError) console.error('decide: บันทึกประวัติแจ้งเตือนไม่สำเร็จ', logError);
+  } catch (e) { console.error('decide: บันทึกประวัติแจ้งเตือนไม่สำเร็จ', e); }
+
+  return action === 'approved'
+    ? `✅ อนุมัติใบ ${r?.request_no ?? ''} แล้ว\nสถานะ: ${label}`
+    : `❌ ไม่อนุมัติใบ ${r?.request_no ?? ''} แล้ว\nเหตุผลถูกบันทึกในระบบ`;
+}
+
+// การ์ดใบเบิก (1 ใบ = 1 การ์ด) พร้อมปุ่ม อนุมัติ / ไม่อนุมัติ
+function approvalBubble(r: { id: string; request_no: string; status: string; job_name: string | null }, requester: string) {
+  const step = r.status === 'pending_final' ? 'อนุมัติขั้นสุดท้าย' : 'อนุมัติโดยแผนก';
+  return {
+    type: 'bubble', size: 'kilo',
+    body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+      { type: 'text', text: String(r.request_no ?? '—'), weight: 'bold', size: 'lg', color: '#2f5d8f' },
+      { type: 'text', text: `งาน: ${r.job_name || '—'}\nผู้ขอ: ${requester || '—'}\nขั้นตอน: ${step}`, wrap: true, size: 'sm', color: '#334155' },
+    ] },
+    footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+      { type: 'button', style: 'primary', color: '#047857', height: 'sm', action: { type: 'postback', label: 'อนุมัติ', data: `a=ap&id=${r.id}` } },
+      { type: 'button', style: 'secondary', height: 'sm', action: { type: 'postback', label: 'ไม่อนุมัติ', data: `a=rj&id=${r.id}` } },
+    ] },
+  };
+}
+
+// คำสั่ง "รออนุมัติ": แสดงใบที่ผู้ใช้คนนี้อนุมัติได้ เป็นการ์ดเลื่อนดูพร้อมปุ่ม (สูงสุด 10 ใบ)
+async function pendingCarousel(userId: string, roles: string[]): Promise<{ text: string; message?: Record<string, unknown> }> {
+  const isAdmin = roles.includes('admin');
+  const isDept = roles.some((r) => ['approver', 'department_approver'].includes(r));
+  const isFinal = roles.includes('final_approver');
+  const { data: me } = await admin.from('profiles').select('department_id').eq('user_id', userId).maybeSingle();
+  const { data } = await admin.from('stock_requests')
+    .select('id, request_no, status, job_name, department_id, requester_id')
+    .in('status', ['pending_department', 'pending_final']).order('submitted_at', { ascending: true }).limit(100);
+  const mine = (data ?? []).filter((r) =>
+    isAdmin ||
+    (r.status === 'pending_department' && isDept && me?.department_id && r.department_id === me.department_id) ||
+    (r.status === 'pending_final' && isFinal)).slice(0, 10);
+  if (!mine.length) return { text: '✅ ไม่มีใบที่รอคุณอนุมัติ' };
+  const { data: profs } = await admin.from('profiles').select('user_id, full_name').in('user_id', mine.map((r) => r.requester_id));
+  const name = new Map((profs ?? []).map((p) => [p.user_id, p.full_name as string]));
+  return {
+    text: `มี ${mine.length} ใบรอคุณอนุมัติ`,
+    message: { type: 'flex', altText: `มี ${mine.length} ใบรอคุณอนุมัติ`, contents: { type: 'carousel', contents: mine.map((r) => approvalBubble(r, name.get(r.requester_id) ?? '')) } },
+  };
+}
+
+async function pendingRequest(id: string) {
+  const { data } = await admin.from('stock_requests').select('id, request_no, status, job_name').eq('id', id).maybeSingle();
+  return data as { id: string; request_no: string; status: string; job_name: string | null } | null;
+}
+
+async function handlePostback(event: Record<string, any>, lineUserId: string) {
+  if (event.source?.type !== 'user') return; // อนุมัติได้เฉพาะแชตส่วนตัว
+  const params = new URLSearchParams(String(event.postback?.data ?? ''));
+  const act = params.get('a');
+  const id = params.get('id') ?? '';
+  const token = event.replyToken as string;
+
+  const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();
+  if (!link) { await reply(token, 'ยังไม่ได้เชื่อมต่อบัญชี กรุณาส่งรหัสเชื่อมต่อ 6 หลักก่อน'); return; }
+
+  if (act === 'no') { await admin.from('line_pending_decision').delete().eq('user_id', link.user_id); await reply(token, 'ยกเลิกแล้ว'); return; }
+  if (!UUID.test(id) || !['ap', 'apc', 'rj'].includes(act ?? '')) return;
+
+  if (act === 'apc') { await reply(token, await decide(link.user_id, id, 'approved', null)); return; }
+
+  const r = await pendingRequest(id);
+  if (!r) { await reply(token, 'ไม่พบใบเบิกนี้'); return; }
+  if (!['pending_department', 'pending_final'].includes(r.status)) {
+    await reply(token, `ใบ ${r.request_no} ถูกดำเนินการไปแล้ว\nสถานะ: ${STATUS_TH[r.status] ?? r.status}`); return;
+  }
+
+  if (act === 'ap') {
+    await reply(token, '', {
+      type: 'template', altText: `ยืนยันอนุมัติใบ ${r.request_no}`,
+      template: { type: 'confirm', text: `ยืนยันอนุมัติใบ ${r.request_no}?\nลายเซ็นของคุณจะถูกใส่อัตโนมัติ`.slice(0, 240),
+        actions: [{ type: 'postback', label: 'ยืนยัน', data: `a=apc&id=${id}` }, { type: 'postback', label: 'ยกเลิก', data: 'a=no' }] },
+    });
+    return;
+  }
+
+  // act === 'rj': ต้องมีเหตุผล → รอข้อความถัดไปของผู้ใช้
+  await admin.from('line_pending_decision').upsert({ user_id: link.user_id, request_id: id, expires_at: new Date(Date.now() + 10 * 60000).toISOString() });
+  await reply(token, `ไม่อนุมัติใบ ${r.request_no}\nพิมพ์เหตุผลที่ไม่อนุมัติส่งมาในแชตนี้ภายใน 10 นาที\n(หรือพิมพ์ “ยกเลิก” เพื่อยกเลิก)`);
+}
+
+Deno.serve(async (req) => {
+  const raw = await req.text();
+  if (!(await verifySignature(raw, req.headers.get('x-line-signature')))) return new Response('invalid signature', { status: 401 });
+  const { events = [] } = JSON.parse(raw);
+
+  for (const event of events) {
+    const lineUserId: string | undefined = event.source?.userId;
+    if (!lineUserId) continue;
+
+    if (event.type === 'unfollow') {
+      await admin.from('line_links').update({ enabled: false }).eq('line_user_id', lineUserId);
+      continue;
+    }
+    if (event.type === 'follow') {
+      await reply(event.replyToken, 'ยินดีต้อนรับสู่ TOMS STOCK 👋\nไปที่เมนู “ตั้งค่าแจ้งเตือน LINE” ในเว็บ แล้วส่งรหัส 6 หลักมาที่นี่เพื่อเชื่อมต่อ');
+      continue;
+    }
+    if (event.type === 'postback') {
+      try { await handlePostback(event, lineUserId); } catch (e) { console.error('postback error', e); await reply(event.replyToken, 'ขออภัย ระบบขัดข้อง ลองใหม่อีกครั้งนะครับ'); }
+      continue;
+    }
+
+    if (event.type !== 'message' || event.message?.type !== 'text') continue;
+
+    const isGroup = event.source?.type !== 'user';
+    let text = String(event.message.text).trim();
+    const mentioned = !!event.message?.mention?.mentionees?.some((m: { isSelf?: boolean }) => m.isSelf);
+    if (isGroup) {
+      if (!mentioned) continue;           // ในกลุ่มตอบเมื่อถูก @แท็ก เท่านั้น
+      text = text.replace(/@\S+/g, '').trim();
+    }
+
+    // รหัสผูกบัญชี 6 หลัก (แชตส่วนตัวเท่านั้น)
+    const match = !isGroup ? text.match(/^\D*(\d{6})\D*$/) : null;
+    if (match) {
+      const { data: row } = await admin.from('line_link_codes').select('user_id, expires_at').eq('code', match[1]).maybeSingle();
+      if (row && new Date(row.expires_at).getTime() >= Date.now()) {
+        const displayName = await profileName(lineUserId);
+        await admin.from('line_links').delete().eq('line_user_id', lineUserId);
+        const { error } = await admin.from('line_links').upsert({
+          user_id: row.user_id, line_user_id: lineUserId, display_name: displayName, enabled: true, linked_at: new Date().toISOString(),
+        });
+        await admin.from('line_link_codes').delete().eq('code', match[1]);
+        await reply(event.replyToken, error ? 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : '✅ เชื่อมต่อ LINE สำเร็จ\nต่อไปนี้ระบบจะแจ้งเตือนใบเบิก/ใบคืนมาที่แชทนี้\n\nพิมพ์ “ช่วยเหลือ” เพื่อดูคำสั่งเช็กสต็อก');
+        continue;
+      }
+      // ไม่ใช่รหัสที่ใช้ได้ → ถ้ายังไม่ผูกบัญชีให้แจ้งว่ารหัสผิด/หมดอายุ ไม่งั้นปล่อยไปเป็นคำสั่งปกติ
+    }
+
+    const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();
+    if (!link) {
+      if (!isGroup) await reply(event.replyToken, match ? 'รหัสไม่ถูกต้องหรือหมดอายุ กรุณาสร้างรหัสใหม่ในเว็บ' : 'กรุณาส่งรหัสเชื่อมต่อ 6 หลักจากหน้า “ตั้งค่าแจ้งเตือน LINE” ในเว็บ TOMS STOCK');
+      continue;
+    }
+
+    try {
+      // กำลังรอเหตุผล "ไม่อนุมัติ": ข้อความถัดไปคือเหตุผล (พิมพ์ "ยกเลิก" เพื่อยกเลิก)
+      const { data: pend } = await admin.from('line_pending_decision').select('request_id, expires_at').eq('user_id', link.user_id).maybeSingle();
+      if (pend) {
+        await admin.from('line_pending_decision').delete().eq('user_id', link.user_id);
+        if (new Date(pend.expires_at).getTime() >= Date.now()) {
+          if (/^(ยกเลิก|cancel)$/i.test(text)) { await reply(event.replyToken, 'ยกเลิกแล้ว'); continue; }
+          await reply(event.replyToken, await decide(link.user_id, pend.request_id, 'rejected', text.slice(0, 500)));
+          continue;
+        }
+      }
+      const { data: roleRows } = await admin.from('user_roles').select('role').eq('user_id', link.user_id);
+      const roles = (roleRows ?? []).map((r) => r.role);
+      if (/^(รออนุมัติ|ใบรออนุมัติ)/.test(text.replace(/\s+/g, ' ').trim()) && roles.some((r) => [...APPROVER, 'final_approver'].includes(r))) {
+        const m = await pendingCarousel(link.user_id, roles);
+        await reply(event.replyToken, m.text, m.message);
+        continue;
+      }
+      const answer = await command(link.user_id, roles, text);
+      await reply(event.replyToken, answer);
+    } catch (e) {
+      console.error('command error', e);
+      await reply(event.replyToken, 'ขออภัย ระบบขัดข้อง ลองใหม่อีกครั้งนะครับ');
+    }
+  }
+  return new Response('ok');
+});

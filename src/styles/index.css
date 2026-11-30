@@ -1,0 +1,114 @@
+/* =====================================================
+   TOMS STOCK - ค่ากลางของทั้งระบบ (ฟอนต์ + โทนสี)
+   แก้ที่นี่ที่เดียว หน้าอื่นจะเปลี่ยนตาม
+   (ฟอนต์โหลดผ่าน <link> ใน index.html)
+===================================================== */
+:root {
+  /* ฟอนต์เดียวทั้งระบบ: Noto Sans Thai อ่านง่าย ตัวอักษรไทยชัด */
+  --font-sans: 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* โทนสีนุ่มตา: เทาอมน้ำเงินอ่อน + ฟ้าหม่น */
+  --primary: #3f72a8;
+  --primary-dark: #2f5d8f;
+  --primary-soft: #edf3f9;
+  --primary-line: #dbe6f1;
+  --text: #2c3a4b;
+  --text-strong: #26384d;
+  --muted: #667487;
+  --muted-2: #7d8a9b;
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --border: #e3e8ee;
+  --border-soft: #ebeff4;
+  --radius: 12px;
+  --shadow-sm: 0 1px 2px rgba(31, 45, 61, 0.05), 0 1px 3px rgba(31, 45, 61, 0.04);
+
+  /* ---- ขนาดตัวอักษร (ใช้ชุดนี้ชุดเดียวทั้งระบบ) ---- */
+  --fs-xs: 12px;   /* คำอธิบายเล็ก, ป้าย, ปุ่มเล็ก */
+  --fs-sm: 13px;   /* ปุ่ม, ตาราง, ข้อความรอง */
+  --fs-md: 14px;   /* ช่องกรอก, เนื้อหาทั่วไป */
+  --fs-lg: 16px;   /* ข้อความเน้น */
+  --fs-xl: 18px;   /* หัวข้อในกรอบ */
+  --fs-2xl: 22px;  /* หัวข้อหน้า / ตัวเลขสรุป */
+
+  /* ---- น้ำหนักตัวอักษร ---- */
+  --fw-regular: 400;
+  --fw-semibold: 600;  /* ปุ่ม, ลิงก์, หัวตาราง */
+  --fw-bold: 700;      /* หัวข้อ */
+
+  /* ---- มุมโค้ง ---- */
+  --radius-sm: 8px;
+  --radius-md: 10px;   /* ปุ่ม + ช่องกรอก */
+  --radius-lg: 12px;   /* การ์ด / แถบ */
+  --radius-xl: 14px;   /* กรอบเนื้อหาหลัก */
+  --radius-pill: 999px;
+
+  /* ---- ปุ่ม ---- */
+  --btn-h-sm: 32px;
+  --btn-h-md: 40px;
+  --btn-h-lg: 46px;
+  --btn-pad-x: 16px;
+  --btn-fs: var(--fs-sm);
+  --btn-fw: var(--fw-semibold);
+  --btn-radius: var(--radius-md);
+
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+}
+
+#root {
+  min-height: 100svh;
+}
+
+button,
+input,
+select,
+textarea,
+table,
+th,
+td,
+label,
+option {
+  font-family: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+p {
+  margin: 0;
+}
+
+code,
+pre {
+  font-family: ui-monospace, Consolas, monospace;
+}

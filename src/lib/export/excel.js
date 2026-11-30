@@ -1,0 +1,69 @@
+// ส่งออก/นำเข้า Excel (.xlsx) ด้วย exceljs — โหลดแบบ dynamic เฉพาะตอนใช้งาน เพื่อไม่ให้หน้าเว็บหนักขึ้น
+import { notifyActivity } from '../core/activityLog.js';
+
+const fileStamp = () => new Date().toISOString().slice(0, 10);
+
+// กัน formula injection: ข้อความที่ขึ้นต้นด้วย = + - @ ให้เป็นข้อความธรรมดา
+export function safeCell(v) {
+  if (typeof v !== 'string') return v;
+  return /^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?$/.test(v) ? `'${v}` : v;
+}
+
+/** บันทึก workbook (ExcelJS) เป็นไฟล์ .xlsx ดาวน์โหลดลงเครื่อง ชื่อไฟล์ไม่ต่อวันที่ */
+export async function saveWorkbook(wb, baseName) {
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${String(baseName).replace(/[\\/:*?"<>|]/g, '_')}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  notifyActivity(`ส่งออกไฟล์ Excel "${baseName}" สำเร็จ`, 'info');
+}
+
+export async function exportRowsToXlsx(baseName, sheetName, rows) {
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(sheetName.slice(0, 31));
+  rows.forEach((r) => ws.addRow(r.map(safeCell)));
+  const head = ws.getRow(1);
+  head.font = { bold: true };
+  head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F0FA' } };
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  ws.columns.forEach((col) => {
+    let max = 8;
+    col.eachCell({ includeEmpty: false }, (c) => { max = Math.max(max, Math.min(String(c.value ?? '').length + 2, 48)); });
+    col.width = max;
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${baseName}-${fileStamp()}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  notifyActivity(`ส่งออกไฟล์ Excel "${baseName}" สำเร็จ`, 'info');
+}
+
+/** อ่านไฟล์ .xlsx -> array ของแถว (array ของค่าเซลล์) จากชีตแรก; จำกัดไม่เกิน 20,000 แถว */
+export async function readXlsxRows(file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('ไฟล์ใหญ่เกิน 10 MB');
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await file.arrayBuffer());
+  const ws = wb.worksheets[0];
+  if (!ws) throw new Error('ไม่พบชีตในไฟล์');
+  const rows = [];
+  ws.eachRow({ includeEmpty: false }, (row, i) => {
+    if (i > 20000) return;
+    const vals = row.values.slice(1).map((c) => (c && typeof c === 'object' ? (c.text ?? c.result ?? '') : c ?? ''));
+    rows.push(vals);
+  });
+  return rows;
+}

@@ -1,0 +1,20 @@
+/* =====================================================
+   TOMS STOCK - ตัวอักษร: ขนาดต่ำสุด 12px
+   เดิมมีข้อความคำอธิบาย/สถานะ/ท้ายตาราง 9-11px ปนอยู่หลายค่า
+   อ่านยากบนมือถือ จึงปรับให้ไม่เล็กกว่า var(--fs-xs)
+   (ไม่แตะเมนูด้านข้าง ตัวเลขในวงกลม และป้ายแกนกราฟ
+    เพราะมีพื้นที่จำกัด)
+===================================================== */
+#root :is(
+  .topbar-kicker, .eyebrow, .brand p, footer,
+  .summary-card p, .summary-card small, .menu-card-hint,
+  .status-row small, .table-footer, .dashboard-footnote,
+  .recent-request-main span, .recent-request-main small,
+  .request-status-pill, .movement-legend small, .donut-caption,
+  .app-layout .recent-request-single .rr-date,
+  .app-layout .recent-request-single .rr-desc,
+  .app-layout .recent-request-single .request-status-pill,
+  .stock-donut-center small
+) {
+  font-size: var(--fs-xs);
+}

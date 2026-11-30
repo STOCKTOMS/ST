@@ -1,0 +1,196 @@
+/* =====================================================
+   TOMS STOCK - ปุ่มมาตรฐาน (แพทเทิร์นเดียวทั้งระบบ)
+   โหลดต่อจาก app.css เสมอ (ดู import ใน App.jsx)
+
+   วิธีใช้ในโค้ดใหม่:
+     <button className="btn btn-primary">บันทึก</button>
+     <button className="btn btn-secondary">รีเฟรช</button>
+     <button className="btn btn-danger">ยกเลิก</button>
+     <button className="btn btn-success">อนุมัติ</button>
+     <button className="btn btn-link">ดูรายละเอียด</button>
+     ขนาด: เติม btn-sm (เล็ก 32px) หรือ btn-lg (ใหญ่ 46px)
+
+   ชื่อคลาสเดิม (refresh-button, danger-button, btn-approve ฯลฯ)
+   ยังใช้ได้ และถูกรวมเข้าแพทเทิร์นนี้ที่ด้านล่างแล้ว
+   ใช้ #root นำหน้าเพื่อให้ชนะสไตล์ที่ฝังในแต่ละหน้า
+===================================================== */
+
+/* ---------- 1) รูปทรงเดียวกัน: สูง / มุม / ตัวอักษร ---------- */
+#root :is(
+  .btn, .refresh-button, .request-list-refresh, .logout-button, .secondary-button,
+  .danger-button, .btn-action, .page-heading-action, .hero-btn, .lg-btn, .sp-btn, .history-back-button
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--btn-h-md);
+  padding: 0 var(--btn-pad-x);
+  border: 1px solid transparent;
+  border-radius: var(--btn-radius);
+  font-family: var(--font-sans);
+  font-size: var(--btn-fs);
+  font-weight: var(--btn-fw);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, filter 0.15s;
+}
+
+/* ---------- 2) สีตามประเภทปุ่ม ---------- */
+/* หลัก: พื้นสีเข้มของกลุ่มเมนู ตัวอักษรขาว */
+#root :is(.btn-primary, .lg-btn, .sp-btn) {
+  background: var(--lg-accent, var(--grp-dark, var(--primary-dark)));
+  border-color: var(--lg-accent, var(--grp-dark, var(--primary-dark)));
+  color: #fff;
+}
+#root :is(.btn-primary, .lg-btn, .sp-btn):hover:not(:disabled) { filter: brightness(1.1); }
+
+/* รอง: พื้นอ่อนของกลุ่มเมนู */
+#root :is(.btn-secondary, .refresh-button, .request-list-refresh, .logout-button, .secondary-button, .history-back-button) {
+  background: var(--grp-soft, var(--primary-soft));
+  border-color: var(--grp-line, var(--primary-line));
+  color: var(--grp-dark, var(--primary-dark));
+}
+#root :is(.btn-secondary, .refresh-button, .request-list-refresh, .logout-button, .secondary-button, .history-back-button):hover:not(:disabled) {
+  background: var(--grp-line, var(--primary-line));
+}
+
+/* อันตราย (อ่อน): ยกเลิก/ลบ */
+#root :is(.btn-danger, .danger-button) {
+  background: #fff1f0;
+  border-color: #ffd4d1;
+  color: #a52822;
+}
+#root :is(.btn-danger, .danger-button):hover:not(:disabled) { background: #ffe4e1; }
+
+/* เขียว = อนุมัติ/ยืนยัน  แดงเข้ม = ไม่อนุมัติ/ไม่รับคืน  เทา = ยกเลิก */
+#root :is(.btn-success, .btn-approve) { background: #15803d; border-color: #15803d; color: #fff; }
+#root :is(.btn-success, .btn-approve):hover:not(:disabled) { background: #166534; border-color: #166534; }
+#root :is(.btn-danger-solid, .btn-reject) { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+#root :is(.btn-danger-solid, .btn-reject):hover:not(:disabled) { background: #991b1b; border-color: #991b1b; }
+#root :is(.btn-neutral, .btn-cancel) { background: #e5e7eb; border-color: #cbd5e1; color: #374151; }
+#root :is(.btn-neutral, .btn-cancel):hover:not(:disabled) { background: #d1d5db; }
+
+/* โปร่ง: ปุ่มเสริมบนพื้นขาว */
+#root .btn-ghost {
+  background: transparent;
+  border-color: var(--grp-line, var(--primary-line));
+  color: var(--grp-dark, var(--primary-dark));
+}
+#root .btn-ghost:hover:not(:disabled) { background: var(--grp-soft, var(--primary-soft)); }
+
+/* ---------- 3) ขนาด ---------- */
+/* เล็ก: ปุ่มข้างหัวข้อ (รีเฟรช ฯลฯ) และปุ่มในแถวตาราง */
+#root :is(
+  .btn-sm,
+  .app-layout .dashboard-welcome > button,
+  .app-layout .parts-heading > button,
+  .app-layout .request-list-header > button,
+  .app-layout .topbar-actions .logout-button
+) {
+  min-height: var(--btn-h-sm);
+  padding: 0 12px;
+  font-size: var(--fs-xs);
+}
+/* ใหญ่: ปุ่มหลักของฟอร์มเข้าสู่ระบบ / ตั้งรหัสผ่าน */
+#root :is(.btn-lg, .lg-btn, .sp-btn) {
+  min-height: var(--btn-h-lg);
+  font-size: var(--fs-md);
+}
+@media (max-width: 600px) {
+  #root .app-layout .topbar-actions .logout-button { padding: 0 8px; }
+}
+
+/* ---------- 4) สถานะ ---------- */
+#root :is(.btn, .refresh-button, .request-list-refresh, .logout-button, .secondary-button,
+          .danger-button, .btn-action, .page-heading-action, .hero-btn, .lg-btn, .sp-btn, .history-back-button):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+#root :is(.btn, .refresh-button, .request-list-refresh, .logout-button, .secondary-button,
+          .danger-button, .btn-action, .page-heading-action, .hero-btn, .lg-btn, .sp-btn, .history-back-button):focus-visible {
+  outline: 2px solid var(--grp, var(--primary));
+  outline-offset: 2px;
+}
+
+/* ---------- 5) แท็บ (สลับมุมมอง) ---------- */
+#root :is(.page-tab, .rq-tab) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--btn-h-md);
+  padding: 0 18px;
+  border: 1px solid var(--grp-line, var(--border));
+  border-radius: var(--btn-radius);
+  background: #fff;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--btn-fs);
+  font-weight: var(--btn-fw);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+#root :is(.page-tab, .rq-tab):hover:not(.active):not(.on) { background: var(--grp-soft, var(--primary-soft)); }
+#root :is(.page-tab.active, .rq-tab.on) {
+  background: var(--grp-dark, var(--primary-dark));
+  border-color: var(--grp-dark, var(--primary-dark));
+  color: #fff;
+}
+#root :is(.page-tab, .rq-tab):focus-visible {
+  outline: 2px solid var(--grp, var(--primary));
+  outline-offset: 2px;
+}
+
+/* ป้ายตัวเลขในแท็บ */
+#root .rq-tab span {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: #e2e8f0;
+  color: #475569;
+  font-size: var(--fs-xs);
+}
+#root .rq-tab.on span { background: rgba(255, 255, 255, 0.25); color: #fff; }
+
+/* การ์ดตัวกรอง/โหมดที่กดได้ ใช้มุมเดียวกับการ์ดอื่น */
+#root :is(.sa-mode, .rq-stage, .ls-kpi, .rp-kpi) { border-radius: var(--radius-lg); }
+
+/* ---------- 6) ลิงก์ในบรรทัด (ไม่มีกรอบ) ---------- */
+#root :is(.btn-link, .text-action, .ls-link, .sa-link, .sc-link) {
+  border: 0;
+  background: transparent;
+  color: var(--grp-dark, var(--primary-dark));
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+/* เลขที่เอกสารในการ์ดรายการ: เน้นกว่าลิงก์ทั่วไปเล็กน้อย */
+#root .request-list-number-button {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+}
+
+/* ---------- 7) กรณีพิเศษที่ต้องคงไว้ ---------- */
+/* ปุ่มโปร่งบนแบนเนอร์ Dashboard (พื้นสี): ขอบขาวจาง */
+#root .hero-btn-ghost { border-color: rgba(255, 255, 255, 0.55); }
+
+/* btn-action ที่ไม่ระบุสี (หน้าจ่ายของ / ประวัติใบเบิก): ปุ่มกลาง ขอบเทา */
+#root .btn-action:not(.btn-approve):not(.btn-reject):not(.btn-cancel) {
+  background: #fff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+#root .btn-action:not(.btn-approve):not(.btn-reject):not(.btn-cancel):hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+/* ปุ่มที่กำลังโหลด ให้เคอร์เซอร์เป็นรอ */
+#root :is(.lg-btn, .sp-btn).is-loading { cursor: wait; }
+
+/* มือถือ: แท็บเล็กลงให้พอดีสองปุ่มต่อแถว (เหมือนเดิม 12px) */
+@media (max-width: 600px) {
+  #root :is(.page-tab, .rq-tab) { padding: 0 8px; font-size: var(--fs-xs); }
+}
