@@ -93,6 +93,7 @@ async function command(userId: string, roles: string[], text: string): Promise<s
   const t = text.replace(/\s+/g, ' ').trim();
 
   if (/^(ช่วยเหลือ|เมนู|help|\?|วิธีใช้)$/i.test(t)) return HELP;
+  if (/^(เช็กสต็อก|เช็คสต็อก|ค้นหาสต็อก)$/.test(t)) return 'พิมพ์ “สต็อก” ตามด้วยชื่อหรือรหัสวัสดุ เช่น\n• สต็อก A-001\n• สกรู 4x20 เหลือเท่าไหร่';
   if (/^(ใกล้หมด|ของใกล้หมด|สินค้าใกล้หมด)/.test(t)) return isStaff ? await lowStock() : 'คำสั่งนี้ใช้ได้เฉพาะ admin / หัวหน้าคลัง';
   if (/^(เบิกผิดปกติ|ผิดปกติ)/.test(t)) return isStaff ? await anomalies() : 'คำสั่งนี้ใช้ได้เฉพาะ admin / หัวหน้าคลัง';
   if (/^(รออนุมัติ|ใบรออนุมัติ)/.test(t)) return isApprover ? await pendingApprovals() : 'คำสั่งนี้ใช้ได้เฉพาะผู้อนุมัติ';
@@ -117,12 +118,34 @@ async function verifySignature(body: string, signature: string | null) {
   return btoa(String.fromCharCode(...new Uint8Array(mac))) === signature;
 }
 
-async function reply(replyToken: string, text: string, message?: Record<string, unknown>) {
+type QuickItem = { label: string; text: string };
+
+// ปุ่มลัด (Quick Reply) ใต้ข้อความของบอท: กดแล้วส่งข้อความนั้นเป็นคำสั่ง
+function menuFor(roles: string[] = []): QuickItem[] {
+  const isStaff = roles.some((r) => STAFF.includes(r));
+  const isApprover = roles.some((r) => [...APPROVER, 'final_approver'].includes(r));
+  const items: QuickItem[] = [{ label: 'ใบเบิกของฉัน', text: 'ใบเบิกของฉัน' }];
+  if (isApprover) items.push({ label: 'รออนุมัติ', text: 'รออนุมัติ' });
+  items.push({ label: 'เช็กสต็อก', text: 'เช็กสต็อก' });
+  if (isStaff) items.push({ label: 'ใกล้หมด', text: 'ใกล้หมด' }, { label: 'เบิกผิดปกติ', text: 'เบิกผิดปกติ' });
+  items.push({ label: 'ช่วยเหลือ', text: 'ช่วยเหลือ' });
+  return items;
+}
+
+async function reply(replyToken: string, text: string, message?: Record<string, unknown>, quick?: QuickItem[]) {
   const chunks = text.match(/[\s\S]{1,4500}/g) ?? [''];
+  const messages: Record<string, unknown>[] = message ? [message] : chunks.slice(0, 5).map((t) => ({ type: 'text', text: t }));
+  if (quick?.length && messages.length) {
+    const last = messages.length - 1;
+    messages[last] = {
+      ...messages[last],
+      quickReply: { items: quick.slice(0, 13).map((i) => ({ type: 'action', action: { type: 'message', label: i.label.slice(0, 20), text: i.text } })) },
+    };
+  }
   const res = await fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ACCESS_TOKEN}` },
-    body: JSON.stringify({ replyToken, messages: message ? [message] : chunks.slice(0, 5).map((t) => ({ type: 'text', text: t })) }),
+    body: JSON.stringify({ replyToken, messages }),
   });
   if (!res.ok) console.error('line reply', res.status, await res.text());
 }
@@ -284,7 +307,7 @@ Deno.serve(async (req) => {
           user_id: row.user_id, line_user_id: lineUserId, display_name: displayName, enabled: true, linked_at: new Date().toISOString(),
         });
         await admin.from('line_link_codes').delete().eq('code', match[1]);
-        await reply(event.replyToken, error ? 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : '✅ เชื่อมต่อ LINE สำเร็จ\nต่อไปนี้ระบบจะแจ้งเตือนใบเบิก/ใบคืนมาที่แชทนี้\n\nพิมพ์ “ช่วยเหลือ” เพื่อดูคำสั่งเช็กสต็อก');
+        await reply(event.replyToken, error ? 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : '✅ เชื่อมต่อ LINE สำเร็จ\nต่อไปนี้ระบบจะแจ้งเตือนใบเบิก/ใบคืนมาที่แชทนี้\n\nพิมพ์ “ช่วยเหลือ” เพื่อดูคำสั่งเช็กสต็อก', undefined, menuFor());
         continue;
       }
       // ไม่ใช่รหัสที่ใช้ได้ → ถ้ายังไม่ผูกบัญชีให้แจ้งว่ารหัสผิด/หมดอายุ ไม่งั้นปล่อยไปเป็นคำสั่งปกติ
@@ -311,11 +334,11 @@ Deno.serve(async (req) => {
       const roles = (roleRows ?? []).map((r) => r.role);
       if (/^(รออนุมัติ|ใบรออนุมัติ)/.test(text.replace(/\s+/g, ' ').trim()) && roles.some((r) => [...APPROVER, 'final_approver'].includes(r))) {
         const m = await pendingCarousel(link.user_id, roles);
-        await reply(event.replyToken, m.text, m.message);
+        await reply(event.replyToken, m.text, m.message, menuFor(roles));
         continue;
       }
       const answer = await command(link.user_id, roles, text);
-      await reply(event.replyToken, answer);
+      await reply(event.replyToken, answer, undefined, menuFor(roles));
     } catch (e) {
       console.error('command error', e);
       await reply(event.replyToken, 'ขออภัย ระบบขัดข้อง ลองใหม่อีกครั้งนะครับ');
