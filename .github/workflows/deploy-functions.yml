@@ -18,15 +18,59 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # ถ้าตั้ง secrets ไว้ใน Settings > Environments (ไม่ใช่ Repository secrets)
+    # ให้เอา comment บรรทัดล่างออก แล้วใส่ชื่อ environment ให้ตรง
+    # environment: production
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       INPUT_FUNCTIONS: ${{ inputs.functions }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+
+      - name: Verify credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # ตัดช่องว่าง/บรรทัดใหม่ที่อาจติดมาตอนวาง secret
+          TOKEN="$(printf '%s' "${SUPABASE_ACCESS_TOKEN:-}" | tr -d '[:space:]')"
+          REF="$(printf '%s' "${PROJECT_REF:-}" | tr -d '[:space:]')"
+
+          if [ -z "$TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN ว่าง: ตรวจชื่อ secret และว่าอยู่ใน Repository secrets (หรือระบุ environment: ใน job)"
+            exit 1
+          fi
+          if [ -z "$REF" ]; then
+            echo "::error::SUPABASE_PROJECT_REF ว่าง"
+            exit 1
+          fi
+          case "$TOKEN" in
+            sbp_*) ;;
+            *) echo "::warning::token ไม่ขึ้นต้นด้วย sbp_ อาจเป็น key ผิดชนิด (ต้องใช้ Personal Access Token จาก supabase.com/dashboard/account/tokens ไม่ใช่ anon/service_role key)";;
+          esac
+
+          # ส่งค่าที่ทำความสะอาดแล้วให้ step ถัดไป (ไม่พิมพ์ค่าลง log)
+          echo "::add-mask::$TOKEN"
+          echo "SUPABASE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "PROJECT_REF=$REF" >> "$GITHUB_ENV"
+
+          # ทดสอบว่า token ใช้ได้จริง และมองเห็น project นี้
+          if ! LIST="$(SUPABASE_ACCESS_TOKEN="$TOKEN" supabase projects list 2>&1)"; then
+            echo "$LIST"
+            echo "::error::Supabase ปฏิเสธ token (401) ให้สร้าง Personal Access Token ใหม่แล้วอัปเดต secret SUPABASE_ACCESS_TOKEN"
+            exit 1
+          fi
+          if ! printf '%s' "$LIST" | grep -q "$REF"; then
+            echo "::error::token นี้มองไม่เห็น project $REF ตรวจว่า SUPABASE_PROJECT_REF ถูกต้อง และบัญชีที่สร้าง token เป็นสมาชิกของ project/organization นั้น"
+            exit 1
+          fi
+          echo "token และ project ถูกต้อง"
+
       - name: Deploy
         shell: bash
         run: |
@@ -37,11 +81,16 @@ jobs:
           TARGETS="$INPUT_FUNCTIONS"
           if [ "$TARGETS" = "all" ]; then TARGETS="$ALL"; fi
 
+          # ตรวจชื่อทั้งหมดก่อนเริ่ม deploy จะได้ไม่ deploy ไปครึ่งทางแล้วล้ม
           for fn in $TARGETS; do
-            case " $ALL " in *" $fn "*) ;; *) echo "ไม่รู้จัก function: $fn"; exit 1;; esac
+            case " $ALL " in *" $fn "*) ;; *) echo "::error::ไม่รู้จัก function: $fn"; exit 1;; esac
+          done
+
+          for fn in $TARGETS; do
             flags=""
             case "$NO_JWT" in *" $fn "*) flags="--no-verify-jwt";; esac
             echo "::group::deploy $fn $flags"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $flags --yes
+            # shellcheck disable=SC2086
+            supabase functions deploy "$fn" --remote="$PROJECT_REF" $flags --yes
             echo "::endgroup::"
           done
