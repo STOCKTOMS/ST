@@ -969,7 +969,7 @@ export default function AdminUsers() {
          setStatusError('Username ในทะเบียนไม่ตรงรูปแบบ (3-40 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง) กรุณาแก้ในปุ่มแก้ไขก่อน');
          return;
       }
-      const confirmed = window.confirm(`เปลี่ยน Username ของ "${getDisplayName(profile)}" จาก "${profile.username || '-'}" เป็น "${next}" หรือไม่?\n\nผู้ใช้ต้องเข้าสู่ระบบด้วย Username ใหม่ทันที`);
+      const confirmed = window.confirm(`เปลี่ยน Username ของ "${getDisplayName(profile)}" จาก "${profile.login_username || '-'}" เป็น "${next}" หรือไม่?\n\nผู้ใช้ต้องเข้าสู่ระบบด้วย Username ใหม่ทันที`);
       if (!confirmed) return;
       setStatusBusyUserId(profile.user_id);
       setStatusError('');
@@ -1178,6 +1178,8 @@ export default function AdminUsers() {
       position: profile.position || directoryRecord?.position || '',
       role: profile.role || directoryRecord?.role || 'requester',
       directoryRecord,
+      // Username ที่เก็บจริงในตาราง profiles = ค่าเดียวที่ใช้ล็อกอินได้ (ค่า username ด้านบนอาจเป็นชื่อที่ระบบแนะนำ)
+      login_username: String(profile.username || '').trim(),
       directory_username: String(directoryRecord?.username || '').trim().toLowerCase(),
       directory_id: directoryRecord?.id || null,
       isDirectoryOnly: false,
@@ -1211,6 +1213,7 @@ export default function AdminUsers() {
     const values = [
       getDisplayName(profile),
       profile.username || profile.employee_code || '',
+      profile.login_username || '',
       getPosition(profile),
       getDepartmentName(profile.department_id),
       userRoles,
@@ -1753,8 +1756,10 @@ export default function AdminUsers() {
                            <td>{getDisplayName(profile)}</td>
 
                            <td>
-                               {profile.username || profile.employee_code || '-'}
-                               {!profile.isDirectoryOnly && profile.directory_username && profile.directory_username !== String(profile.username || '').trim().toLowerCase() && (
+                               {profile.isDirectoryOnly
+                                  ? (profile.username || profile.employee_code || '-')
+                                  : (profile.login_username || <span className="description">ยังไม่ได้ตั้ง Username</span>)}
+                               {!profile.isDirectoryOnly && profile.directory_username && profile.directory_username !== String(profile.login_username || '').trim().toLowerCase() && (
                                   <div>
                                      <small className="description">ในทะเบียน: {profile.directory_username}</small>{' '}
                                      <button
@@ -2186,6 +2191,9 @@ export default function AdminUsers() {
                }}>สร้างรหัสผ่านชั่วคราวอัตโนมัติ</button>
 
                <p className="admin-user-form-subtitle">{getDisplayName(passwordUser)}</p>
+               <p className="description">
+                  Username ที่ใช้เข้าสู่ระบบ: <strong>{passwordUser.login_username || 'ยังไม่ได้ตั้ง (กรุณาแก้ไขและกำหนด Username ก่อน)'}</strong>
+               </p>
 
 
 
