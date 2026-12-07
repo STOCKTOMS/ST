@@ -22,14 +22,24 @@ const STATUS_TH: Record<string, string> = {
 };
 const thDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
 
-const HELP = `คำสั่งที่ใช้ได้
-• สกรู 4x20 เหลือเท่าไหร่
+const HELP = `📖 คำสั่งที่ใช้ได้ (พิมพ์ตามตัวอย่างได้เลย)
+
+📦 เช็กสต็อก
 • สต็อก A-001
-• ใบเบิกของฉัน
-• สถานะ REQ-202611-0015
-• รออนุมัติ (ผู้อนุมัติ)
-• ใกล้หมด (admin/หัวหน้าคลัง)
-• เบิกผิดปกติ (admin/หัวหน้าคลัง)`;
+• สกรู 4x20 เหลือเท่าไหร่
+
+📄 ดูสถานะใบเบิก
+• ใบเบิกของฉัน  (5 ใบล่าสุด)
+• สถานะ REQ-202611-0015  (ระบุเลขใบ)
+
+✅ ผู้อนุมัติ
+• รออนุมัติ  (ดูใบที่รอคุณอนุมัติ พร้อมปุ่มอนุมัติ/ไม่อนุมัติ)
+
+⚙️ admin / หัวหน้าคลัง
+• ใกล้หมด  (สินค้าต่ำกว่าจุดขั้นต่ำ)
+• เบิกผิดปกติ  (เบิกสูงผิดปกติ 7 วันล่าสุด)
+
+💡 กดปุ่มลัดใต้ข้อความนี้ได้เลย ไม่ต้องพิมพ์เอง`;
 
 // ---------- คำสั่ง ----------
 async function stockAnswer(key: string): Promise<string> {
@@ -152,6 +162,25 @@ function codeFailed(lineUserId: string) {
   if (!f || Date.now() - f.first > CODE_WINDOW_MS) codeFails.set(lineUserId, { count: 1, first: Date.now() });
   else f.count += 1;
   if (codeFails.size > 5000) for (const [k, v] of codeFails) if (Date.now() - v.first > CODE_WINDOW_MS) codeFails.delete(k);
+}
+
+// ข้อความหลังผูกบัญชีสำเร็จ: แนะนำคำสั่งที่พิมพ์ได้ตามสิทธิ์ของผู้ใช้
+function linkedMessage(roles: string[] = []): string {
+  const isStaff = roles.some((r) => STAFF.includes(r));
+  const isApprover = roles.some((r) => [...APPROVER, 'final_approver'].includes(r));
+  const lines = [
+    '✅ เชื่อมต่อ LINE สำเร็จ',
+    'ระบบจะแจ้งเตือนมาที่แชตนี้เมื่อมีใบรอคุณอนุมัติ หรือเมื่อใบเบิกของคุณไม่ได้รับอนุมัติ',
+    '',
+    '🔹 ลองพิมพ์ได้เลย',
+    '• ใบเบิกของฉัน',
+    '• สต็อก A-001',
+    '• สกรู 4x20 เหลือเท่าไหร่',
+  ];
+  if (isApprover) lines.push('• รออนุมัติ');
+  if (isStaff) lines.push('• ใกล้หมด', '• เบิกผิดปกติ');
+  lines.push('', 'พิมพ์ “ช่วยเหลือ” เพื่อดูคำสั่งทั้งหมด หรือกดปุ่มลัดด้านล่างได้เลย');
+  return lines.join('\n');
 }
 
 type QuickItem = { label: string; text: string };
@@ -324,7 +353,7 @@ Deno.serve(async (req) => {
       continue;
     }
     if (event.type === 'follow') {
-      await reply(event.replyToken, 'ยินดีต้อนรับสู่ TOMS STOCK 👋\nไปที่เมนู “ตั้งค่าแจ้งเตือน LINE” ในเว็บ แล้วส่งรหัส 6 หลักมาที่นี่เพื่อเชื่อมต่อ');
+      await reply(event.replyToken, 'ยินดีต้อนรับสู่ TOMS STOCK 👋\n\nเชื่อมต่อบัญชีก่อนใช้งาน\n1) เปิดเว็บ TOMS STOCK ไปที่เมนู “ตั้งค่าแจ้งเตือน LINE”\n2) กด “สร้างรหัส” แล้วส่งรหัส 6 หลักมาที่แชตนี้\n\nเชื่อมต่อแล้วจะเช็กสต็อก ดูสถานะใบเบิก และอนุมัติใบเบิกผ่านแชตนี้ได้');
       continue;
     }
     if (event.type === 'postback') {
@@ -354,7 +383,12 @@ Deno.serve(async (req) => {
           user_id: row.user_id, line_user_id: lineUserId, display_name: displayName, enabled: true, linked_at: new Date().toISOString(),
         });
         await admin.from('line_link_codes').delete().eq('code', match[1]);
-        await reply(event.replyToken, error ? 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : '✅ เชื่อมต่อ LINE สำเร็จ\nต่อไปนี้ระบบจะแจ้งเตือนใบเบิก/ใบคืนมาที่แชทนี้\n\nพิมพ์ “ช่วยเหลือ” เพื่อดูคำสั่งเช็กสต็อก', undefined, menuFor());
+        let linkedRoles: string[] = [];
+        if (!error) {
+          const { data: rr } = await admin.from('user_roles').select('role').eq('user_id', row.user_id);
+          linkedRoles = (rr ?? []).map((r) => r.role);
+        }
+        await reply(event.replyToken, error ? 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : linkedMessage(linkedRoles), undefined, error ? undefined : menuFor(linkedRoles));
         continue;
       }
       // ไม่ใช่รหัสที่ใช้ได้ → ถ้ายังไม่ผูกบัญชีให้แจ้งว่ารหัสผิด/หมดอายุ ไม่งั้นปล่อยไปเป็นคำสั่งปกติ
