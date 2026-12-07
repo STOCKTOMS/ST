@@ -249,6 +249,12 @@ Deno.serve(async (req: Request) => {
     const userId =
       typeof body.user_id === "string" ? body.user_id.trim() : "";
 
+    // ตรวจชื่อคำสั่งก่อน เพื่อไม่ให้คำสั่งที่ไม่รู้จักถูกรายงานผิดเป็น "ไม่พบรหัสผู้ใช้งาน"
+    const knownActions = ["create_login", "update_password", "update_role", "deactivate", "activate"];
+    if (typeof action !== "string" || !knownActions.includes(action)) {
+      return json(400, { error: `ไม่รองรับคำสั่งนี้ (${String(action ?? "")})` });
+    }
+
     // สร้างบัญชี Login ให้พนักงานในทะเบียน (ยังไม่มี user_id จึงต้องทำก่อนตรวจ user_id)
     if (action === "create_login") {
       return await createLoginForDirectory(adminClient, body as Record<string, unknown>);
@@ -281,8 +287,13 @@ Deno.serve(async (req: Request) => {
 
       if (updateError) {
         console.error("Password update failed:", updateError.message);
-        return json(400, {
-          error: updateError.message || "เปลี่ยนรหัสผ่านไม่สำเร็จ",
+        const notFound =
+          (updateError as { status?: number }).status === 404 ||
+          /not.?found/i.test(String(updateError.message || ""));
+        return json(notFound ? 404 : 400, {
+          error: notFound
+            ? "พบข้อมูลผู้ใช้ในตาราง profiles แต่ไม่พบบัญชีใน Supabase Auth (ข้อมูลผู้ใช้อาจย้ายมาไม่ครบ) กรุณาลบแล้วสร้างบัญชี Login ใหม่ให้พนักงานคนนี้"
+            : updateError.message || "เปลี่ยนรหัสผ่านไม่สำเร็จ",
         });
       }
 

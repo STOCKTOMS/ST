@@ -879,7 +879,14 @@ export default function AdminUsers() {
          setReloadKey((value) => value + 1);
       } catch (err) {
          console.error('Create login error:', err);
-         setLoginError(`สร้างบัญชี Login ไม่สำเร็จ: ${getErrorMessage(err, 'กรุณาตรวจสอบ Edge Function admin-manage-user')}`);
+         const rawMessage = getErrorMessage(err, 'กรุณาตรวจสอบ Edge Function admin-manage-user');
+         // เวอร์ชันเก่าของ admin-manage-user ไม่รู้จัก create_login จึงตอบว่า "ไม่พบรหัสผู้ใช้งาน"
+         const staleFunction = rawMessage.includes('ไม่พบรหัสผู้ใช้งาน') || rawMessage.includes('ไม่รองรับคำสั่งนี้');
+         setLoginError(
+            staleFunction
+               ? 'สร้างบัญชี Login ไม่สำเร็จ: Edge Function admin-manage-user บน Supabase เป็นเวอร์ชันเก่า (ยังไม่รองรับ create_login) กรุณา deploy ใหม่ด้วยคำสั่ง supabase functions deploy admin-manage-user'
+               : `สร้างบัญชี Login ไม่สำเร็จ: ${rawMessage}`
+         );
       } finally {
          setCreatingLogin(false);
       }
@@ -977,7 +984,13 @@ export default function AdminUsers() {
 
 
 
-         if (functionError) throw functionError;
+         if (functionError) {
+
+            const detail = await readFunctionError(functionError);
+
+            throw new Error(detail || getErrorMessage(functionError, 'เปลี่ยนรหัสผ่านไม่สำเร็จ'));
+
+         }
 
 
 
@@ -1977,9 +1990,9 @@ export default function AdminUsers() {
                                        type="button"
                                        className="refresh-button"
                                        onClick={() => startLoginCreate(profile)}
-                                       title="สร้างบัญชีเข้าสู่ระบบและรหัสผ่านชั่วคราวให้พนักงานคนนี้"
+                                       title="พนักงานคนนี้ยังไม่มีบัญชี Login ต้องสร้างบัญชีพร้อมตั้งรหัสผ่านก่อน จึงจะเปลี่ยนรหัสผ่านได้"
                                     >
-                                       สร้างบัญชี Login
+                                       สร้างบัญชี Login / ตั้งรหัสผ่าน
                                     </button>
                                  )}
                                  {profile.user_id && (
