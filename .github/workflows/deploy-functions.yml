@@ -1,0 +1,47 @@
+name: Deploy Edge Functions
+
+on:
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: 'ชื่อ function คั่นด้วยเว้นวรรค หรือ all'
+        required: true
+        default: all
+
+concurrency:
+  group: deploy-edge-functions
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      INPUT_FUNCTIONS: ${{ inputs.functions }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          ALL="login-with-username admin-manage-user admin-delete-user invite-employee line-webhook line-push line-digest"
+          NO_JWT=" login-with-username line-webhook line-push line-digest "
+
+          TARGETS="$INPUT_FUNCTIONS"
+          if [ "$TARGETS" = "all" ]; then TARGETS="$ALL"; fi
+
+          for fn in $TARGETS; do
+            case " $ALL " in *" $fn "*) ;; *) echo "ไม่รู้จัก function: $fn"; exit 1;; esac
+            flags=""
+            case "$NO_JWT" in *" $fn "*) flags="--no-verify-jwt";; esac
+            echo "::group::deploy $fn $flags"
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $flags
+            echo "::endgroup::"
+          done
