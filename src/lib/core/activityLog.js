@@ -331,7 +331,12 @@ const SHORT = (text, max = 60) => {
 
 // rpc ที่ทำงานเบื้องหลังอัตโนมัติ ไม่ต้องแจ้งเตือน (เช่น ล้างฉบับร่างเก่าทุกครั้งที่เปิดหน้า "ฉบับร่างของฉัน")
 // record_receive_details เป็นการบันทึกรายละเอียด (PO/ใบส่งของ/ผู้ขาย) ต่อท้าย adjust_stock ซึ่งแจ้งไปแล้ว จึงไม่แจ้งซ้ำ
-const SILENT_RPCS = new Set(['purge_my_stale_drafts', 'record_receive_details']);
+// count_rows_by_status เป็นการนับตัวเลขบนหน้าหลัก (อ่านอย่างเดียว) ถูกเรียกทุกครั้งที่เปิด/รีเฟรชหน้าหลัก
+const SILENT_RPCS = new Set(['purge_my_stale_drafts', 'record_receive_details', 'count_rows_by_status']);
+
+// rpc ที่ชื่อขึ้นต้นแบบนี้คืออ่านข้อมูลอย่างเดียว ไม่ใช่การเปลี่ยนแปลง จึงไม่ต้องแจ้งเตือน
+// (กัน rpc อ่านข้อมูลตัวใหม่ที่เพิ่มในอนาคตหลุดมาเป็น "ดำเนินการในระบบ สำเร็จ")
+const READ_ONLY_RPC_PREFIX = /^(count|get|list|search|fetch|find|check|is|has|can|load|read|stat|summary|report)_/;
 
 // Edge Function ที่ไม่ใช่การเปลี่ยนแปลงข้อมูล (login เกิดก่อนมีผู้ใช้ / AI แค่แยกข้อความเป็นรายการ)
 const SILENT_FUNCTIONS = new Set(['login-with-username', 'ai-parse-request']);
@@ -648,7 +653,7 @@ export function installActivityTracking(supabase) {
       const builder = originalRpc(fn, args, ...rest);
 
       // rpc ที่กำหนดให้เงียบ: เรียกใช้งานตามปกติ แต่ไม่สร้างการแจ้งเตือน
-      if (SILENT_RPCS.has(fn)) return builder;
+      if (SILENT_RPCS.has(fn) || READ_ONLY_RPC_PREFIX.test(fn)) return builder;
 
       return trackBuilder(builder, async (result) => {
         const handler = RPC_HANDLERS[fn];
