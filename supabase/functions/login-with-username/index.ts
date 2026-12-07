@@ -90,8 +90,11 @@ Deno.serve(async (req) => {
       return json({ error: GENERIC_ERROR }, 401);
     };
 
+    // ค้นแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ (ในฐานข้อมูล username ไม่ซ้ำกันแบบ lower() อยู่แล้ว)
+    // หลีกเลี่ยงกรณี username ที่เก็บไว้มีตัวพิมพ์ใหญ่ แล้วล็อกอินไม่เจอทั้งที่รหัสผ่านถูก
+    const usernamePattern = normalized.replace(/[\\%_]/g, (c) => `\\${c}`);
     const { data: profile, error: profileError } = await admin
-      .from("profiles").select("user_id, is_active, must_change_password").eq("username", normalized).maybeSingle();
+      .from("profiles").select("user_id, is_active, must_change_password").ilike("username", usernamePattern).maybeSingle();
     if (profileError || !profile?.user_id || profile.is_active === false) return await fail("no active profile");
 
     const { data: authData, error: authUserError } = await admin.auth.admin.getUserById(profile.user_id);

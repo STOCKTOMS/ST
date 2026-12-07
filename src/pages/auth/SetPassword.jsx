@@ -444,6 +444,33 @@ export default function SetPassword({ supabase }) {
   const [sessionReady, setSessionReady] = useState(false);
   const [done, setDone] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
+  const [accountUsername, setAccountUsername] = useState("");
+
+  // บัญชีที่ล็อกอินด้วย Username มีอีเมลภายในของระบบ (xxx@noemail.local) ซึ่งใช้ล็อกอินไม่ได้
+  // จึงดึง Username จริงมาแสดงแทน เพื่อไม่ให้ผู้ใช้เอาอีเมลภายในไปกรอกในช่อง Username
+  const isInternalEmail = /@noemail\.local$/i.test(accountEmail);
+  useEffect(() => {
+    if (!accountEmail) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const { data: userData } = await supabase.auth.getUser();
+        const userId = userData?.user?.id;
+        if (!userId) return;
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (active && profile?.username) setAccountUsername(profile.username);
+      } catch {
+        // ดึงไม่ได้ก็แสดงเท่าที่มี ไม่กระทบการตั้งรหัสผ่าน
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [accountEmail, supabase]);
 
   useEffect(() => {
     let active = true;
@@ -641,7 +668,7 @@ export default function SetPassword({ supabase }) {
       setPassword("");
       setConfirmPassword("");
       setMessage(
-        "ตั้งรหัสผ่านสำเร็จแล้ว คุณสามารถเข้าสู่ระบบ TOMS STOCK ด้วยอีเมลและรหัสผ่านใหม่ได้"
+        "ตั้งรหัสผ่านสำเร็จแล้ว ครั้งต่อไปให้เข้าสู่ระบบ TOMS STOCK ด้วย Username และรหัสผ่านใหม่นี้"
       );
       setMessageType("success");
       setDone(true);
@@ -659,16 +686,21 @@ export default function SetPassword({ supabase }) {
   }
 
   // ---------- ส่วนประกอบย่อย ----------
-  const accountBox = accountEmail ? (
+  const accountLabel = accountUsername
+    ? `Username: ${accountUsername}`
+    : isInternalEmail
+      ? ""
+      : accountEmail;
+  const accountBox = accountLabel ? (
     <div className="sp-account">
       <div className="sp-avatar" aria-hidden="true">
-        {accountEmail.charAt(0)}
+        {(accountUsername || accountEmail).charAt(0).toUpperCase()}
       </div>
       <div className="sp-account-text">
         <div className="sp-account-label">
           {done ? "บัญชีที่ตั้งรหัสผ่านแล้ว" : "ตั้งรหัสผ่านใหม่ให้บัญชี"}
         </div>
-        <div className="sp-account-email">{accountEmail}</div>
+        <div className="sp-account-email">{accountLabel}</div>
       </div>
     </div>
   ) : null;

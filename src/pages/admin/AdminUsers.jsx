@@ -916,11 +916,15 @@ export default function AdminUsers() {
          }
 
          const { error: flagError } = await supabase.from('profiles').update({ must_change_password: true }).eq('user_id', passwordUser.user_id);
-         if (flagError) throw flagError;
+         if (flagError) console.error('Set must_change_password flag error:', flagError);
 
 
 
-         setPasswordMessage('เปลี่ยนรหัสผ่านสำเร็จ');
+         setPasswordMessage(
+            flagError
+               ? 'เปลี่ยนรหัสผ่านสำเร็จแล้ว (แต่ตั้งให้บังคับเปลี่ยนรหัสครั้งแรกไม่สำเร็จ ผู้ใช้ล็อกอินด้วยรหัสใหม่นี้ได้ตามปกติ)'
+               : 'เปลี่ยนรหัสผ่านสำเร็จ'
+         );
 
          setNewPassword('');
 
