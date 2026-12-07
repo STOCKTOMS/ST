@@ -48,3 +48,117 @@
 - เปลี่ยนชื่อไฟล์ที่มีเลขวงเล็บท้ายชื่อ เช่น `(1)` ให้ไม่มีวงเล็บ
 - เพิ่มการนำเข้ารายชื่อพนักงานจำนวนมากจาก CSV (ดู [employee-directory-import.md](employee-directory-import.md))
 - ซ่อนช่องรหัสพนักงานออกจากหน้าจอ ใช้รหัสเทคนิคสุ่มภายในเพื่อให้ Edge Function `invite-employee` ทำงานได้
+
+
+---
+
+# ภาคผนวก: รายงานเก่าที่รวมมาจาก docs/reports/ (บันทึกตามเวลาเดิม อาจล้าสมัยแล้ว)
+
+
+<!-- จาก AUDIT_REPORT.md -->
+## รายงานตรวจสอบ TOMS Stock
+
+### สถานะจาก ZIP ที่ได้รับ
+- พบ Source Code ของ Supabase Edge Functions ครบ 7 ตัวใน `supabase/functions/`
+- พบไฟล์หน้า `StoreIssuePage.jsx`, `LineSettingsPage.jsx` และ `RequestListStyle.jsx` ในโครงสร้างโปรเจกต์
+- พบว่า `src/lib/stock/partSearch.js` ถูก import จาก 3 จุด แต่ไม่มีไฟล์ใน ZIP เดิม
+- พบ `src/lib/stock/partSearchAliases.js` ซึ่งมี alias สำหรับค้นหาสินค้าตามรหัสสินค้า
+- ไม่พบ SQL migrations จริงใน `supabase/migrations/`
+- ไม่พบ `package-lock.json`
+
+### แก้ไขในรอบนี้
+1. เพิ่ม `src/lib/stock/partSearch.js` ให้ครบ exports ที่หน้าเว็บเรียกใช้: `matchesPart`, `matchParts`, `thaiPartName`
+2. รวมคำค้น alias ตาม `part_code` เข้าไปใน search haystack
+3. รองรับการค้นหาหลายคำ โดยทุกคำต้องตรงกับข้อมูลสินค้า
+4. แก้ `supabase/functions/README.md` ให้ระบุว่า Source Code ของ 7 Functions มีอยู่จริง
+5. ปรับ `supabase/migrations/README.md` และ `SOURCE_COMPLETENESS_NOTE.md` ให้บอกข้อจำกัดตามไฟล์จริง
+
+### ยังไม่สามารถยืนยัน / ต้องดำเนินการต่อ
+- ยังรัน `npm run lint` และ `npm run build` ไม่สำเร็จในสภาพแวดล้อมนี้ เพราะติดตั้ง Dependencies ใช้เวลาจนหมดเวลา
+- สร้าง `package-lock.json` ไม่สำเร็จเนื่องจากคำสั่ง npm ติด timeout
+- ต้องดึง SQL migrations/schema/RLS/RPC จาก Supabase project จริงก่อนแก้ฐานข้อมูล
+- ต้องเทียบ Edge Functions ใน ZIP กับ Production ก่อน Deploy เพื่อป้องกันการเขียนทับเวอร์ชันใหม่กว่า
+- ต้องตรวจสอบ Environment Variables และ Secrets ใน Cloudflare/Supabase Dashboard ด้วยตนเอง โดยไม่เปิดเผยค่า Secret
+
+### คำแนะนำก่อน Production deploy
+1. Commit โค้ดที่แก้แล้วขึ้น branch แยกก่อน
+2. ติดตั้ง Dependencies และรัน `npm run lint` กับ `npm run build`
+3. ทดสอบค้นหาสินค้า, Login, เพิ่ม/แก้ไข/ลบพนักงาน และ LINE บน Staging
+4. Deploy Frontend ไป Cloudflare และ Deploy Edge Functions ไป Supabase แยกกัน
+5. สำรองฐานข้อมูลและ migrations ก่อนเปลี่ยน Schema/RLS
+
+
+### อัปเดตการแก้ช่องโหว่ Dependencies (รอบ 11 พ.ย. 2026)
+- ปรับ `package.json` เพื่ออัปเกรด `html2pdf.js`, `jspdf`, `react-router-dom` และกำหนด overrides สำหรับ `minimatch` / `uuid` ตามผล npm audit
+- ถอด `package-lock.json` เก่าออกจากชุดแก้ไข เพราะยังตรึง dependency รุ่นที่มีช่องโหว่ และ npm registry ในสภาพแวดล้อมจัดทำไฟล์ตอบ timeout จึงไม่สามารถสร้าง lockfile ใหม่ที่ตรวจสอบได้
+- ให้รัน `npm install` ใน Codespaces เพื่อสร้าง lockfile ใหม่ แล้วรัน `npm audit`, `npm run lint`, `npm run build` และทดสอบ PDF/Excel ก่อน merge/deploy
+- รายละเอียดและคำสั่งอยู่ใน `DEPENDENCY_SECURITY_FIX.md`
+
+
+<!-- จาก CHANGELOG_FIXES.md -->
+## รายการแก้ไข TOMS Stock
+
+- เพิ่มคำแปลภาษาไทยแบบคำศัพท์เทคนิคที่รู้จักต่อท้ายชื่อสินค้าในผลค้นหาใบเบิก และใช้คำแปลช่วยค้นหาได้
+- เพิ่มยอดคงเหลือและยอดพร้อมเบิกในผลค้นหาสินค้า โดยรวมยอดจาก `stock_balances` ทุกคลัง
+- ปรับปุ่มกลับไปประวัติใบเบิกให้ใหญ่และเด่นขึ้น
+- เอาปุ่มดาวน์โหลด CSV ออกจากหน้าสต็อคการ์ดรายสินค้า
+- ปรับตาราง Stock Card ให้ข้อความไม่ถูกตัด และจัดช่องเลขหน้าให้เห็นชัด
+- ปรับการตัดพื้นหลังสีขาวของรูปลายเซ็นให้เป็นพื้นหลังโปร่งใสได้ดีขึ้น
+- เอาการใช้ `employee_code` เป็นชื่อสำรองในหน้าประวัติ/รายงาน/สต็อคการ์ดออก
+- เปลี่ยนชื่อไฟล์ที่มีเลขวงเล็บท้ายชื่อ เช่น `(1)` ให้ไม่มีวงเล็บแล้ว
+
+### ข้อจำกัดที่ยังต้องตัดสินใจ/ทดสอบ
+
+- คำแปลชื่อสินค้าใช้พจนานุกรมคำศัพท์ช่างที่ฝังไว้ในหน้าใบเบิก ไม่ใช่ระบบแปลภาษาอัตโนมัติ ชื่อที่ไม่มีคำศัพท์ในพจนานุกรมจะคงข้อความเดิม
+- ระบบ PDF เดิมเรียกหน้าต่างพิมพ์ของเบราว์เซอร์ (`window.print`) อยู่ การดาวน์โหลด PDF โดยตรงโดยไม่ผ่านหน้าพิมพ์ และการทำหน้า Preview สำหรับทุกเอกสาร ต้องเพิ่มไลบรารีสร้าง PDF ฝั่งเบราว์เซอร์พร้อมทดสอบฟอนต์ไทย/การแบ่งหน้า ซึ่งยังไม่ได้เพิ่มในชุดนี้
+- เพิ่มการนำเข้ารายชื่อพนักงานจำนวนมากจาก CSV โดยกำหนดแผนกและบทบาทร่วมกันได้
+- ซ่อนช่องรหัสพนักงานออกจากหน้าจอ และใช้รหัสเทคนิคสุ่มภายในเพื่อให้ Edge Function รุ่นปัจจุบันยังทำงานได้
+- การลบ `employee_code` ออกจากฐานข้อมูลและ Edge Function อย่างแท้จริงยังต้องแก้โค้ด Edge Function `invite-employee` และ migration ของ Supabase ซึ่งไม่ได้อยู่ใน ZIP ที่ได้รับ
+
+
+### นำเข้าพนักงานจำนวนมาก
+
+จากเมนูเชิญพนักงาน ให้เลือกแผนกและบทบาทก่อน จากนั้นอัปโหลด CSV สำหรับทะเบียนพนักงาน โดยใช้คอลัมน์ชื่อ นามสกุล แผนก และตำแหน่ง ระบบจะเพิ่มทีละรายการและสรุปจำนวนที่สำเร็จ/ไม่สำเร็จ
+
+### 10 พ.ย. 2026 — PDF/Excel
+- PDF ใบเบิก/ใบคืน/สต็อคการ์ด: เอาแถบสีน้ำเงินด้านบนออก ข้อมูลที่กรอกเป็นสีดำ (ป้ายและเส้นของสต็อคการ์ดยังเป็นสีแดงตามแบบฟอร์ม)
+- ส่งออกรายการสินค้าทั้งหมดเป็นสต็อคการ์ดของทุกสินค้า (PDF แบ่งไฟล์ละ ≤ 500 หน้า / Excel ชีตเดียว ขึ้นหน้าใหม่ทุกสินค้า)
+- เพิ่ม `src/lib/stock/stockCards.js` (โหลดความเคลื่อนไหวของสินค้าหลายรายการเป็นชุด)
+
+
+<!-- จาก SOURCE_COMPLETENESS_NOTE.md -->
+## Source completeness note (ตรวจจาก ZIP ที่ได้รับ)
+
+### มีอยู่ในชุดไฟล์นี้
+- Supabase Edge Function source ครบ 7 ตัวใน `supabase/functions/`:
+  `admin-delete-user`, `admin-manage-user`, `invite-employee`, `line-digest`, `line-push`, `line-webhook`, `login-with-username`
+- หน้า `StoreIssuePage.jsx`, `LineSettingsPage.jsx` และ `RequestListStyle.jsx` มีอยู่ในตำแหน่ง `src/pages/` หรือ `src/components/` ตามโครงสร้างจริง
+- `src/lib/stock/partSearchAliases.js` มีข้อมูลคำค้นเพิ่มเติมตามรหัสสินค้า
+
+### แก้ไขในรอบนี้
+- เพิ่ม `src/lib/stock/partSearch.js` ซึ่งถูก import โดย `App.jsx`, `PartSearchBox.jsx` และ `CreateStockRequestPage.jsx` แต่ขาดหายจาก ZIP
+- ปรับ README ของ Edge Functions ให้ตรงกับ Source Code ที่มีอยู่
+- ระบุข้อจำกัดเรื่อง migrations ให้ชัดเจน
+
+### ยังต้องขอจาก Supabase / GitHub ก่อนแก้ Production
+1. `supabase/migrations/` ยังไม่มี SQL migration จริง มีเพียง README
+2. ยังไม่มีหลักฐานว่า Edge Functions ใน GitHub/ZIP ตรงกับเวอร์ชันที่ Deploy อยู่บน Supabase Production
+3. ไม่มี `package-lock.json`; พยายามสร้าง lockfile แล้วแต่ติด timeout จึงยังไม่สามารถยืนยัน dependency tree แบบ reproducible ได้
+4. ต้องตรวจสอบ Cloudflare environment variables และ Supabase secrets ใน Dashboard โดยไม่ส่งค่า Secret มาในแชต
+
+### ข้อควรระวัง
+- ห้ามสร้าง placeholder แทน migration, RLS policy หรือ Edge Function production logic
+- ห้าม commit `.env`, Supabase Service Role Key, LINE channel secret หรือ access token
+- ทดสอบ Build และ Function บน Development/Staging ก่อน Deploy Production
+
+
+<!-- จาก USERNAME_ONLY_CHANGES.md -->
+## Username-only changes
+
+- Login continues to use `login-with-username`; it resolves the profile Username to the existing Supabase Auth user and returns the first-login password-change flag.
+- New employee creation requires Username + initial password and creates an Auth user using a private synthetic Auth identifier. No invitation email is sent.
+- Admin user editor, user list, employee roster and activity messages no longer display or request email fields.
+- Username changes update `profiles.username` and the matching `employee_directory.username`; uniqueness is checked across both tables and enforced by the existing unique indexes.
+- Existing Auth email identifiers are preserved internally for backward compatibility. Do not delete or bulk-change Auth identifiers for existing accounts.
+
+See `USERNAME_LOGIN_DEPLOY.md` before deploying.

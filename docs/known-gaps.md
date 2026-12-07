@@ -1,6 +1,6 @@
 # สิ่งที่ยังขาด / ควรทำต่อ
 
-อัปเดต 11 พ.ย. 2026 รายการที่แก้แล้วดู [changelog.md](changelog.md)
+อัปเดต 7 ธ.ค. 2026 รายการที่แก้แล้วดู [changelog.md](changelog.md)
 
 ## 1. ต้องหามาใส่ใน repo (ไม่อยู่ในชุดไฟล์ที่ได้รับ)
 ถ้าฐานข้อมูลหรือฟังก์ชันบน Supabase เสียหาย จะสร้างกลับจาก repo นี้ไม่ได้ จนกว่าจะส่งออกมาเก็บ
@@ -22,14 +22,15 @@
   ข้อแลกเปลี่ยน: ผู้ไม่หวังดีที่ลองผิดต่อเนื่องอาจทำให้ username นั้นถูกล็อก 15 นาทีได้
 - Edge Functions ล็อก import เป็น `npm:@supabase/supabase-js@2.118.0` แล้ว ตรวจให้ตรงกับ `package.json` และอัปเดตเมื่ออัปเกรด
 - `must_change_password` บังคับฝั่งหน้าเว็บเท่านั้น (ผู้ใช้ที่ไม่ผ่านหน้าเว็บ เช่น เรียก API ตรงด้วย token ของตัวเอง ยังใช้งานได้ก่อนเปลี่ยนรหัส) ถ้าต้องบังคับที่ฝั่งฐานข้อมูล ต้องเพิ่มเงื่อนไขใน RLS/RPC ซึ่งต้องดู schema จริงก่อน
-- ตัวนับรหัสผูกบัญชี LINE ใน `line-webhook` เก็บในหน่วยความจำของ function (best-effort) ถ้าต้องการแน่นหนา ให้เก็บตัวนับในตาราง
+- ตัวนับรหัสผูกบัญชี LINE ใน `line-webhook` **ย้ายไปเก็บในตาราง `line_link_failures` แล้ว (7 ธ.ค. 2026)** ต้องรัน `20261114_line_link_failures.sql` ก่อน ไม่งั้นจะถอยไปใช้ตัวนับในหน่วยความจำ
+- CORS ของ Edge Functions (`login-with-username`, `admin-manage-user`, `admin-delete-user`, `invite-employee`) จำกัดโดเมนได้ด้วย secret `ALLOWED_ORIGIN` (ค่าเดียว เช่น `https://toms-stock.xxx.workers.dev`) ถ้าไม่ตั้งจะเป็น `*` เหมือนเดิม
+- `public/_headers` เพิ่ม security headers แล้ว ส่วน CSP เป็นแบบ Report-Only ให้ทดสอบทุกหน้าแล้วเปลี่ยนเป็น `Content-Security-Policy` เพื่อบังคับใช้
 - ไม่พบ key หรือ secret ฝังในไฟล์ใดของ repo แต่ถ้าเคยส่งไฟล์ `.env` จริงให้ผู้อื่น ให้ตรวจว่า key ที่ใช้เป็น publishable key เท่านั้น
 - ชื่อพนักงานจริงอยู่ใน `private/` (ไม่ขึ้น git) อย่าย้ายกลับมา
 
 ## 4. โค้ดที่ยังไม่ถูกเรียกใช้
-ย้ายไว้ใน `docs/archive/unused-components/` (ไม่ถูก build) ตัดสินใจว่าจะเชื่อมกลับหรือลบ: `ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`
-`src/components/` มีอีก 3 ไฟล์ที่รอเชื่อม: `PushToggle`, `PhotoAttach`, `AiDraftBox` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
-ตรวจจาก import แบบ static ถ้ามีโค้ดเรียกผ่านตัวแปรที่ประกอบพาธเอง ให้ย้ายกลับ
+ลบ `docs/archive/` (`ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`) และ `docs/reference/` ออกแล้ว (7 ธ.ค. 2026) ถ้าต้องการกลับมาใช้ ให้ดึงจาก git history หรือ zip เดิม
+`src/components/` ยังมี 3 ไฟล์ที่รอเชื่อมหรือลบ: `PushToggle`, `PhotoAttach`, `AiDraftBox` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:

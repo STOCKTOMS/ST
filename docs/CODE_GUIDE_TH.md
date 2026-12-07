@@ -45,14 +45,11 @@ src/
    └─ theme/       วันพิเศษ + เสียงเทศกาล
 
 docs/
-├─ CODE_GUIDE_TH.md · FILE_INVENTORY.txt
+├─ CODE_GUIDE_TH.md · changelog.md · known-gaps.md
 ├─ setup/       คู่มือติดตั้ง
 ├─ deploy/      ขั้นตอน deploy / แก้ปัญหาเฉพาะเรื่อง
 ├─ employees/   นำเข้าข้อมูลพนักงาน
-├─ reports/     รายงานตรวจสอบ + บันทึกการแก้ไข
-├─ patches/     patch ที่ยังไม่ได้ apply
-├─ reference/   ไฟล์อ้างอิง
-└─ archive/     โค้ดที่ไม่ได้ใช้งาน (ย้ายออกจาก src แล้ว ไม่ถูก build)
+└─ patches/     patch ที่ยังไม่ได้ apply
 ```
 
 **หลักการวางไฟล์:** หน้าใหม่ → ดูว่าอยู่เมนูกลุ่มไหน (ตรงกับ `PAGE_META` ใน `App.jsx`) แล้ววางใน `pages/<กลุ่มนั้น>/`

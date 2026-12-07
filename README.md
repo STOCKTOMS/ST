@@ -29,6 +29,8 @@
 ## ข้อควรทราบก่อน deploy
 
 - ไม่มี Supabase migrations/RLS/RPC ในแพ็กเกจนี้ ต้องดึงจาก Supabase project จริง
-- ไม่มี `package-lock.json` จึงต้องใช้ `npm install` ไม่ใช่ `npm ci`
+- ไม่มี `package-lock.json` ให้รัน `npm install` แล้ว commit ไฟล์ที่ได้ จากนั้น CI (`.github/workflows/ci.yml`) จะใช้ `npm ci` ได้ (ขั้นตอนนี้ต้องทำเองเพราะต้องต่อเครือข่าย)
+- `npm test` ใช้ vitest (เพิ่มเป็น devDependency แล้ว) ตรวจเวอร์ชันที่ติดตั้งว่าใช้ร่วมกับ Vite 8 ได้
 - ยังไม่ได้ยืนยัน `npm run lint` และ `npm run build` หลังจัดโครงสร้างใหม่ ให้รันทั้งสองคำสั่งและทดสอบ Login, เบิก, อนุมัติ, จ่าย, คืน, LINE บน Preview ก่อน deploy production
+- ก่อน deploy Edge Functions ให้รัน migration `20261114_line_link_failures.sql` และตั้ง secret `ALLOWED_ORIGIN` (ไม่บังคับ)
 - ห้าม commit `.env.local`, Service Role Key, LINE channel secret

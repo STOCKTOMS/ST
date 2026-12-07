@@ -1,5 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
-const corsHeaders = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json; charset=utf-8'};
+// จำกัดให้เรียกจากเว็บของเราเท่านั้นด้วย secret ALLOWED_ORIGIN (เช่น https://toms-stock.example.workers.dev)
+// ถ้าไม่ตั้ง จะเป็น '*' เหมือนเดิม
+const ALLOWED_ORIGIN = (Deno.env.get('ALLOWED_ORIGIN') ?? '').trim().replace(/\/$/, '') || '*';
+const corsHeaders = {'Access-Control-Allow-Origin': ALLOWED_ORIGIN,'Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json; charset=utf-8'};
 function reply(status:number, body:Record<string,unknown>){return new Response(JSON.stringify(body),{status,headers:corsHeaders});}
 
 // ตารางประวัติที่อ้างถึงผู้ใช้ — ถ้ามีข้อมูลในตารางใดตารางหนึ่ง จะไม่อนุญาตให้ลบ (ให้ปิดใช้งานแทน) เพื่อรักษาประวัติ

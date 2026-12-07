@@ -143,25 +143,65 @@ async function verifySignature(body: string, signature: string | null) {
   if (!signature || !CHANNEL_SECRET) return false;
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(CHANNEL_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
-  return btoa(String.fromCharCode(...new Uint8Array(mac))) === signature;
+  return safeEqual(btoa(String.fromCharCode(...new Uint8Array(mac))), signature);
+}
+
+
+// เทียบข้อความแบบ constant-time กัน timing attack (ใช้กับ secret / ลายเซ็น)
+function safeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const x = enc.encode(a), y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
 }
 
 // จำกัดการเดารหัสผูกบัญชี: ผิดเกิน 5 ครั้งใน 15 นาที → ล็อกชั่วคราว
-// (เก็บในหน่วยความจำของ instance นี้ จึงเป็นการป้องกันแบบ best-effort ไม่ใช่ตัวนับกลาง)
+// ตัวนับหลักเก็บในตาราง line_link_failures (ใช้ร่วมกันทุก instance ของ function)
+// ต้องรัน migration 20261114_line_link_failures.sql ก่อน ถ้ายังไม่รันหรือ DB ขัดข้อง
+// จะถอยไปใช้ตัวนับในหน่วยความจำ (best-effort) เพื่อไม่ให้การผูกบัญชีใช้ไม่ได้ทั้งระบบ
 const CODE_WINDOW_MS = 15 * 60000;
 const CODE_MAX_FAILS = 5;
 const codeFails = new Map<string, { count: number; first: number }>();
-function codeBlocked(lineUserId: string): boolean {
+
+function memBlocked(lineUserId: string): boolean {
   const f = codeFails.get(lineUserId);
   if (!f) return false;
   if (Date.now() - f.first > CODE_WINDOW_MS) { codeFails.delete(lineUserId); return false; }
   return f.count >= CODE_MAX_FAILS;
 }
-function codeFailed(lineUserId: string) {
+function memFailed(lineUserId: string) {
   const f = codeFails.get(lineUserId);
   if (!f || Date.now() - f.first > CODE_WINDOW_MS) codeFails.set(lineUserId, { count: 1, first: Date.now() });
   else f.count += 1;
   if (codeFails.size > 5000) for (const [k, v] of codeFails) if (Date.now() - v.first > CODE_WINDOW_MS) codeFails.delete(k);
+}
+
+async function codeBlocked(lineUserId: string): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - CODE_WINDOW_MS).toISOString();
+    const { count, error } = await admin.from('line_link_failures')
+      .select('id', { count: 'exact', head: true })
+      .eq('line_user_id', lineUserId).gte('attempted_at', since);
+    if (error) { console.error('link throttle: query failed', error.message); return memBlocked(lineUserId); }
+    return (count ?? 0) >= CODE_MAX_FAILS || memBlocked(lineUserId);
+  } catch (e) {
+    console.error('link throttle: error', e);
+    return memBlocked(lineUserId);
+  }
+}
+
+async function codeFailed(lineUserId: string) {
+  memFailed(lineUserId);
+  try {
+    const { error } = await admin.from('line_link_failures').insert({ line_user_id: lineUserId });
+    if (error) console.error('link throttle: insert failed', error.message);
+    // ล้างข้อมูลเก่ากว่า 1 วันเป็นครั้งคราว ไม่ให้ตารางโตไม่หยุด
+    if (Math.random() < 0.02) {
+      await admin.from('line_link_failures').delete().lt('attempted_at', new Date(Date.now() - 24 * 3600000).toISOString());
+    }
+  } catch (e) { console.error('link throttle: record error', e); }
 }
 
 // ข้อความหลังผูกบัญชีสำเร็จ: แนะนำคำสั่งที่พิมพ์ได้ตามสิทธิ์ของผู้ใช้
@@ -374,7 +414,7 @@ Deno.serve(async (req) => {
     // รหัสผูกบัญชี 6 หลัก (แชตส่วนตัวเท่านั้น)
     const match = !isGroup ? text.match(/^\D*(\d{6})\D*$/) : null;
     if (match) {
-      if (codeBlocked(lineUserId)) { await reply(event.replyToken, 'ใส่รหัสผิดหลายครั้ง กรุณารอสักครู่ (ประมาณ 15 นาที) แล้วลองใหม่'); continue; }
+      if (await codeBlocked(lineUserId)) { await reply(event.replyToken, 'ใส่รหัสผิดหลายครั้ง กรุณารอสักครู่ (ประมาณ 15 นาที) แล้วลองใหม่'); continue; }
       const { data: row } = await admin.from('line_link_codes').select('user_id, expires_at').eq('code', match[1]).maybeSingle();
       if (row && new Date(row.expires_at).getTime() >= Date.now()) {
         const displayName = await profileName(lineUserId);
@@ -392,7 +432,7 @@ Deno.serve(async (req) => {
         continue;
       }
       // ไม่ใช่รหัสที่ใช้ได้ → ถ้ายังไม่ผูกบัญชีให้แจ้งว่ารหัสผิด/หมดอายุ ไม่งั้นปล่อยไปเป็นคำสั่งปกติ
-      codeFailed(lineUserId);
+      await codeFailed(lineUserId);
     }
 
     const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();

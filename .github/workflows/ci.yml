@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # ต้องมี package-lock.json ใน repo (สร้างด้วย npm install แล้ว commit) ไม่งั้นขั้นตอนนี้จะล้มเหลว
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          # ค่าหลอกให้ build ผ่านเท่านั้น ไม่ใช่ค่าจริง
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+      - run: npm audit --omit=dev --audit-level=high

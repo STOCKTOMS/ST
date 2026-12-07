@@ -16,6 +16,16 @@ import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? '';
 const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') ?? '';
+
+// เทียบข้อความแบบ constant-time กัน timing attack (ใช้กับ secret / ลายเซ็น)
+function safeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const x = enc.encode(a), y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
 const SITE_URL = (Deno.env.get('SITE_URL') ?? '').replace(/\/$/, '');
 const STORE_GROUP_ID = Deno.env.get('LINE_STORE_GROUP_ID') ?? '';
 const MONTHLY_LIMIT = Number(Deno.env.get('LINE_MONTHLY_LIMIT') ?? 280);
@@ -107,7 +117,7 @@ const short = (s: unknown, n = 70) => { const t = String(s ?? '').replace(/\s+/g
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 
 Deno.serve(async (req) => {
-  if (!WEBHOOK_SECRET || req.headers.get('x-webhook-secret') !== WEBHOOK_SECRET) {
+  if (!WEBHOOK_SECRET || !safeEqual(req.headers.get('x-webhook-secret') ?? '', WEBHOOK_SECRET)) {
     return new Response('unauthorized', { status: 401 });
   }
   const dry = new URL(req.url).searchParams.get('dry') === '1';
