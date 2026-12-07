@@ -22,6 +22,9 @@ jobs:
     # ให้เอา comment บรรทัดล่างออก แล้วใส่ชื่อ environment ให้ตรง
     # environment: production
     env:
+      # ตรึงเวอร์ชัน CLI กัน rate limit ของ GitHub API และกันพฤติกรรมเปลี่ยนระหว่างทาง
+      # ตรวจเลขล่าสุดที่ https://github.com/supabase/cli/releases (ใช้ตัวที่ไม่ใช่ pre-release)
+      SUPABASE_CLI_VERSION: 2.84.2
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       INPUT_FUNCTIONS: ${{ inputs.functions }}
@@ -30,7 +33,9 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Verify credentials
         shell: bash
