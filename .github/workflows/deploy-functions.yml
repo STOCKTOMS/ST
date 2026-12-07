@@ -24,6 +24,7 @@ jobs:
     env:
       # ตรึงเวอร์ชัน CLI กัน rate limit ของ GitHub API และกันพฤติกรรมเปลี่ยนระหว่างทาง
       # ตรวจเลขล่าสุดที่ https://github.com/supabase/cli/releases (ใช้ตัวที่ไม่ใช่ pre-release)
+      # หมายเหตุ: รุ่นนี้ใช้ flag --project-ref (ยังไม่มี --remote)
       SUPABASE_CLI_VERSION: 2.84.2
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -96,6 +97,6 @@ jobs:
             case "$NO_JWT" in *" $fn "*) flags="--no-verify-jwt";; esac
             echo "::group::deploy $fn $flags"
             # shellcheck disable=SC2086
-            supabase functions deploy "$fn" --remote="$PROJECT_REF" $flags --yes
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $flags --yes
             echo "::endgroup::"
           done
