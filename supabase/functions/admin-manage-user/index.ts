@@ -32,11 +32,8 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
   if (dirError) return json(500, { error: "อ่านข้อมูลทะเบียนพนักงานไม่สำเร็จ" });
   if (!dir) return json(404, { error: "ไม่พบพนักงานคนนี้ในทะเบียน" });
 
-  const employeeCode = String(dir.employee_code || "").trim();
-  const fullName = String(dir.full_name || "").trim().replace(/\s+/g, " ");
-  if (!employeeCode) return json(400, { error: "พนักงานคนนี้ไม่มีรหัสพนักงาน กรุณากดแก้ไขและกรอกก่อน" });
-  if (!fullName) return json(400, { error: "พนักงานคนนี้ไม่มีชื่อ-สกุล กรุณากดแก้ไขและกรอกก่อน" });
-
+  let employeeCode = String(dir.employee_code || "").trim();
+  const fullNameFromDir = String(dir.full_name || "").trim().replace(/\s+/g, " ");
   const rawUsername = typeof body.username === "string" && body.username.trim() ? body.username : dir.username;
   const username = String(rawUsername || "").trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
@@ -45,6 +42,7 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
 
   // ใน ilike ตัว _ และ % เป็น wildcard จึงต้อง escape
   const pattern = username.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const fullName = fullNameFromDir || username;
 
   const { data: usedByProfile } = await adminClient
     .from("profiles").select("user_id").ilike("username", pattern).maybeSingle();
@@ -53,6 +51,20 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
   const { data: usedByDirectory } = await adminClient
     .from("employee_directory").select("id").ilike("username", pattern).neq("id", directoryId).maybeSingle();
   if (usedByDirectory) return json(409, { error: "Username นี้ถูกใช้ในทะเบียนพนักงานคนอื่นแล้ว กรุณาเลือก Username อื่น" });
+
+  // ไม่มีรหัสพนักงานก็สร้างได้: ใช้ Username เป็นรหัสแทน (หน้าเว็บจับคู่ทะเบียนกับบัญชีด้วย employee_code)
+  let codeWasGenerated = false;
+  if (!employeeCode) {
+    employeeCode = username;
+    codeWasGenerated = true;
+    const { data: codeInProfiles } = await adminClient
+      .from("profiles").select("user_id").eq("employee_code", employeeCode).maybeSingle();
+    const { data: codeInDirectory } = await adminClient
+      .from("employee_directory").select("id").eq("employee_code", employeeCode).neq("id", directoryId).maybeSingle();
+    if (codeInProfiles || codeInDirectory) {
+      return json(409, { error: "ใช้ Username เป็นรหัสพนักงานไม่ได้เพราะซ้ำกับรหัสที่มีอยู่ กรุณาเลือก Username อื่น" });
+    }
+  }
 
   const { data: existingCode } = await adminClient
     .from("profiles").select("user_id").eq("employee_code", employeeCode).maybeSingle();
@@ -70,17 +82,17 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
     .filter(Boolean);
   if (!departmentIds.length && dir.department_id) departmentIds = [String(dir.department_id)];
   departmentIds = [...new Set(departmentIds)];
-  if (!departmentIds.length) {
-    return json(400, { error: "พนักงานคนนี้ยังไม่ได้กำหนดแผนก กรุณากดแก้ไขและเลือกแผนกก่อน" });
+  // แผนกไม่บังคับ: ไม่มีหรือไม่พบแผนกก็สร้างบัญชีได้ (แก้ไขภายหลังได้)
+  if (departmentIds.length) {
+    const { data: departments } = await adminClient.from("departments").select("id").in("id", departmentIds);
+    const validIds = new Set((departments || []).map((row: { id: string }) => String(row.id)));
+    departmentIds = departmentIds.filter((id) => validIds.has(id));
   }
-  const { data: departments } = await adminClient.from("departments").select("id").in("id", departmentIds);
-  const validIds = new Set((departments || []).map((row: { id: string }) => String(row.id)));
-  departmentIds = departmentIds.filter((id) => validIds.has(id));
-  if (!departmentIds.length) return json(400, { error: "ไม่พบแผนกของพนักงานคนนี้ในระบบ กรุณากดแก้ไขและเลือกแผนกใหม่" });
-  const primaryDepartmentId =
-    dir.department_id && departmentIds.includes(String(dir.department_id))
-      ? String(dir.department_id)
-      : departmentIds[0];
+  const primaryDepartmentId: string | null = departmentIds.length
+    ? (dir.department_id && departmentIds.includes(String(dir.department_id))
+        ? String(dir.department_id)
+        : departmentIds[0])
+    : null;
 
   // Supabase Auth ต้องมีอีเมล จึงใช้อีเมลภายในที่ไม่แสดงให้พนักงานเห็น
   const { data: created, error: createError } = await adminClient.auth.admin.createUser({
@@ -116,8 +128,10 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
     return json(500, { error: `บันทึกโปรไฟล์ไม่สำเร็จ: ${profileError.message}` });
   }
 
-  const { error: accessError } = await adminClient.from("employee_department_access")
-    .insert(departmentIds.map((department_id) => ({ user_id: userId, department_id })));
+  const { error: accessError } = departmentIds.length
+    ? await adminClient.from("employee_department_access")
+        .insert(departmentIds.map((department_id) => ({ user_id: userId, department_id })))
+    : { error: null };
   if (accessError) {
     await rollback();
     return json(500, { error: `บันทึกสิทธิ์แผนกไม่สำเร็จ: ${accessError.message}` });
@@ -130,9 +144,12 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
   }
 
   // ให้ Username ในทะเบียนตรงกับที่ใช้ล็อกอินจริง (ไม่กระทบการสร้างบัญชีถ้าล้มเหลว)
-  if (String(dir.username || "").trim().toLowerCase() !== username) {
+  const dirSync: Record<string, unknown> = {};
+  if (String(dir.username || "").trim().toLowerCase() !== username) dirSync.username = username;
+  if (codeWasGenerated) dirSync.employee_code = employeeCode; // ให้หน้าเว็บจับคู่ทะเบียนกับบัญชีนี้ได้
+  if (Object.keys(dirSync).length) {
     const { error: syncError } = await adminClient
-      .from("employee_directory").update({ username }).eq("id", directoryId);
+      .from("employee_directory").update(dirSync).eq("id", directoryId);
     if (syncError) console.error("Sync directory username failed:", syncError.message);
   }
 
