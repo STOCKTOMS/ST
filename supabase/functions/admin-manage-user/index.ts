@@ -16,6 +16,134 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+// ===== สร้างบัญชี Login ให้พนักงานที่มีอยู่ในทะเบียน (employee_directory) แต่ยังไม่มีบัญชี =====
+// deno-lint-ignore no-explicit-any
+async function createLoginForDirectory(adminClient: any, body: Record<string, unknown>) {
+  const directoryId = typeof body.directory_id === "string" ? body.directory_id.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+
+  if (!directoryId) return json(400, { error: "ไม่พบรหัสพนักงานในทะเบียน" });
+  if (password.length < 8 || password.length > 72) {
+    return json(400, { error: "รหัสผ่านเริ่มต้นต้องมีความยาว 8-72 ตัวอักษร" });
+  }
+
+  const { data: dir, error: dirError } = await adminClient
+    .from("employee_directory").select("*").eq("id", directoryId).maybeSingle();
+  if (dirError) return json(500, { error: "อ่านข้อมูลทะเบียนพนักงานไม่สำเร็จ" });
+  if (!dir) return json(404, { error: "ไม่พบพนักงานคนนี้ในทะเบียน" });
+
+  const employeeCode = String(dir.employee_code || "").trim();
+  const fullName = String(dir.full_name || "").trim().replace(/\s+/g, " ");
+  if (!employeeCode) return json(400, { error: "พนักงานคนนี้ไม่มีรหัสพนักงาน กรุณากดแก้ไขและกรอกก่อน" });
+  if (!fullName) return json(400, { error: "พนักงานคนนี้ไม่มีชื่อ-สกุล กรุณากดแก้ไขและกรอกก่อน" });
+
+  const rawUsername = typeof body.username === "string" && body.username.trim() ? body.username : dir.username;
+  const username = String(rawUsername || "").trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
+    return json(400, { error: "Username ต้องมี 3-40 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง และขึ้นต้นด้วยตัวอักษรหรือตัวเลข" });
+  }
+
+  // ใน ilike ตัว _ และ % เป็น wildcard จึงต้อง escape
+  const pattern = username.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+  const { data: usedByProfile } = await adminClient
+    .from("profiles").select("user_id").ilike("username", pattern).maybeSingle();
+  if (usedByProfile) return json(409, { error: "Username นี้ถูกใช้กับบัญชี Login อื่นแล้ว กรุณาเลือก Username อื่น" });
+
+  const { data: usedByDirectory } = await adminClient
+    .from("employee_directory").select("id").ilike("username", pattern).neq("id", directoryId).maybeSingle();
+  if (usedByDirectory) return json(409, { error: "Username นี้ถูกใช้ในทะเบียนพนักงานคนอื่นแล้ว กรุณาเลือก Username อื่น" });
+
+  const { data: existingCode } = await adminClient
+    .from("profiles").select("user_id").eq("employee_code", employeeCode).maybeSingle();
+  if (existingCode) return json(409, { error: "พนักงานคนนี้มีบัญชี Login อยู่แล้ว ให้ใช้ปุ่มจัดการรหัสผ่านแทน" });
+
+  const allowedRoles = ["requester", "approver", "store_head", "admin"];
+  const role = allowedRoles.includes(String(dir.role)) ? String(dir.role) : "requester";
+
+  // แผนก: ใช้สิทธิ์หลายแผนกในทะเบียนก่อน ถ้าไม่มีใช้แผนกหลักของพนักงาน
+  let departmentIds: string[] = [];
+  const { data: accessRows } = await adminClient
+    .from("employee_directory_department_access").select("department_id").eq("directory_id", directoryId);
+  departmentIds = (accessRows || [])
+    .map((row: { department_id: string }) => String(row.department_id || ""))
+    .filter(Boolean);
+  if (!departmentIds.length && dir.department_id) departmentIds = [String(dir.department_id)];
+  departmentIds = [...new Set(departmentIds)];
+  if (!departmentIds.length) {
+    return json(400, { error: "พนักงานคนนี้ยังไม่ได้กำหนดแผนก กรุณากดแก้ไขและเลือกแผนกก่อน" });
+  }
+  const { data: departments } = await adminClient.from("departments").select("id").in("id", departmentIds);
+  const validIds = new Set((departments || []).map((row: { id: string }) => String(row.id)));
+  departmentIds = departmentIds.filter((id) => validIds.has(id));
+  if (!departmentIds.length) return json(400, { error: "ไม่พบแผนกของพนักงานคนนี้ในระบบ กรุณากดแก้ไขและเลือกแผนกใหม่" });
+  const primaryDepartmentId =
+    dir.department_id && departmentIds.includes(String(dir.department_id))
+      ? String(dir.department_id)
+      : departmentIds[0];
+
+  // Supabase Auth ต้องมีอีเมล จึงใช้อีเมลภายในที่ไม่แสดงให้พนักงานเห็น
+  const { data: created, error: createError } = await adminClient.auth.admin.createUser({
+    email: `${username}@noemail.local`,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName, employee_code: employeeCode, username },
+  });
+  if (createError || !created?.user) {
+    const msg = String(createError?.message || "");
+    if (/already|exists|registered/i.test(msg)) {
+      return json(409, { error: "Username นี้มีบัญชีอยู่ในระบบ Login แล้ว กรุณาเลือก Username อื่น" });
+    }
+    console.error("Create auth user failed:", msg);
+    return json(400, { error: `สร้างบัญชีเข้าสู่ระบบไม่สำเร็จ${msg ? `: ${msg}` : ""}` });
+  }
+
+  const userId = created.user.id;
+  const rollback = async () => {
+    await adminClient.from("user_roles").delete().eq("user_id", userId);
+    await adminClient.from("employee_department_access").delete().eq("user_id", userId);
+    await adminClient.from("profiles").delete().eq("user_id", userId);
+    await adminClient.auth.admin.deleteUser(userId);
+  };
+
+  const { error: profileError } = await adminClient.from("profiles").upsert({
+    user_id: userId, employee_code: employeeCode, full_name: fullName,
+    department_id: primaryDepartmentId, username, email: null, is_active: true,
+    must_change_password: true,
+  }, { onConflict: "user_id" });
+  if (profileError) {
+    await rollback();
+    return json(500, { error: `บันทึกโปรไฟล์ไม่สำเร็จ: ${profileError.message}` });
+  }
+
+  const { error: accessError } = await adminClient.from("employee_department_access")
+    .insert(departmentIds.map((department_id) => ({ user_id: userId, department_id })));
+  if (accessError) {
+    await rollback();
+    return json(500, { error: `บันทึกสิทธิ์แผนกไม่สำเร็จ: ${accessError.message}` });
+  }
+
+  const { error: roleError } = await adminClient.from("user_roles").insert({ user_id: userId, role });
+  if (roleError) {
+    await rollback();
+    return json(500, { error: `บันทึกบทบาทไม่สำเร็จ: ${roleError.message}` });
+  }
+
+  // ให้ Username ในทะเบียนตรงกับที่ใช้ล็อกอินจริง (ไม่กระทบการสร้างบัญชีถ้าล้มเหลว)
+  if (String(dir.username || "").trim().toLowerCase() !== username) {
+    const { error: syncError } = await adminClient
+      .from("employee_directory").update({ username }).eq("id", directoryId);
+    if (syncError) console.error("Sync directory username failed:", syncError.message);
+  }
+
+  return json(200, {
+    success: true,
+    user_id: userId,
+    username,
+    message: "สร้างบัญชี Login สำเร็จ ให้พนักงานเข้าสู่ระบบด้วย Username และรหัสผ่านเริ่มต้น",
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -120,6 +248,11 @@ Deno.serve(async (req: Request) => {
     const action = body.action;
     const userId =
       typeof body.user_id === "string" ? body.user_id.trim() : "";
+
+    // สร้างบัญชี Login ให้พนักงานในทะเบียน (ยังไม่มี user_id จึงต้องทำก่อนตรวจ user_id)
+    if (action === "create_login") {
+      return await createLoginForDirectory(adminClient, body as Record<string, unknown>);
+    }
 
     if (!userId) {
       return json(400, { error: "ไม่พบรหัสผู้ใช้งาน" });

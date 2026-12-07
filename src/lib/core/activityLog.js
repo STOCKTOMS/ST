@@ -531,6 +531,8 @@ async function describeFunction(name, body, data, pre = '') {
         return `เปลี่ยนรหัสผ่านของผู้ใช้${who} สำเร็จ`;
       case 'update_role':
         return `เปลี่ยนบทบาทของผู้ใช้${who}${body?.new_role ? ` เป็น "${ROLE_LABELS[body.new_role] || body.new_role}"` : ''} สำเร็จ`;
+      case 'create_login':
+        return `สร้างบัญชี Login ให้พนักงาน${body?.username ? ` ${fmt.quoted(body.username)}` : ''} สำเร็จ`;
       case 'activate':
         return `เปิดใช้งานบัญชีผู้ใช้${who} สำเร็จ`;
       case 'deactivate':
@@ -686,7 +688,7 @@ export function installActivityTracking(supabase) {
       const result = await originalInvoke(name, options);
 
       if (!result?.error && result?.data?.success !== false) {
-        const category = name === 'invite-employee' ? 'create' : name === 'admin-delete-user' ? 'delete' : 'update';
+        const category = name === 'invite-employee' || options?.body?.action === 'create_login' ? 'create' : name === 'admin-delete-user' ? 'delete' : 'update';
         describeFunction(name, options?.body, result?.data, pre)
           .then((message) => emit(message, category))
           .catch((err) => console.warn('Activity tracking error:', err));

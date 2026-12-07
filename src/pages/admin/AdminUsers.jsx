@@ -119,6 +119,14 @@ async function readFunctionError(functionError) {
 
 
 
+// สร้างรหัสผ่านชั่วคราวแบบสุ่ม 16 ตัว (ตัดตัวที่อ่านสับสน เช่น 0/O 1/l/I)
+function generateTempPassword() {
+   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+   const bytes = new Uint32Array(16);
+   crypto.getRandomValues(bytes);
+   return Array.from(bytes, (n) => chars[n % chars.length]).join('');
+}
+
 export default function AdminUsers() {
 
    const [users, setUsers] = useState([]);
@@ -189,6 +197,13 @@ export default function AdminUsers() {
    const [passwordMessage, setPasswordMessage] = useState('');
 
    const [passwordError, setPasswordError] = useState('');
+   // สร้างบัญชี Login ให้พนักงานที่มีแต่ในทะเบียน
+   const [loginUser, setLoginUser] = useState(null);
+   const [loginUsername, setLoginUsername] = useState('');
+   const [loginPassword, setLoginPassword] = useState('');
+   const [creatingLogin, setCreatingLogin] = useState(false);
+   const [loginError, setLoginError] = useState('');
+   const [createdLogin, setCreatedLogin] = useState(null);
 
 
 
@@ -808,6 +823,67 @@ export default function AdminUsers() {
    }
 
 
+
+   function startLoginCreate(profile) {
+      setCreatedLogin(null);
+      setLoginError('');
+      setLoginUser(profile);
+      setLoginUsername(String(profile.username || '').trim().toLowerCase());
+      setLoginPassword(generateTempPassword());
+   }
+
+   function cancelLoginCreate() {
+      setLoginUser(null);
+      setLoginUsername('');
+      setLoginPassword('');
+      setLoginError('');
+   }
+
+   async function handleCreateLogin(event) {
+      event.preventDefault();
+      if (!loginUser?.directory_id) {
+         setLoginError('ไม่พบรหัสพนักงานในทะเบียน');
+         return;
+      }
+      const username = loginUsername.trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
+         setLoginError('Username ต้องมี 3-40 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง และขึ้นต้นด้วยตัวอักษรหรือตัวเลข');
+         return;
+      }
+      if (loginPassword.length < 8 || loginPassword.length > 72) {
+         setLoginError('รหัสผ่านต้องมี 8-72 ตัวอักษร');
+         return;
+      }
+      setCreatingLogin(true);
+      setLoginError('');
+      try {
+         const { data, error: functionError } = await supabase.functions.invoke('admin-manage-user', {
+            body: {
+               action: 'create_login',
+               directory_id: loginUser.directory_id,
+               username,
+               password: loginPassword,
+            },
+         });
+         if (functionError) {
+            const detail = await readFunctionError(functionError);
+            throw new Error(detail || getErrorMessage(functionError, 'สร้างบัญชีไม่สำเร็จ'));
+         }
+         if (!data?.success) throw new Error(data?.error || data?.message || 'สร้างบัญชีไม่สำเร็จ');
+         setCreatedLogin({
+            name: getDisplayName(loginUser),
+            username: data.username || username,
+            password: loginPassword,
+         });
+         cancelLoginCreate();
+         setReloadKey((value) => value + 1);
+      } catch (err) {
+         console.error('Create login error:', err);
+         setLoginError(`สร้างบัญชี Login ไม่สำเร็จ: ${getErrorMessage(err, 'กรุณาตรวจสอบ Edge Function admin-manage-user')}`);
+      } finally {
+         setCreatingLogin(false);
+      }
+   }
 
    function startPasswordEdit(profile) {
 
@@ -1896,6 +1972,16 @@ export default function AdminUsers() {
 
 
 
+                                 {profile.isDirectoryOnly && profile.directory_id && (
+                                    <button
+                                       type="button"
+                                       className="refresh-button"
+                                       onClick={() => startLoginCreate(profile)}
+                                       title="สร้างบัญชีเข้าสู่ระบบและรหัสผ่านชั่วคราวให้พนักงานคนนี้"
+                                    >
+                                       สร้างบัญชี Login
+                                    </button>
+                                 )}
                                  {profile.user_id && (
                                  <>
 <button
@@ -2177,18 +2263,94 @@ export default function AdminUsers() {
 
 
 
+         {createdLogin && (
+            <div className="parts-panel admin-user-form-panel">
+               <h3>สร้างบัญชี Login สำเร็จ</h3>
+               <p className="admin-user-form-subtitle">{createdLogin.name}</p>
+               <p className="description">Username: <strong>{createdLogin.username}</strong></p>
+               <p className="description">รหัสผ่านชั่วคราว: <strong>{createdLogin.password}</strong></p>
+               <p className="description">
+                  คัดลอกเก็บไว้ตอนนี้ เมื่อปิดหน้าต่างนี้จะดูรหัสชั่วคราวนี้อีกไม่ได้
+                  (ถ้าหายให้กด "จัดการรหัสผ่าน" เพื่อสร้างใหม่) ผู้ใช้จะถูกบังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก
+               </p>
+               <div className="admin-user-form-actions">
+                  <button
+                     type="button"
+                     className="refresh-button"
+                     onClick={() => {
+                        try {
+                           navigator.clipboard?.writeText(`Username: ${createdLogin.username}\nรหัสผ่านชั่วคราว: ${createdLogin.password}`);
+                        } catch {
+                           /* คัดลอกไม่ได้ ให้ผู้ดูแลคัดลอกเอง */
+                        }
+                     }}
+                  >
+                     คัดลอก
+                  </button>
+                  <button type="button" className="refresh-button" onClick={() => setCreatedLogin(null)}>
+                     ปิด
+                  </button>
+               </div>
+            </div>
+         )}
+         {loginUser && (
+            <div className="parts-panel admin-user-form-panel">
+               <h3>สร้างบัญชี Login</h3>
+               <p className="admin-user-form-subtitle">{getDisplayName(loginUser)}</p>
+               <p className="description">
+                  พนักงานคนนี้อยู่ในทะเบียนแต่ยังเข้าสู่ระบบไม่ได้ ระบบจะสร้างบัญชีโดยใช้ข้อมูลเดิมในทะเบียน
+                  (ชื่อ แผนก บทบาท) และบังคับให้เปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก
+               </p>
+               <form onSubmit={handleCreateLogin} className="admin-user-form-grid">
+                  <label htmlFor="admin-login-username">Username (ใช้เข้าสู่ระบบ)</label>
+                  <input
+                     id="admin-login-username"
+                     type="text"
+                     autoComplete="off"
+                     value={loginUsername}
+                     onChange={(event) => setLoginUsername(event.target.value)}
+                     minLength={3}
+                     maxLength={40}
+                     required
+                  />
+                  <label htmlFor="admin-login-password">รหัสผ่านชั่วคราว</label>
+                  <input
+                     id="admin-login-password"
+                     type="text"
+                     autoComplete="new-password"
+                     value={loginPassword}
+                     onChange={(event) => setLoginPassword(event.target.value)}
+                     minLength={8}
+                     maxLength={72}
+                     required
+                  />
+                  <div className="admin-user-form-actions">
+                     <button
+                        type="button"
+                        className="refresh-button"
+                        onClick={() => setLoginPassword(generateTempPassword())}
+                        disabled={creatingLogin}
+                     >
+                        สุ่มรหัสใหม่
+                     </button>
+                     <button type="submit" className="refresh-button" disabled={creatingLogin}>
+                        {creatingLogin ? 'กำลังสร้าง...' : 'สร้างบัญชี Login'}
+                     </button>
+                     <button type="button" className="refresh-button" onClick={cancelLoginCreate} disabled={creatingLogin}>
+                        ยกเลิก
+                     </button>
+                  </div>
+               </form>
+               {loginError && <p className="error-message">{loginError}</p>}
+            </div>
+         )}
          {passwordUser && (
 
             <div className="parts-panel admin-user-form-panel">
 
                <h3>สร้างรหัสผ่านชั่วคราว</h3>
                <p className="admin-user-form-subtitle">ระบบจะบังคับให้ผู้ใช้เปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก</p>
-               <button type="button" className="refresh-button" onClick={() => {
-                  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-                  const bytes = new Uint32Array(16);
-                  crypto.getRandomValues(bytes);
-                  setNewPassword(Array.from(bytes, n => chars[n % chars.length]).join(''));
-               }}>สร้างรหัสผ่านชั่วคราวอัตโนมัติ</button>
+               <button type="button" className="refresh-button" onClick={() => setNewPassword(generateTempPassword())}>สร้างรหัสผ่านชั่วคราวอัตโนมัติ</button>
 
                <p className="admin-user-form-subtitle">{getDisplayName(passwordUser)}</p>
                <p className="description">
