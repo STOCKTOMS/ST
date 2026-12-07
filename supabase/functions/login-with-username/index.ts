@@ -93,9 +93,27 @@ Deno.serve(async (req) => {
     // ค้นแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ (ในฐานข้อมูล username ไม่ซ้ำกันแบบ lower() อยู่แล้ว)
     // หลีกเลี่ยงกรณี username ที่เก็บไว้มีตัวพิมพ์ใหญ่ แล้วล็อกอินไม่เจอทั้งที่รหัสผ่านถูก
     const usernamePattern = normalized.replace(/[\\%_]/g, (c) => `\\${c}`);
-    const { data: profile, error: profileError } = await admin
-      .from("profiles").select("user_id, is_active, must_change_password").ilike("username", usernamePattern).maybeSingle();
-    if (profileError || !profile?.user_id || profile.is_active === false) return await fail("no active profile");
+    const profileCols = "user_id, is_active, must_change_password";
+    let { data: profile, error: profileError } = await admin
+      .from("profiles").select(profileCols).ilike("username", usernamePattern).maybeSingle();
+
+    // สำรอง: ผู้ใช้อาจกรอก Username ที่อยู่ในทะเบียนพนักงาน หรือรหัสพนักงาน ซึ่งต่างจาก Username ใน profiles
+    if (!profileError && !profile) {
+      const { data: dir } = await admin
+        .from("employee_directory").select("employee_code").ilike("username", usernamePattern).maybeSingle();
+      const dirCode = String(dir?.employee_code || "").trim();
+      if (dirCode) {
+        const r = await admin.from("profiles").select(profileCols).eq("employee_code", dirCode).maybeSingle();
+        profile = r.data; profileError = r.error;
+      }
+    }
+    if (!profileError && !profile) {
+      const r = await admin.from("profiles").select(profileCols).ilike("employee_code", usernamePattern).maybeSingle();
+      profile = r.data; profileError = r.error;
+    }
+    if (profileError || !profile?.user_id || profile.is_active === false) {
+      return await fail(profileError ? `profile query error: ${profileError.message}` : "no active profile");
+    }
 
     const { data: authData, error: authUserError } = await admin.auth.admin.getUserById(profile.user_id);
     const authEmail = authData?.user?.email;

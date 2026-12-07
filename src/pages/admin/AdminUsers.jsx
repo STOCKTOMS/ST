@@ -1010,9 +1010,12 @@ export default function AdminUsers() {
 
 
          setPasswordMessage(
-            flagError
+            (flagError
                ? 'เปลี่ยนรหัสผ่านสำเร็จแล้ว (แต่ตั้งให้บังคับเปลี่ยนรหัสครั้งแรกไม่สำเร็จ ผู้ใช้ล็อกอินด้วยรหัสใหม่นี้ได้ตามปกติ)'
-               : 'เปลี่ยนรหัสผ่านสำเร็จ'
+               : 'เปลี่ยนรหัสผ่านสำเร็จ') +
+            ((data?.username || passwordUser.login_username)
+               ? ` — ให้เข้าสู่ระบบด้วย Username: ${data?.username || passwordUser.login_username}`
+               : '')
          );
 
          setNewPassword('');

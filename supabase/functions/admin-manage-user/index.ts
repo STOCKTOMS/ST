@@ -300,6 +300,8 @@ Deno.serve(async (req: Request) => {
       const { data: updatedUser, error: updateError } =
         await adminClient.auth.admin.updateUserById(userId, {
           password: newPassword,
+          // บัญชีที่ย้ายมาจากโปรเจกต์เก่าอาจยังไม่ยืนยันอีเมล ซึ่งทำให้ล็อกอินด้วยรหัสผ่านไม่ได้
+          email_confirm: true,
         });
 
       if (updateError) {
@@ -320,10 +322,36 @@ Deno.serve(async (req: Request) => {
         });
       }
 
+      // ทดสอบล็อกอินด้วยรหัสใหม่ทันที เพื่อให้รู้ว่าใช้เข้าระบบได้จริง (ไม่ใช่แค่บันทึกสำเร็จ)
+      const authEmail = updatedUser.user.email;
+      if (authEmail) {
+        try {
+          const verifyRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", apikey: anonKey },
+            body: JSON.stringify({ email: authEmail, password: newPassword }),
+          });
+          if (!verifyRes.ok) {
+            const v = await verifyRes.json().catch(() => ({}));
+            const reason = v?.msg || v?.error_description || v?.message || `HTTP ${verifyRes.status}`;
+            console.error("Verify new password failed:", reason);
+            return json(400, {
+              error: `ตั้งรหัสผ่านแล้ว แต่ทดสอบเข้าสู่ระบบด้วยรหัสใหม่ไม่ผ่าน (${reason})`,
+            });
+          }
+        } catch (verifyError) {
+          console.error("Verify new password error:", verifyError);
+        }
+      }
+
+      const { data: pwProfile } = await adminClient
+        .from("profiles").select("username").eq("user_id", userId).maybeSingle();
+
       return json(200, {
         success: true,
         message: "เปลี่ยนรหัสผ่านสำเร็จ",
         user_id: updatedUser.user.id,
+        username: pwProfile?.username ?? null,
       });
     }
 
