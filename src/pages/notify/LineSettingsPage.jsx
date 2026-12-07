@@ -21,6 +21,22 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
   const [watch, setWatch] = useState({ enabled: true, include_login: false });
   const [copied, setCopied] = useState(false);
 
+  // ข้อความ LINE ที่ส่งไม่สำเร็จใน 7 วันล่าสุด (เฉพาะ admin) — ตาราง line_delivery_failures จาก line-push
+  const [failures, setFailures] = useState(null); // null = ยังไม่โหลด/ไม่มีตาราง
+  useEffect(() => {
+    if (!isAdmin) return;
+    const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    supabase
+      .from('line_delivery_failures')
+      .select('id, reason, target_page, created_at', { count: 'exact' })
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(5)
+      .then(({ data, count, error: failError }) => {
+        if (!failError) setFailures({ total: count ?? (data ?? []).length, recent: data ?? [] });
+      });
+  }, [isAdmin]);
+
   // ตั้งค่า "ติดตามความเคลื่อนไหวทั้งระบบ" (เฉพาะ admin)
   useEffect(() => {
     if (!isAdmin || !userId) return;
@@ -211,6 +227,23 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
                 />
                 รวมการเข้าสู่ระบบด้วย
               </label>
+            </div>
+          )}
+
+          {isAdmin && failures && (
+            <div className={`line-status ${failures.total === 0 ? 'on' : ''}`} style={{ display: 'grid', gap: 6 }}>
+              <strong>
+                {failures.total === 0
+                  ? 'ข้อความ LINE 7 วันล่าสุด: ส่งสำเร็จทั้งหมด'
+                  : `ข้อความ LINE ส่งไม่สำเร็จ ${failures.total} รายการใน 7 วันล่าสุด`}
+              </strong>
+              {failures.recent.map((f) => (
+                <span key={f.id} style={{ fontSize: 13, color: '#475569' }}>
+                  {new Date(f.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })} ·{' '}
+                  {{ quota_hard_limit: 'โควตาข้อความรายเดือนเต็ม', quota_soft_limit: 'โควตาใกล้เต็ม (ข้ามเรื่องรอง)', push_failed: 'LINE ตอบกลับว่าส่งไม่ได้' }[f.reason] ?? f.reason}
+                  {f.target_page ? ` · หน้า ${f.target_page}` : ''}
+                </span>
+              ))}
             </div>
           )}
 

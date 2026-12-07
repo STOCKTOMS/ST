@@ -12,7 +12,7 @@
 // เรียกโดย pg_cron (ดู 20261109c_line_digest_cron.sql) พร้อม header x-webhook-secret
 // ทดสอบโดยไม่ส่งจริง: เรียก ?dry=1 จะได้รายการที่จะส่ง
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? '';
 const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') ?? '';

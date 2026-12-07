@@ -17,7 +17,7 @@
 //  - ตรวจโควตาจริงจาก LINE (GET /v2/bot/message/quota/consumption) แทนตัวนับเอง
 //    จึงไม่ต้องใช้ฟังก์ชัน line_push_bump อีกต่อไป
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? '';
 const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET') ?? '';
@@ -59,24 +59,46 @@ async function monthlyUsage(): Promise<number | null> {
 
 // เรื่องสำคัญ (high) ส่งได้จนถึงเพดานแข็ง / เรื่องรอง (low) ส่งได้จนถึงเพดานอ่อน
 // ถ้าเช็กโควตาไม่ได้ จะส่งต่อ (ไม่ทำให้แจ้งเตือนสำคัญหาย)
-async function canPush(priority: Priority): Promise<boolean> {
+type PushResult = 'sent' | 'quota_hard_limit' | 'quota_soft_limit' | 'push_failed';
+
+async function canPush(priority: Priority): Promise<'ok' | 'quota_hard_limit' | 'quota_soft_limit'> {
   const used = await monthlyUsage();
-  if (used === null) return true;
-  if (used + 1 > MONTHLY_LIMIT) { console.error(`line-push: ครบเพดานแข็ง ${used}/${MONTHLY_LIMIT} ข้ามการส่ง`); return false; }
-  if (priority === 'low' && used + 1 > SOFT_LIMIT) { console.error(`line-push: เกินเพดานอ่อน ${used}/${SOFT_LIMIT} ข้ามเรื่องรอง`); return false; }
-  return true;
+  if (used === null) return 'ok';
+  if (used + 1 > MONTHLY_LIMIT) { console.error(`line-push: ครบเพดานแข็ง ${used}/${MONTHLY_LIMIT} ข้ามการส่ง`); return 'quota_hard_limit'; }
+  if (priority === 'low' && used + 1 > SOFT_LIMIT) { console.error(`line-push: เกินเพดานอ่อน ${used}/${SOFT_LIMIT} ข้ามเรื่องรอง`); return 'quota_soft_limit'; }
+  return 'ok';
+}
+
+// บันทึกข้อความที่ส่งเข้า LINE ไม่สำเร็จ (ให้ admin เห็นในหน้า "ตั้งค่าแจ้งเตือน LINE")
+// ถ้ายังไม่ได้รัน migration (ไม่มีตาราง) จะแค่บันทึก log ไม่ทำให้ฟังก์ชันล้ม
+async function logFailure(rec: Record<string, any>, reason: PushResult, detail = '') {
+  try {
+    const { error } = await admin.from('line_delivery_failures').insert({
+      notification_id: rec.id != null ? String(rec.id) : null,
+      user_id: rec.user_id ?? null,
+      target_page: rec.target_page ?? null,
+      reason,
+      detail: detail.slice(0, 500) || null,
+    });
+    if (error) console.error('line-push: บันทึก line_delivery_failures ไม่สำเร็จ', error.message);
+  } catch (e) { console.error('line-push: logFailure', e); }
 }
 
 // ส่งข้อความ (ข้อความธรรมดา หรือ Flex ถ้าส่ง message มาเอง) — 1 ข้อความต่อ 1 ผู้รับ
-async function push(to: string, text: string, priority: Priority, message?: Record<string, unknown>) {
-  if (!(await canPush(priority))) return false;
+async function push(to: string, text: string, priority: Priority, message?: Record<string, unknown>): Promise<{ result: PushResult; detail: string }> {
+  const quota = await canPush(priority);
+  if (quota !== 'ok') return { result: quota, detail: '' };
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ACCESS_TOKEN}` },
     body: JSON.stringify({ to, messages: [message ?? { type: 'text', text }] }),
   });
-  if (!res.ok) console.error('LINE push failed', res.status, await res.text());
-  return res.ok;
+  if (!res.ok) {
+    const detail = `${res.status} ${await res.text()}`;
+    console.error('LINE push failed', detail);
+    return { result: 'push_failed', detail };
+  }
+  return { result: 'sent', detail: '' };
 }
 
 // การ์ดใบเบิกรออนุมัติ พร้อมปุ่ม อนุมัติ / ไม่อนุมัติ / เปิดในเว็บ
@@ -168,7 +190,8 @@ Deno.serve(async (req) => {
 
   // อนุมัติ/ไม่อนุมัติของผู้ขอ = สำคัญ; รอจ่าย/รอรับคืน (ถ้าตั้งให้ส่งทันที) = รอง
   const priority: Priority = ['approvals', 'requests'].includes(rec.target_page) ? 'high' : 'low';
-  const sent = await push(line.line_user_id, text, priority, card ?? undefined);
+  const { result, detail } = await push(line.line_user_id, text, priority, card ?? undefined);
+  if (result !== 'sent') await logFailure(rec, result, detail);
 
-  return new Response(sent ? 'sent' : 'not-sent');
+  return new Response(result === 'sent' ? 'sent' : 'not-sent');
 });

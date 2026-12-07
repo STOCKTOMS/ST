@@ -3,7 +3,7 @@
 // 2) ผู้ที่ผูกบัญชีแล้วพิมพ์คำสั่งสั้นๆ เพื่อเช็กสต็อก/สถานะใบเบิกได้
 // 3) กดปุ่ม อนุมัติ / ไม่อนุมัติ ในการ์ดใบเบิก (ต้องรัน 20261109_line_approve.sql และใช้ line-push ฉบับใหม่)
 // Secrets ที่ใช้: LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN (ไม่ต้องใช้ ANTHROPIC_API_KEY)
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const CHANNEL_SECRET = Deno.env.get('LINE_CHANNEL_SECRET') ?? '';
 const ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? '';
@@ -16,9 +16,9 @@ const fmt = (v: number) => v.toLocaleString('th-TH', { maximumFractionDigits: 2 
 const clean = (s: unknown, max = 60) => String(s ?? '').replace(/[%_,()*\\]/g, ' ').trim().slice(0, max);
 const STATUS_TH: Record<string, string> = {
   draft: 'ฉบับร่าง', pending_department: 'รออนุมัติจากแผนก', pending_final: 'รออนุมัติขั้นสุดท้าย', pending_approval: 'รออนุมัติ',
-  approved: 'อนุมัติแล้ว', pending_issue: 'รอคลังจ่าย', waiting_stock: 'รอสินค้า', reserved: 'จองสินค้าแล้ว',
+  approved: 'อนุมัติแล้ว', pending_issue: 'อนุมัติแล้ว / รอคลังจ่าย', waiting_stock: 'รอสินค้า', reserved: 'จองสินค้าแล้ว',
   partially_issued: 'จ่ายบางส่วน', issued: 'จ่ายแล้ว', partially_returned: 'รับคืนบางส่วน', returned: 'รับคืนครบแล้ว',
-  rejected: 'ไม่อนุมัติ', cancelled: 'ยกเลิกแล้ว', pending_issue: 'อนุมัติแล้ว / รอคลังจ่าย',
+  rejected: 'ไม่อนุมัติ', cancelled: 'ยกเลิกแล้ว',
 };
 const thDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
 
@@ -50,12 +50,30 @@ async function stockAnswer(key: string): Promise<string> {
   return lines.join('\n\n') + (parts.length >= 6 ? '\n\n(แสดง 6 รายการแรก — พิมพ์ให้เจาะจงขึ้นเพื่อลดผลลัพธ์)' : '');
 }
 
+// ดึงข้อมูลทีละหน้า (PostgREST จำกัดผลลัพธ์ต่อคำสั่งประมาณ 1000 แถว)
+const PAGE = 1000;
+const MAX_PAGES = 50;
+async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await build(page * PAGE, page * PAGE + PAGE - 1);
+    if (error) throw error;
+    if (!data?.length) break;
+    out.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return out;
+}
+
 async function lowStock(): Promise<string> {
-  const { data: parts } = await admin.from('parts').select('id, part_code, part_name, unit, min_stock').eq('is_active', true).gt('min_stock', 0).limit(2000);
-  const { data: bal } = await admin.from('stock_balances').select('part_id, quantity_on_hand').in('part_id', (parts ?? []).map((p) => p.id));
+  const parts = await fetchAll<{ id: string; part_code: string; part_name: string; unit: string | null; min_stock: number }>((from, to) =>
+    admin.from('parts').select('id, part_code, part_name, unit, min_stock').eq('is_active', true).gt('min_stock', 0).order('id').range(from, to));
+  if (!parts.length) return '✅ ไม่มีสินค้าที่ตั้งจุดขั้นต่ำไว้';
+  const bal = await fetchAll<{ part_id: string; quantity_on_hand: number }>((from, to) =>
+    admin.from('stock_balances').select('part_id, quantity_on_hand').order('part_id').range(from, to));
   const sum = new Map<string, number>();
-  for (const b of bal ?? []) sum.set(b.part_id, (sum.get(b.part_id) ?? 0) + n(b.quantity_on_hand));
-  const low = (parts ?? []).map((p) => ({ ...p, onHand: sum.get(p.id) ?? 0 })).filter((p) => p.onHand <= n(p.min_stock))
+  for (const b of bal) sum.set(b.part_id, (sum.get(b.part_id) ?? 0) + n(b.quantity_on_hand));
+  const low = parts.map((p) => ({ ...p, onHand: sum.get(p.id) ?? 0 })).filter((p) => p.onHand <= n(p.min_stock))
     .sort((x, y) => x.onHand / n(x.min_stock) - y.onHand / n(y.min_stock));
   if (!low.length) return '✅ ไม่มีสินค้าต่ำกว่าจุดขั้นต่ำ';
   return `⚠️ ต่ำกว่าจุดขั้นต่ำ ${low.length} รายการ (แสดง 15 แรก)\n` +
@@ -116,6 +134,24 @@ async function verifySignature(body: string, signature: string | null) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(CHANNEL_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
   return btoa(String.fromCharCode(...new Uint8Array(mac))) === signature;
+}
+
+// จำกัดการเดารหัสผูกบัญชี: ผิดเกิน 5 ครั้งใน 15 นาที → ล็อกชั่วคราว
+// (เก็บในหน่วยความจำของ instance นี้ จึงเป็นการป้องกันแบบ best-effort ไม่ใช่ตัวนับกลาง)
+const CODE_WINDOW_MS = 15 * 60000;
+const CODE_MAX_FAILS = 5;
+const codeFails = new Map<string, { count: number; first: number }>();
+function codeBlocked(lineUserId: string): boolean {
+  const f = codeFails.get(lineUserId);
+  if (!f) return false;
+  if (Date.now() - f.first > CODE_WINDOW_MS) { codeFails.delete(lineUserId); return false; }
+  return f.count >= CODE_MAX_FAILS;
+}
+function codeFailed(lineUserId: string) {
+  const f = codeFails.get(lineUserId);
+  if (!f || Date.now() - f.first > CODE_WINDOW_MS) codeFails.set(lineUserId, { count: 1, first: Date.now() });
+  else f.count += 1;
+  if (codeFails.size > 5000) for (const [k, v] of codeFails) if (Date.now() - v.first > CODE_WINDOW_MS) codeFails.delete(k);
 }
 
 type QuickItem = { label: string; text: string };
@@ -208,13 +244,20 @@ async function pendingCarousel(userId: string, roles: string[]): Promise<{ text:
   const isDept = roles.some((r) => ['approver', 'department_approver'].includes(r));
   const isFinal = roles.includes('final_approver');
   const { data: me } = await admin.from('profiles').select('department_id').eq('user_id', userId).maybeSingle();
-  const { data } = await admin.from('stock_requests')
+  const deptId = me?.department_id != null && /^[\w-]+$/.test(String(me.department_id)) ? String(me.department_id) : null;
+  let q = admin.from('stock_requests')
     .select('id, request_no, status, job_name, department_id, requester_id')
-    .in('status', ['pending_department', 'pending_final']).order('submitted_at', { ascending: true }).limit(100);
-  const mine = (data ?? []).filter((r) =>
-    isAdmin ||
-    (r.status === 'pending_department' && isDept && me?.department_id && r.department_id === me.department_id) ||
-    (r.status === 'pending_final' && isFinal)).slice(0, 10);
+    .in('status', ['pending_department', 'pending_final']).order('submitted_at', { ascending: true }).limit(10);
+  if (!isAdmin) {
+    // กรองตามสิทธิ์ใน query เลย เพื่อไม่ให้ใบของผู้ใช้ตกหล่นเพราะถูกตัดที่ limit
+    const conds: string[] = [];
+    if (isDept && deptId) conds.push(`and(status.eq.pending_department,department_id.eq.${deptId})`);
+    if (isFinal) conds.push('status.eq.pending_final');
+    if (!conds.length) return { text: '✅ ไม่มีใบที่รอคุณอนุมัติ' };
+    q = q.or(conds.join(','));
+  }
+  const { data } = await q;
+  const mine = (data ?? []).slice(0, 10);
   if (!mine.length) return { text: '✅ ไม่มีใบที่รอคุณอนุมัติ' };
   const { data: profs } = await admin.from('profiles').select('user_id, full_name').in('user_id', mine.map((r) => r.requester_id));
   const name = new Map((profs ?? []).map((p) => [p.user_id, p.full_name as string]));
@@ -230,7 +273,10 @@ async function pendingRequest(id: string) {
 }
 
 async function handlePostback(event: Record<string, any>, lineUserId: string) {
-  if (event.source?.type !== 'user') return; // อนุมัติได้เฉพาะแชตส่วนตัว
+  if (event.source?.type !== 'user') { // อนุมัติได้เฉพาะแชตส่วนตัว
+    await reply(event.replyToken as string, 'อนุมัติ/ไม่อนุมัติได้เฉพาะในแชตส่วนตัวกับบอทเท่านั้น');
+    return;
+  }
   const params = new URLSearchParams(String(event.postback?.data ?? ''));
   const act = params.get('a');
   const id = params.get('id') ?? '';
@@ -242,13 +288,13 @@ async function handlePostback(event: Record<string, any>, lineUserId: string) {
   if (act === 'no') { await admin.from('line_pending_decision').delete().eq('user_id', link.user_id); await reply(token, 'ยกเลิกแล้ว'); return; }
   if (!UUID.test(id) || !['ap', 'apc', 'rj'].includes(act ?? '')) return;
 
-  if (act === 'apc') { await reply(token, await decide(link.user_id, id, 'approved', null)); return; }
-
   const r = await pendingRequest(id);
   if (!r) { await reply(token, 'ไม่พบใบเบิกนี้'); return; }
   if (!['pending_department', 'pending_final'].includes(r.status)) {
     await reply(token, `ใบ ${r.request_no} ถูกดำเนินการไปแล้ว\nสถานะ: ${STATUS_TH[r.status] ?? r.status}`); return;
   }
+
+  if (act === 'apc') { await reply(token, await decide(link.user_id, id, 'approved', null)); return; }
 
   if (act === 'ap') {
     await reply(token, '', {
@@ -299,6 +345,7 @@ Deno.serve(async (req) => {
     // รหัสผูกบัญชี 6 หลัก (แชตส่วนตัวเท่านั้น)
     const match = !isGroup ? text.match(/^\D*(\d{6})\D*$/) : null;
     if (match) {
+      if (codeBlocked(lineUserId)) { await reply(event.replyToken, 'ใส่รหัสผิดหลายครั้ง กรุณารอสักครู่ (ประมาณ 15 นาที) แล้วลองใหม่'); continue; }
       const { data: row } = await admin.from('line_link_codes').select('user_id, expires_at').eq('code', match[1]).maybeSingle();
       if (row && new Date(row.expires_at).getTime() >= Date.now()) {
         const displayName = await profileName(lineUserId);
@@ -311,6 +358,7 @@ Deno.serve(async (req) => {
         continue;
       }
       // ไม่ใช่รหัสที่ใช้ได้ → ถ้ายังไม่ผูกบัญชีให้แจ้งว่ารหัสผิด/หมดอายุ ไม่งั้นปล่อยไปเป็นคำสั่งปกติ
+      codeFailed(lineUserId);
     }
 
     const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();
@@ -333,6 +381,7 @@ Deno.serve(async (req) => {
       const { data: roleRows } = await admin.from('user_roles').select('role').eq('user_id', link.user_id);
       const roles = (roleRows ?? []).map((r) => r.role);
       if (/^(รออนุมัติ|ใบรออนุมัติ)/.test(text.replace(/\s+/g, ' ').trim()) && roles.some((r) => [...APPROVER, 'final_approver'].includes(r))) {
+        if (isGroup) { await reply(event.replyToken, 'ดูและอนุมัติใบรออนุมัติได้เฉพาะในแชตส่วนตัวกับบอทเท่านั้น'); continue; }
         const m = await pendingCarousel(link.user_id, roles);
         await reply(event.replyToken, m.text, m.message, menuFor(roles));
         continue;

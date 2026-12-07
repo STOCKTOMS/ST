@@ -30,4 +30,23 @@ describe('classifyRequest', () => {
     expect(stage('rejected')).toBe('closed');
     expect(stage('cancelled')).toBe('closed');
   });
+
+  it('สถานะที่ไม่รู้จักถูกจัดเป็น approval (ค่าเริ่มต้นปลอดภัย)', () => {
+    expect(stage('something_new')).toBe('approval');
+  });
+
+  it('จำนวนขั้นที่ผ่านแล้ว (done) และขั้นที่กำลังรอ (current) ถูกต้อง', () => {
+    const c = (status, pending = false) => classifyRequest({ status }, pending);
+    expect(c('pending_department')).toMatchObject({ done: 1, current: 1 });
+    expect(c('approved')).toMatchObject({ done: 2, current: 2 });
+    expect(c('issued')).toMatchObject({ done: 3, current: -1 });
+    expect(c('issued', true)).toMatchObject({ done: 3, current: 3 });
+    expect(c('partially_returned')).toMatchObject({ done: 3, current: 3 });
+    expect(c('returned')).toMatchObject({ done: 4, current: -1 });
+  });
+
+  it('ใบที่ไม่อนุมัติ/ยกเลิกถูกทำเครื่องหมายว่าหยุดแล้ว', () => {
+    expect(classifyRequest({ status: 'rejected' }, false)).toMatchObject({ stopped: true, current: -1 });
+    expect(classifyRequest({ status: 'cancelled' }, false)).toMatchObject({ stopped: true, current: -1 });
+  });
 });

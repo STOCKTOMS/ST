@@ -739,12 +739,24 @@ function MainApp() {
 
         const { data: ownProfile } = await supabase
           .from('profiles')
-          .select('full_name')
+          .select('full_name, must_change_password')
           .eq('user_id', user.id)
           .maybeSingle();
 
         if (!active) return;
         setUserFullName(ownProfile?.full_name?.trim() || '');
+
+        // บังคับเปลี่ยนรหัสผ่านที่ผู้ดูแลตั้งให้ ทุกครั้งที่เปิดแอป (เดิมบังคับแค่ตอนกดล็อกอิน เปิดหน้าอื่นข้ามได้)
+        // ธงจะถูกล้างโดย trigger ในฐานข้อมูลเมื่อเปลี่ยนรหัสสำเร็จ (20261113_security_hardening.sql)
+        // ตัวกันวนซ้ำ: ถ้าเปลี่ยนรหัสสำเร็จในเซสชันนี้แล้ว จะไม่เด้งกลับอีก
+        if (ownProfile?.must_change_password === true) {
+          let changed = false;
+          try { changed = sessionStorage.getItem('toms_pw_changed') === '1'; } catch { /* ใช้ sessionStorage ไม่ได้ */ }
+          if (!changed) {
+            window.location.assign('/set-password?force=1');
+            return;
+          }
+        }
 
         let query = supabase
           .from('departments')
@@ -1076,6 +1088,7 @@ function MainApp() {
     } else {
       try {
         sessionStorage.removeItem('toms_login_notified');
+        sessionStorage.removeItem('toms_pw_changed');
       } catch {
         // ไม่มีผลต่อการออกจากระบบ
       }

@@ -1,5 +1,18 @@
 # รายการแก้ไข TOMS Stock
 
+## 7 ธ.ค. 2026 — ความปลอดภัย + LINE
+**ต้องรัน `supabase/migrations/20261113_security_hardening.sql` ก่อน deploy ส่วนอื่น** (ดูลำดับ deploy ท้ายหัวข้อนี้)
+- `line-webhook`: `lowStock()` ดึงข้อมูลทีละหน้า (เดิม `.in()` กับรหัสนับพัน ทำให้ URL ยาวเกินและผลถูกตัดที่ 1000 แถว); ลบ key `pending_issue` ที่ซ้ำ; `pendingCarousel` กรองสิทธิ์ใน query; ปุ่มอนุมัติในกลุ่มตอบข้อความแทนการเงียบ; ปุ่ม "ยืนยัน" เช็กสถานะใบก่อนอนุมัติ; จำกัดการเดารหัสผูกบัญชี (ผิดเกิน 5 ครั้ง/15 นาที, เก็บในหน่วยความจำ จึงเป็น best-effort)
+- `login-with-username`: จำกัดจำนวนครั้งที่ลองรหัสผิด (ต่อ username+IP 5 ครั้ง, ต่อ username 30 ครั้ง, ต่อ IP 20 ครั้ง ภายใน 15 นาที → ตอบ 429) และใช้ข้อความล้มเหลวเดียวกันทุกกรณี (ไม่เปิดเผยว่า username มีอยู่จริง) ถ้าตารางยังไม่ถูกสร้างจะปล่อยผ่านและบันทึก log
+- `admin-delete-user`: ตรวจประวัติ 5 ตาราง (ใบเบิก, ใบคืน, การจ่าย, ความเคลื่อนไหวสต็อก, การอนุมัติ) เดิมตรวจแค่ใบเบิก; ลบบัญชีก่อนแล้วค่อยลบทะเบียนพนักงาน (เดิมกลับลำดับ ทำให้ข้อมูลค้างได้)
+- `invite-employee`: escape `_` และ `%` ใน `ilike` ตรวจ username ซ้ำ (เดิม `a_b` ชนกับ `axb`)
+- `line-push`: บันทึกข้อความที่ส่งไม่สำเร็จ (โควตาเต็ม/LINE ตอบ error) ลง `line_delivery_failures` และหน้า "ตั้งค่าแจ้งเตือน LINE" ของ admin แสดงสรุป 7 วันล่าสุด
+- ทุก Edge Function: ล็อก import เป็น `npm:@supabase/supabase-js@2.118.0` (เดิมบางตัวใช้ `esm.sh/...@2` ไม่ล็อกรุ่น) **ถ้า deploy แล้วหารุ่นนี้ไม่เจอ ให้แก้เป็นรุ่นที่มีจริงใน `package.json`**
+- `must_change_password`: เดิมไม่มีโค้ดใดล้างธงนี้ และบังคับแค่ตอนกดล็อกอิน (เปิด `/` ข้ามได้) ตอนนี้แอปเช็กธงทุกครั้งที่เปิด และ trigger ในฐานข้อมูลล้างธงเมื่อเปลี่ยนรหัสผ่านสำเร็จ
+- เพิ่ม `scripts/backup-db.sh` + `docs/setup/BACKUP.md` (สำรองฐานข้อมูล), เพิ่มเทสต์ `workflow.test.js` อีก 3 ข้อ
+
+**ลำดับ deploy:** (1) รัน migration ใน SQL Editor → (2) `supabase functions deploy` ทุกตัว (`line-webhook`, `line-push`, `login-with-username`, `admin-delete-user`, `invite-employee`, `admin-manage-user`, `line-digest`; ตัวที่เปิดสาธารณะใช้ `--no-verify-jwt` ตามเดิม) → (3) deploy หน้าเว็บบน Cloudflare
+
 ## 11 พ.ย. 2026 — จัดระเบียบโปรเจกต์
 - คืนโมดูลที่ขาด 4 ไฟล์ (`SetPassword.jsx`, `SignatureManager.jsx`, `specialDays.js`, `newYearSound.js`) ทำให้ import ครบทั้งโปรเจกต์
 - `SignatureManager`: เพิ่มโหมดผู้ดูแลระบบจัดการลายเซ็นแทนพนักงาน (props `managedUserId`, `managedDirectoryId`, `managedUserName`) เพราะเวอร์ชันที่ได้มาไม่รองรับ ทำให้เมื่อ Admin เปิดจัดการลายเซ็นของคนอื่น หน้าจะแสดงและบันทึกทับลายเซ็นของ Admin เอง

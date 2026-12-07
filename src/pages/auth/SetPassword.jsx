@@ -636,6 +636,8 @@ export default function SetPassword({ supabase }) {
 
       if (error) throw error;
 
+      try { sessionStorage.setItem("toms_pw_changed", "1"); } catch { /* ใช้ sessionStorage ไม่ได้ */ }
+
       setPassword("");
       setConfirmPassword("");
       setMessage(

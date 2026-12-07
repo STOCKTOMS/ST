@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,11 +57,13 @@ Deno.serve(async (req: Request) => {
       return respond(400, { success: false, message: 'กรุณาตรวจสอบ Username รหัสพนักงาน ชื่อ แผนก และบทบาท' });
     }
 
+    // ใน ilike ตัว _ และ % เป็น wildcard จึงต้อง escape ไม่งั้น a_b จะชนกับ axb
+    const usernamePattern = username.replace(/[\\%_]/g, (c) => `\\${c}`);
     const { data: existingUsername, error: usernameError } = await admin.from('profiles')
-      .select('user_id').ilike('username', username).maybeSingle();
+      .select('user_id').ilike('username', usernamePattern).maybeSingle();
     if (usernameError) return respond(500, { success: false, message: 'ตรวจสอบ Username ไม่สำเร็จ' });
     const { data: directoryUsername, error: directoryUsernameError } = await admin.from('employee_directory')
-      .select('id').ilike('username', username).maybeSingle();
+      .select('id').ilike('username', usernamePattern).maybeSingle();
     if (directoryUsernameError) return respond(500, { success: false, message: 'ตรวจสอบ Username ในทะเบียนไม่สำเร็จ' });
     if (existingUsername || directoryUsername) return respond(409, { success: false, message: 'Username นี้ถูกใช้งานแล้ว กรุณาเลือก Username อื่น' });
 

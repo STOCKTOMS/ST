@@ -20,7 +20,5 @@ private/
 *.rej
 *.orig
 
-schema.sql
-data.sql
-auth_data.sql
-*_errors.log
+# ไฟล์สำรองฐานข้อมูล (มีข้อมูลส่วนบุคคล ห้าม commit)
+backups/

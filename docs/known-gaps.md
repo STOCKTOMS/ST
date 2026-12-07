@@ -6,8 +6,9 @@
 ถ้าฐานข้อมูลหรือฟังก์ชันบน Supabase เสียหาย จะสร้างกลับจาก repo นี้ไม่ได้ จนกว่าจะส่งออกมาเก็บ
 - **โครงสร้างฐานข้อมูลทั้งหมด:** ตารางพื้นฐาน (รวม `user_signatures`, `departments`), นโยบาย RLS, ฟังก์ชัน RPC และ migration ที่ README อ้างถึง
   รายชื่อครบอยู่ใน [supabase/migrations/README.md](../supabase/migrations/README.md) ส่งออกด้วย `supabase db dump --schema public > supabase/schema.sql`
-- **Edge Functions:** `push-send`, `approval-reminder`, `weekly-summary`, `ai-parse-request`, `_shared/stock-query.ts`, `line-push`, `line-webhook`
-  (`supabase functions download <ชื่อ>`) ใน repo มีแค่ `login-with-username`, `invite-employee`, `admin-manage-user`
+- **Edge Functions:** `push-send`, `approval-reminder`, `weekly-summary`, `ai-parse-request`, `_shared/stock-query.ts` ยังไม่อยู่ใน repo (`supabase functions download <ชื่อ>`)
+  ใน repo มี 7 ตัว: `login-with-username`, `invite-employee`, `admin-manage-user`, `admin-delete-user`, `line-push`, `line-digest`, `line-webhook`
+  `AiDraftBox` (ต้องใช้ `ai-parse-request`) ยังไม่ถูกเชื่อมเข้าหน้าใด จึงไม่กระทบระบบที่ใช้งานอยู่
 - migration `20261109_receive_details_minmax.sql` (`record_receive_details`) ควรเพิ่ม `REVOKE ALL ON FUNCTION ... FROM PUBLIC, anon;` ก่อน `GRANT EXECUTE ... TO authenticated;`
 
 ## 2. ยังไม่ได้ตรวจ
@@ -17,15 +18,17 @@
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
 
 ## 3. ความปลอดภัย
-- `login-with-username` เปิดโดยไม่ตรวจ JWT (จำเป็นเพราะยังไม่ได้ Login) และตั้ง CORS เป็น `*` แต่ **ไม่มีการจำกัดจำนวนครั้งที่ลองรหัสผิด** จึงถูกเดารหัสได้ไม่จำกัด
-  ควรเพิ่มตัวนับความพยายามต่อ username/IP หรือใช้ rate limit ของแพลตฟอร์ม
-- Edge Functions import `https://esm.sh/@supabase/supabase-js@2` แบบไม่ล็อกเวอร์ชันเต็ม ควร pin เวอร์ชัน
+- `login-with-username` เปิดโดยไม่ตรวจ JWT (จำเป็นเพราะยังไม่ได้ Login) และตั้ง CORS เป็น `*` **จำกัดจำนวนครั้งที่ลองรหัสผิดแล้ว (7 ธ.ค. 2026)** ต้องรัน `20261113_security_hardening.sql` ก่อน ไม่งั้นระบบจะปล่อยผ่านโดยไม่จำกัด
+  ข้อแลกเปลี่ยน: ผู้ไม่หวังดีที่ลองผิดต่อเนื่องอาจทำให้ username นั้นถูกล็อก 15 นาทีได้
+- Edge Functions ล็อก import เป็น `npm:@supabase/supabase-js@2.118.0` แล้ว ตรวจให้ตรงกับ `package.json` และอัปเดตเมื่ออัปเกรด
+- `must_change_password` บังคับฝั่งหน้าเว็บเท่านั้น (ผู้ใช้ที่ไม่ผ่านหน้าเว็บ เช่น เรียก API ตรงด้วย token ของตัวเอง ยังใช้งานได้ก่อนเปลี่ยนรหัส) ถ้าต้องบังคับที่ฝั่งฐานข้อมูล ต้องเพิ่มเงื่อนไขใน RLS/RPC ซึ่งต้องดู schema จริงก่อน
+- ตัวนับรหัสผูกบัญชี LINE ใน `line-webhook` เก็บในหน่วยความจำของ function (best-effort) ถ้าต้องการแน่นหนา ให้เก็บตัวนับในตาราง
 - ไม่พบ key หรือ secret ฝังในไฟล์ใดของ repo แต่ถ้าเคยส่งไฟล์ `.env` จริงให้ผู้อื่น ให้ตรวจว่า key ที่ใช้เป็น publishable key เท่านั้น
 - ชื่อพนักงานจริงอยู่ใน `private/` (ไม่ขึ้น git) อย่าย้ายกลับมา
 
 ## 4. โค้ดที่ยังไม่ถูกเรียกใช้
-ย้ายไว้ใน `src/_unused/` (ไม่ถูก build) ตัดสินใจว่าจะเชื่อมกลับหรือลบ: `ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`
-`src/features/` มีอีก 3 ไฟล์ที่รอเชื่อม: `PushToggle`, `PhotoAttach`, `AiDraftBox` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
+ย้ายไว้ใน `docs/archive/unused-components/` (ไม่ถูก build) ตัดสินใจว่าจะเชื่อมกลับหรือลบ: `ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`
+`src/components/` มีอีก 3 ไฟล์ที่รอเชื่อม: `PushToggle`, `PhotoAttach`, `AiDraftBox` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
 ตรวจจาก import แบบ static ถ้ามีโค้ดเรียกผ่านตัวแปรที่ประกอบพาธเอง ให้ย้ายกลับ
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
