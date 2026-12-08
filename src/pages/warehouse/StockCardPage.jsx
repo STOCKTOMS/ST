@@ -389,11 +389,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   // บรรทัดเพิ่มเติม: ใส่ท้ายตารางเสมอ ไม่มีจำนวน ยอดคงเหลือคงเดิม (ใช้ร่วมกับ PDF / Excel)
   const extraAsRows = extraRows.map((r) => ({
     id: `extra-${r.id}`,
+    extra: true,
     created_at: r.row_date,
     list_label: r.list_label || '',
-    reference_no: r.reference_no || '',
-    note: r.note || '',
-    from_request: true,
     delta: 0,
     qtyIn: 0,
     qtyOut: 0,
@@ -875,14 +873,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   extraRows.map((row) =>
                     extraForm?.id === row.id ? null : (
                       <tr key={row.id} className="sc-extra">
-                        <td>{fmtDateTime(row.row_date)}</td>
-                        <td>{row.reference_no || 'N/A'}</td>
-                        <td>{row.list_label || 'N/A'}</td>
-                        <td className="num">N/A</td>
-                        <td className="num">N/A</td>
-                        <td className="num sc-bal">{fmtQty(view.closing)}</td>
+                        <td></td>
+                        <td></td>
                         <td>
                           <span className="sc-label">
+                            {row.list_label}
                             <button type="button" className="sc-edit-btn" title="แก้ไขบรรทัดนี้" aria-label="แก้ไขบรรทัดนี้" onClick={() => openExtraForm(row)}>
                               <Icon name="edit" size={13} />
                             </button>
@@ -891,7 +886,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                             </button>
                           </span>
                         </td>
-                        <td>{row.note || 'N/A'}</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
                       </tr>
                     )
                   )}
@@ -906,12 +905,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     รายการ
                     <input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={(e) => setExtraForm({ ...extraForm, list_label: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveExtra(); }} />
                   </label>
-                  {extraForm.id && (
-                    <label>
-                      หมายเหตุ
-                      <input type="text" maxLength={500} value={extraForm.note} onChange={(e) => setExtraForm({ ...extraForm, note: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveExtra(); }} />
-                    </label>
-                  )}
                   <button type="button" className="refresh-button" onClick={saveExtra} disabled={extraSaving}>
                     {extraSaving ? 'กำลังบันทึก...' : extraForm.id ? 'บันทึกการแก้ไข' : 'เพิ่มบรรทัด'}
                   </button>
@@ -924,7 +917,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   <Icon name="plus" size={15} /> เพิ่มบรรทัดล่าง
                 </button>
               )}
-              <p className="description" style={{ marginTop: 6 }}>บรรทัดที่เพิ่มเป็นข้อความอย่างเดียว ไม่เปลี่ยนจำนวนรับเข้า/จ่ายออกและยอดคงเหลือ</p>
+              <p className="description" style={{ marginTop: 6 }}>บรรทัดที่เพิ่มแสดงเฉพาะช่องรายการ ช่องอื่นเว้นว่าง และไม่เปลี่ยนจำนวนรับเข้า/จ่ายออกและยอดคงเหลือ</p>
             </div>
           )}
           <h4 style={{ fontSize: 14, margin: '18px 0 8px' }}>ใบเบิกที่ค้างอยู่</h4>

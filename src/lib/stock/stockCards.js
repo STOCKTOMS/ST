@@ -194,7 +194,7 @@ export async function addExtraRow(partId, values) {
 
 export async function updateExtraRow(id, values) {
   const row = cleanExtra(values);
-  if (!row.list_label && !row.reference_no && !row.note) throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
+  if (!row.list_label) throw new Error('กรุณากรอกช่องรายการ');
   const { data, error } = await supabase.from('stock_card_extra_rows').update(row).eq('id', id).select().single();
   if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
   return data;
