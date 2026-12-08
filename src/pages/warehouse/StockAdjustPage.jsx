@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import Icon from '../../components/common/Icon.jsx';
 import { notify } from '../../lib/core/toast.js';
-import { loadAllActiveParts, getCategoryCode, createPart } from '../../lib/stock/parts.js';
+import { loadAllActiveParts, getCategoryCode, createPart, categoryFromCode, CATEGORY_LENGTH } from '../../lib/stock/parts.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 
 /**
@@ -15,7 +15,6 @@ import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
  *   po_no / delivery_note_no / vendor_name ถ้ารัน migration 20261109 แล้ว)
  * รับเข้าสินค้าใหม่: สร้างสินค้าใหม่พร้อมประเภทหลักใหม่ที่ยังไม่เคยมีในระบบได้ในหน้านี้
  */
-const NEW_CATEGORY = '__new__';
 const num = (v) => Number(v || 0);
 const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
 const newKey = () =>
@@ -45,8 +44,6 @@ export default function StockAdjustPage({ openPage }) {
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
   const [newUnit, setNewUnit] = useState('');
-  const [newCatSel, setNewCatSel] = useState('');
-  const [newCatText, setNewCatText] = useState('');
   const [newMin, setNewMin] = useState('');
   const [newMax, setNewMax] = useState('');
   const [note, setNote] = useState('');
@@ -133,13 +130,13 @@ export default function StockAdjustPage({ openPage }) {
   const startBalance = newMode ? 0 : onHand;
   const delta = qty == null || startBalance == null ? null : mode === 'receive' ? qty : qty - startBalance;
   const newBalance = delta == null || startBalance == null ? null : startBalance + delta;
-  const newCategoryName = newCatSel === NEW_CATEGORY ? newCatText.trim() : newCatSel;
+  const newCategoryName = categoryFromCode(newCode);
 
   function validate() {
     if (newMode) {
       if (!newCode.trim()) return 'กรุณากรอกรหัสสินค้าใหม่';
       if (!newName.trim()) return 'กรุณากรอกชื่อสินค้าใหม่';
-      if (!newCategoryName) return newCatSel === NEW_CATEGORY ? 'กรุณากรอกชื่อประเภทหลักใหม่' : 'กรุณาเลือกหรือเพิ่มประเภทหลัก';
+      if (newCode.trim().length < CATEGORY_LENGTH) return `รหัสสินค้าต้องยาวอย่างน้อย ${CATEGORY_LENGTH} ตัวอักษร (ประเภทหลักใช้ ${CATEGORY_LENGTH} ตัวแรกของรหัส)`;
     } else if (!part) return 'กรุณาเลือกสินค้า';
     if (!warehouseId) return 'กรุณาเลือกคลัง';
     if (qty == null || Number.isNaN(qty)) return 'กรุณากรอกจำนวน';
@@ -176,7 +173,7 @@ export default function StockAdjustPage({ openPage }) {
     try {
       if (newMode) {
         // 1) เพิ่มสินค้าใหม่ (รวมประเภทหลักใหม่) ก่อน แล้วค่อยรับเข้า
-        const created = await createPart({ code: newCode, name: newName, unit: newUnit, category: newCategoryName, min: newMin, max: newMax });
+        const created = await createPart({ code: newCode, name: newName, unit: newUnit, min: newMin, max: newMax });
         target = created;
         setAllParts((prev) => [...prev, created].sort((a, b) => String(a.part_code).localeCompare(String(b.part_code), 'th', { numeric: true })));
         setPartId(created.id);
@@ -215,7 +212,7 @@ export default function StockAdjustPage({ openPage }) {
       setPoNo('');
       setDeliveryNo('');
       setVendor('');
-      setNewCode(''); setNewName(''); setNewUnit(''); setNewCatSel(''); setNewCatText(''); setNewMin(''); setNewMax('');
+      setNewCode(''); setNewName(''); setNewUnit(''); setNewMin(''); setNewMax('');
       setNote('');
       setIdemKey(newKey());
       await loadBalance();
@@ -323,19 +320,9 @@ export default function StockAdjustPage({ openPage }) {
           <div className="sa-new">
             <div className="sa-new-title">ข้อมูลสินค้าใหม่</div>
             <label className="sa-field">
-              ประเภทหลัก
-              <select value={newCatSel} onChange={(e) => setNewCatSel(e.target.value)}>
-                <option value="">-- เลือกประเภทหลัก --</option>
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                <option value={NEW_CATEGORY}>+ เพิ่มประเภทหลักใหม่ (ยังไม่เคยมีในระบบ)</option>
-              </select>
+              ประเภทหลัก (อัตโนมัติ จาก {CATEGORY_LENGTH} ตัวแรกของรหัสสินค้า)
+              <input type="text" value={newCategoryName || '-'} readOnly aria-readonly="true" />
             </label>
-            {newCatSel === NEW_CATEGORY && (
-              <label className="sa-field">
-                ชื่อประเภทหลักใหม่
-                <input type="text" value={newCatText} onChange={(e) => setNewCatText(e.target.value)} placeholder="พิมพ์ชื่อประเภทหลักใหม่" maxLength={80} />
-              </label>
-            )}
             <div className="sa-row2">
               <label className="sa-field">
                 รหัสสินค้า

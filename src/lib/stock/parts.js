@@ -37,12 +37,18 @@ export async function loadAllActiveParts() {
   }
 }
 
+/** หมวดหมู่/ประเภทหลัก = 5 ตัวแรกของรหัสสินค้า (เหมือนสูตร =LEFT(รหัส,5) ในไฟล์ stock.xlsx) เช่น CS-BE0010001 -> CS-BE */
+export const CATEGORY_LENGTH = 5;
+export function categoryFromCode(code) {
+  return String(code ?? '').trim().slice(0, CATEGORY_LENGTH);
+}
+
 /**
- * อ่านค่าประเภทหลักจากคอลัมน์ "ประเภทหลัก"
- * ใช้ String และ trim เพื่อจัดการช่องว่างและชนิดข้อมูลที่ต่างกัน
+ * ประเภทหลักของสินค้า: ใช้ 5 ตัวแรกของรหัสสินค้าเสมอ
+ * (ถ้าไม่มีรหัส ค่อยถอยกลับไปใช้ค่าในคอลัมน์ "ประเภทหลัก" ของตาราง parts)
  */
 export function getCategoryCode(part) {
-  return String(part?.['ประเภทหลัก'] ?? '').trim();
+  return categoryFromCode(part?.part_code) || String(part?.['ประเภทหลัก'] ?? '').trim();
 }
 
 const toNumOrNull = (v) => {
@@ -89,15 +95,15 @@ export async function updatePartLevels(partId, min, max) {
 
 /**
  * เพิ่มสินค้าใหม่ (ใช้ตอนรับเข้าสินค้าที่ยังไม่เคยมีในระบบ)
- * ประเภทหลักใหม่ = พิมพ์ชื่อใหม่ลงในช่องประเภทหลักของสินค้าตัวนี้ (ประเภทหลักเป็นค่าในตาราง parts ไม่ได้มีตารางแยก)
+ * ประเภทหลัก = 5 ตัวแรกของรหัสสินค้าอัตโนมัติ (ค่าในตาราง parts ไม่ได้มีตารางแยก)
  */
-export async function createPart({ code, name, unit, category, min, max }) {
+export async function createPart({ code, name, unit, min, max }) {
   const part_code = String(code || '').trim();
   const part_name = String(name || '').trim();
-  const cat = String(category || '').trim();
+  const cat = categoryFromCode(code);
   if (!part_code) throw new Error('กรุณากรอกรหัสสินค้า');
   if (!part_name) throw new Error('กรุณากรอกชื่อสินค้า');
-  if (!cat) throw new Error('กรุณาเลือกหรือกรอกประเภทหลัก');
+  if (part_code.length < CATEGORY_LENGTH) throw new Error(`รหัสสินค้าต้องยาวอย่างน้อย ${CATEGORY_LENGTH} ตัวอักษร (ประเภทหลักใช้ ${CATEGORY_LENGTH} ตัวแรกของรหัส)`);
   const minV = toNumOrNull(min);
   const maxV = toNumOrNull(max);
   if (Number.isNaN(minV) || Number.isNaN(maxV)) throw new Error('Min / Max ต้องเป็นตัวเลข');
