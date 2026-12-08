@@ -2,6 +2,7 @@ import Icon from '../common/Icon.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { formatDateTime } from '../request/RequestDocument.jsx';
+import { removeBackground } from '../../lib/core/signatureImage.js';
 
 const CANVAS_W = 600;
 const CANVAS_H = 220;
@@ -83,21 +84,7 @@ function drawUploadedImage(canvas, image, removeWhite) {
 
   if (removeWhite) {
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const px = imageData.data;
-    for (let i = 0; i < px.length; i += 4) {
-      const r = px[i];
-      const g = px[i + 1];
-      const b = px[i + 2];
-      // ประเมินความใกล้สีขาวแยกจากความสว่าง เพื่อเอาพื้นหลังขาว/เทาอ่อนออก
-      // แต่ยังเก็บเส้นหมึกสีน้ำเงินหรือสีดำไว้
-      const whiteness = Math.min(r, g, b);
-      const spread = Math.max(r, g, b) - whiteness;
-      if (whiteness >= 242 && spread <= 28) {
-        px[i + 3] = 0;
-      } else if (whiteness > 190 && spread <= 45) {
-        px[i + 3] = Math.round(px[i + 3] * (242 - whiteness) / 52);
-      }
-    }
+    removeBackground(imageData.data, canvas.width, { x: (canvas.width - w) / 2, y: (canvas.height - h) / 2, w, h });
     ctx.putImageData(imageData, 0, 0);
   }
 }

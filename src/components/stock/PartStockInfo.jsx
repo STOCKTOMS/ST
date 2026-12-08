@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
+import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
 export const TYPE_LABELS = {
   issue: 'จ่ายวัสดุ (ตัดสต็อก)',
@@ -124,7 +125,9 @@ export function StockHistoryPanel({ part, onClose }) {
         }
 
         if (!active) return;
-        setRows(list);
+        const linked = await applyRequestRefs(list);
+        if (!active) return;
+        setRows(linked);
         setNames(nameMap);
       } catch (err) {
         console.error('Load stock history error:', err);
@@ -161,7 +164,7 @@ export function StockHistoryPanel({ part, onClose }) {
               <th>วันที่เวลา</th>
               <th>ประเภท</th>
               <th>จำนวน</th>
-              <th>เลขที่ PO</th>
+              <th>เลขที่อ้างอิง</th>
               <th>ผู้ทำรายการ</th>
               <th>หมายเหตุ</th>
             </tr>

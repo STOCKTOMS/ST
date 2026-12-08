@@ -8,6 +8,7 @@ import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exp
 import { progressText } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
+import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
 /**
  * สต็อคการ์ด (Stock Card)
@@ -227,7 +228,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
       }
 
       setPending(pendingList);
-      setRawRows(rows);
+      setRawRows(await applyRequestRefs(rows));
       setBalances(balanceResult.error ? [] : balanceResult.data ?? []);
       setWarehouses(warehouseResult.error ? [] : warehouseResult.data ?? []);
       setNames(nameMap);

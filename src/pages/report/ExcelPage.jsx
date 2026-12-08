@@ -3,6 +3,7 @@ import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { exportRowsToXlsx, readXlsxRows } from '../../lib/export/excel.js';
 import { notify } from '../../lib/core/toast.js';
+import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
 /**
  * นำเข้า/ส่งออก Excel (admin และหัวหน้าคลัง)
@@ -54,7 +55,7 @@ export default function ExcelPage() {
     for (let f = 0; f < 100000; f += 1000) {
       const { data, error: err } = await supabase.from('stock_transactions').select('*').gte('created_at', startIso).lte('created_at', endIso).order('created_at').range(f, f + 999);
       if (err) throw err;
-      for (const r of data ?? []) { const p = pMap.get(r.part_id); out.push([new Date(r.created_at).toLocaleString('th-TH'), p?.part_code || '', p?.part_name || '', r.transaction_type || '', num(r.quantity_delta), r.reference_no || r.reference_id || '']); }
+      for (const r of await applyRequestRefs(data ?? [])) { const p = pMap.get(r.part_id); out.push([new Date(r.created_at).toLocaleString('th-TH'), p?.part_code || '', p?.part_name || '', r.transaction_type || '', num(r.quantity_delta), r.reference_no || r.reference_id || '']); }
       if ((data ?? []).length < 1000) break;
     }
     await exportRowsToXlsx(`movements-${from}_${to}`, 'ความเคลื่อนไหว', out);

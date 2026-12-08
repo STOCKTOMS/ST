@@ -1,4 +1,5 @@
 import { supabase } from '../core/supabase.js';
+import { applyRequestRefs } from './requestRefs.js';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 
 /**
@@ -103,6 +104,12 @@ async function loadNames(byPart) {
 export async function loadStockCards(parts, stockMap = {}, onProgress) {
   const byPart = await loadTransactions(parts, onProgress);
   const names = await loadNames(byPart);
+  const linked = await applyRequestRefs([...byPart.values()].flat());
+  byPart.clear();
+  linked.forEach((row) => {
+    if (!byPart.has(row.part_id)) byPart.set(row.part_id, []);
+    byPart.get(row.part_id).push(row);
+  });
 
   const cards = [];
   for (let i = 0; i < parts.length; i += 1) {
