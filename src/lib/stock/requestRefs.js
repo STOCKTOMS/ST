@@ -45,6 +45,6 @@ export async function applyRequestRefs(rows) {
     const listLabel = [requesters[request.requester_id], request.customer_name, request.job_no]
       .map((v) => String(v || '').trim() || 'N/A')
       .join(' / ');
-    return { ...row, reference_no: request.request_no, note: extraDetail(item.description), list_label: listLabel, from_request: true };
+    return { ...row, reference_no: request.request_no, note: extraDetail(item.description), list_label: String(row.list_label || '').trim() || listLabel, from_request: true };
   });
 }

@@ -144,3 +144,17 @@ export function progressText(p, kind = 'pdf') {
   if (p.stage === 'save') return p.total > 1 ? `กำลังบันทึกไฟล์ที่ ${n(p.done)}/${n(p.total)}...` : 'กำลังบันทึกไฟล์...';
   return `กำลังสร้าง ${kind === 'pdf' ? 'PDF' : 'Excel'} ${n(p.done)}/${n(p.total)} รายการ...`;
 }
+
+/** แก้ไขข้อความช่อง "รายการ" ของความเคลื่อนไหวสต็อก (admin / หัวหน้าสโตร์) — ส่งค่าว่างเพื่อกลับไปใช้ค่าอัตโนมัติ */
+export async function updateTransactionLabel(transactionId, label) {
+  const { error } = await supabase.rpc('set_stock_transaction_label', {
+    p_id: transactionId,
+    p_label: String(label ?? '').trim(),
+  });
+  if (error) {
+    if (/set_stock_transaction_label|list_label/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
+      throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261115_stock_transaction_list_label.sql');
+    }
+    throw error;
+  }
+}

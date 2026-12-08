@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
@@ -116,6 +116,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [maxInput, setMaxInput] = useState('');
   const [levelSaving, setLevelSaving] = useState(false);
   const [levelMsg, setLevelMsg] = useState('');
+  const [editId, setEditId] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
 
   /* ---------- โหลดสินค้าทั้งหมด (ใช้ตัวโหลดเดียวกับหน้ารายการสินค้า) ---------- */
   useEffect(() => {
@@ -321,6 +324,41 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     }
   }
 
+  const rowLabel = (row) =>
+    row.list_label || TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก');
+
+  function startEdit(row) {
+    setEditId(row.id);
+    setEditText(rowLabel(row));
+    setError('');
+  }
+
+  function cancelEdit() {
+    setEditId(null);
+    setEditText('');
+  }
+
+  async function saveEdit(row) {
+    if (editSaving || !row.id) return;
+    setEditSaving(true);
+    setError('');
+    try {
+      const text = editText.trim();
+      await updateTransactionLabel(row.id, text);
+      // ถ้าล้างข้อความ ให้โหลดใหม่เพื่อกลับไปใช้ค่าอัตโนมัติ
+      if (text) {
+        setRawRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, list_label: text } : r)));
+      } else {
+        await loadCard(part);
+      }
+      cancelEdit();
+    } catch (err) {
+      setError(`แก้ไขช่องรายการไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
   async function saveLevels() {
     if (!part || levelSaving) return;
     setLevelSaving(true);
@@ -440,6 +478,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-in { color: #15803d; font-weight: 600; }
         .sc-out { color: #b91c1c; font-weight: 600; }
         .sc-bal { font-weight: 700; }
+        .sc-label { display: inline-flex; align-items: center; gap: 6px; }
+        .sc-edit-btn { all: unset; cursor: pointer; color: #1d4ed8; padding: 2px 4px; border-radius: 6px; line-height: 0; }
+        .sc-edit-btn:hover, .sc-edit-btn:focus-visible { background: #e8f0fa; }
+        .sc-edit { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .sc-edit input { min-width: 220px; padding: 6px 10px; font: inherit; border: 1.5px solid #c9d7e8; border-radius: 8px; }
       `}</style>
 
       <div className="parts-heading">
@@ -644,7 +687,39 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`}>
                       <td>{fmtDateTime(row.created_at)}</td>
                       <td>{refText(row)}</td>
-                      <td>{row.list_label || TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก')}</td>
+                      <td>
+                        {editId === row.id ? (
+                          <span className="sc-edit">
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={300}
+                              value={editText}
+                              disabled={editSaving}
+                              onChange={(e) => setEditText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') saveEdit(row);
+                                if (e.key === 'Escape') cancelEdit();
+                              }}
+                            />
+                            <button type="button" className="refresh-button btn-sm" onClick={() => saveEdit(row)} disabled={editSaving}>
+                              {editSaving ? '...' : 'บันทึก'}
+                            </button>
+                            <button type="button" className="refresh-button btn-sm" onClick={cancelEdit} disabled={editSaving}>
+                              ยกเลิก
+                            </button>
+                          </span>
+                        ) : (
+                          <span className="sc-label">
+                            {rowLabel(row)}
+                            {row.id && (
+                              <button type="button" className="sc-edit-btn" title="แก้ไขช่องรายการ" aria-label="แก้ไขช่องรายการ" onClick={() => startEdit(row)}>
+                                <Icon name="edit" size={13} />
+                              </button>
+                            )}
+                          </span>
+                        )}
+                      </td>
                       <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
                       <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
                       <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
