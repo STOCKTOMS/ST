@@ -21,7 +21,7 @@ async function selectByIds(table, columns, ids) {
 
 /**
  * แถวความเคลื่อนไหวที่มาจากใบเบิก: รายการ = ผู้เบิก / ลูกค้า / เลขที่งาน, เลขที่อ้างอิง = เลขที่ใบเบิก, หมายเหตุ = รายละเอียดเพิ่มเติม
- * แถวอื่น (รับเข้า / ปรับยอด) คงเดิม ไม่แก้ข้อมูลในฐานข้อมูล
+ * หมายเหตุ = รายละเอียดเพิ่มเติม + หมายเหตุการจ่ายของผู้จ่ายของ; แถวอื่น (รับเข้า / ปรับยอด) คงเดิม ไม่แก้ข้อมูลในฐานข้อมูล
  */
 function withCardNote(row) {
   const edited = String(row.card_note || '').trim();
@@ -38,6 +38,9 @@ async function applyRequestRefsBase(rows) {
   if (!itemIds.length) return rows;
   const items = await selectByIds('stock_request_items', 'id, request_id, description', itemIds);
   const requestIds = [...new Set([...items.values()].map((i) => i.request_id).filter(Boolean))];
+  // หมายเหตุการจ่าย (ที่ผู้จ่ายของกรอกตอนจ่ายวัสดุ) เก็บที่ stock_issues.note
+  const issueIds = [...new Set(rows.map((r) => r.issue_id).filter(Boolean))];
+  const issues = issueIds.length ? await selectByIds('stock_issues', 'id, note', issueIds) : new Map();
   const requests = await selectByIds('stock_requests', 'id, request_no, requester_id, customer_name, job_no', requestIds);
   const userIds = [...new Set([...requests.values()].map((r) => r.requester_id).filter(Boolean))];
   const requesters = {};
@@ -55,6 +58,6 @@ async function applyRequestRefsBase(rows) {
     const listLabel = [requesters[request.requester_id], request.customer_name, request.job_no]
       .map((v) => String(v || '').trim() || 'N/A')
       .join(' / ');
-    return { ...row, reference_no: request.request_no, note: extraDetail(item.description), list_label: String(row.list_label || '').trim() || listLabel, from_request: true };
+    return { ...row, reference_no: request.request_no, note: [extraDetail(item.description), String(issues.get(row.issue_id)?.note || '').trim()].filter(Boolean).join(' · '), list_label: String(row.list_label || '').trim() || listLabel, from_request: true };
   });
 }
