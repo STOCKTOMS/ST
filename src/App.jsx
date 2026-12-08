@@ -1830,6 +1830,8 @@ function MainApp() {
           หน้าหลัก
         </button>
 
+        <div className="sidebar-section-label">งานเบิก–คืน</div>
+
         <button data-group="request"
           type="button"
           className={`sidebar-item ${
@@ -1913,17 +1915,6 @@ function MainApp() {
         )}
 
         {(isAdmin || isStoreHead) && (
-          <button data-group="lowstock"
-            type="button"
-            className={`sidebar-item ${activePage === 'forecast' ? 'active' : ''}`}
-            onClick={() => openPage('forecast')}
-          >
-            <span className="sidebar-icon"><Icon name="bar-chart-2" size={18} /></span>
-            พยากรณ์ / จุดสั่งซื้อ
-          </button>
-        )}
-
-        {(isAdmin || isStoreHead) && (
           <button data-group="warehouse"
             type="button"
             className={`sidebar-item ${activePage === 'cycle-count' ? 'active' : ''}`}
@@ -1934,31 +1925,9 @@ function MainApp() {
           </button>
         )}
 
-        {(isAdmin || isStoreHead) && (
-          <button data-group="report"
-            type="button"
-            className={`sidebar-item ${activePage === 'excel-tools' ? 'active' : ''}`}
-            onClick={() => openPage('excel-tools')}
-          >
-            <span className="sidebar-icon"><Icon name="download" size={18} /></span>
-            นำเข้า / ส่งออก Excel
-          </button>
-        )}
-
-        {(isAdmin || isStoreHead) && (
-          <button data-group="report"
-            type="button"
-            className={`sidebar-item ${activePage === 'reports' ? 'active' : ''}`}
-            onClick={() => openPage('reports')}
-          >
-            <span className="sidebar-icon"><Icon name="bar-chart-2" size={18} /></span>
-            รายงานและสถิติ
-          </button>
-        )}
-
         {(isAdmin || isApprover || isStoreHead) && (
           <>
-            <div className="sidebar-section-label">อนุมัติ</div>
+            <div className="sidebar-section-label">อนุมัติและจ่ายของ</div>
             <button data-group="approval"
               type="button"
               className={`sidebar-item sidebar-parent ${
@@ -1971,7 +1940,7 @@ function MainApp() {
               aria-controls="approval-submenu"
             >
               <span className="sidebar-icon"><Icon name="check-circle" size={18} /></span>
-              <span className="sidebar-item-label">การอนุมัติ</span>
+              <span className="sidebar-item-label">งานที่รอดำเนินการ</span>
               {!approvalMenuOpen && (
                 <SidebarBadge count={(sidebarBadges.approval || 0) + (sidebarBadges.returnApproval || 0) + (sidebarBadges.issue || 0) + (sidebarBadges.returns || 0)} label="รอดำเนินการ" />
               )}
@@ -2042,7 +2011,47 @@ function MainApp() {
           </>
         )}
 
-        <div className="sidebar-section-label">ตั้งค่าผู้ใช้งาน</div>
+        {(isAdmin || isStoreHead) && (
+          <>
+            <div className="sidebar-section-label">รายงานและส่งออก</div>
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="lowstock"
+            type="button"
+            className={`sidebar-item ${activePage === 'forecast' ? 'active' : ''}`}
+            onClick={() => openPage('forecast')}
+          >
+            <span className="sidebar-icon"><Icon name="bar-chart-2" size={18} /></span>
+            พยากรณ์ / จุดสั่งซื้อ
+          </button>
+        )}
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="report"
+            type="button"
+            className={`sidebar-item ${activePage === 'reports' ? 'active' : ''}`}
+            onClick={() => openPage('reports')}
+          >
+            <span className="sidebar-icon"><Icon name="bar-chart-2" size={18} /></span>
+            รายงานและสถิติ
+          </button>
+        )}
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="report"
+            type="button"
+            className={`sidebar-item ${activePage === 'excel-tools' ? 'active' : ''}`}
+            onClick={() => openPage('excel-tools')}
+          >
+            <span className="sidebar-icon"><Icon name="download" size={18} /></span>
+            นำเข้า / ส่งออก Excel
+          </button>
+        )}
+
+          </>
+        )}
+
+        <div className="sidebar-section-label">ตั้งค่าของฉัน</div>
 
         <button
           data-group="admin"
@@ -2066,7 +2075,7 @@ function MainApp() {
         </button>
 
         {isAdmin && (
-          <div className="sidebar-section-label">ADMINISTRATION</div>
+          <div className="sidebar-section-label">ผู้ดูแลระบบ</div>
         )}
 
         {isAdmin && (
