@@ -1,3 +1,4 @@
+import SpecialApprovalPanel from '../../components/request/SpecialApprovalPanel.jsx';
 import Icon from '../../components/common/Icon.jsx';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -126,7 +127,7 @@ const RETURN_STAGES = [
   { key: 'closed', label: 'ไม่รับคืน/ยกเลิก', statuses: ['rejected', 'cancelled'] },
 ];
 
-export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '' }) {
+export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
@@ -1165,6 +1166,8 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
             {pageError}
           </p>
         )}
+
+        <SpecialApprovalPanel requestId={selectedRequest.id} status={selectedRequest.status} canGrant={canGrantSpecial} />
 
         {detailLoadingId === selectedRequestId && !selectedDetail ? (
           <p className="empty-state">กำลังโหลดรายละเอียดใบเบิก...</p>

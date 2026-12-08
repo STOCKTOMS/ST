@@ -3019,6 +3019,7 @@ function MainApp() {
       focusId={focusId}
       showReturnHistory={!hideStoreCards}
       currentUserId={user?.id || ''}
+      canGrantSpecial={isAdmin || isStoreHead}
     />
   </>
 )}

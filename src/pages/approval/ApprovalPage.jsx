@@ -11,6 +11,7 @@ import {
   personLabel,
 } from '../../components/request/RequestDocument.jsx';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
+import SpecialApprovalPanel from '../../components/request/SpecialApprovalPanel.jsx';
 import BatchApproveBar from '../../components/request/BatchApproveBar.jsx';
 import { STATUS_LABELS as BASE_STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 
@@ -52,7 +53,36 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
         .order('submitted_at', { ascending: true, nullsFirst: false });
 
       if (error) throw error;
-      setRequests(data ?? []);
+      let list = data ?? [];
+
+      // ใบที่ถูกกำหนดให้เราอนุมัติเป็นกรณีพิเศษ (ถ้ายังไม่ได้รัน migration จะไม่มีคอลัมน์ ก็ข้ามไป)
+      try {
+        const { data: authData } = await supabase.auth.getUser();
+        const me = authData?.user?.id;
+        if (me) {
+          const special = await supabase
+            .from('stock_requests')
+            .select(`
+              id, request_no, requester_id, department_id, warehouse_id, purpose,
+              job_name, job_no, customer_name, status, submitted_at, created_at, approved_at,
+              requester:profiles!stock_requests_requester_id_fkey(user_id, full_name, position)
+            `)
+            .eq('special_approval', true)
+            .eq('special_approver_id', me)
+            .in('status', ['pending_department', 'pending_final']);
+          if (!special.error && special.data?.length) {
+            const specialIds = new Set(special.data.map((row) => row.id));
+            const merged = new Map(list.map((row) => [row.id, row]));
+            special.data.forEach((row) => merged.set(row.id, row));
+            list = [...merged.values()].map((row) => (specialIds.has(row.id) ? { ...row, special: true } : row));
+            list.sort((a, b) => new Date(a.submitted_at || a.created_at || 0) - new Date(b.submitted_at || b.created_at || 0));
+          }
+        }
+      } catch (specialError) {
+        console.warn('Load special approval requests skipped:', specialError);
+      }
+
+      setRequests(list);
     } catch (error) {
       console.error('Load approval requests error:', error);
       setPageError(errorText(error));
@@ -274,6 +304,11 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
                 >
                   {STATUS_LABELS[request.status] || request.status}
                 </span>
+                {request.special && (
+                  <span style={{ display: 'inline-block', borderRadius: 999, padding: '5px 10px', fontSize: 12, fontWeight: 700, color: '#92400e', background: '#fffbeb' }}>
+                    อนุมัติกรณีพิเศษ
+                  </span>
+                )}
               </div>
               <p style={{ color: '#667487', margin: '6px 0 0', fontSize: 13 }}>
                 ผู้ขอเบิก {personLabel(request.requester, request.requester_id)} · ส่งใบเบิก {formatDateTime(request.submitted_at || request.created_at)}
@@ -283,6 +318,8 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
         </div>
 
         {messages}
+
+        {request.special && <SpecialApprovalPanel requestId={request.id} status={request.status} />}
 
         <div style={{ minWidth: 0 }}>
                     {!detail ? (
@@ -436,6 +473,11 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
                         <span className="request-list-status-dot" />
                         {STATUS_LABELS[request.status] || request.status}
                       </span>
+                      {request.special && (
+                        <span className="request-list-status" style={{ color: '#92400e', background: '#fffbeb' }}>
+                          อนุมัติกรณีพิเศษ
+                        </span>
+                      )}
                       <span className="request-list-inline-meta">
                         <span className="request-list-inline-meta-item">
                           <strong>ผู้ขอเบิก:</strong>
