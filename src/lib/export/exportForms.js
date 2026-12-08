@@ -381,13 +381,15 @@ const blackFont = (size, extra = {}) => ({ name: 'Angsana New', size, color: BLA
 const REDB = (style) => ({ style, color: RED });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const orNA = (v) => (v === null || v === undefined || v === '' ? 'N/A' : v);
+
 /** แปลงข้อมูลสต็อคการ์ดเป็นแถวสำหรับตาราง (มีแถวยอดยกมาเป็นแถวแรก) */
 export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
   const out = [{ date: '', list: 'ยอดยกมา', ref: '', qin: null, qout: null, bal: num(summary.opening), note: '' }];
   rows.forEach((r) =>
     out.push({
       date: shortDate2(r.created_at),
-      list: typeLabels[r.transaction_type] || (r.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก'),
+      list: r.list_label || typeLabels[r.transaction_type] || (r.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก'),
       ref: r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `DN ${r.delivery_note_no}`].filter(Boolean).join(' / '),
       qin: r.qtyIn ? num(r.qtyIn) : null,
       qout: r.qtyOut ? num(r.qtyOut) : null,
@@ -395,7 +397,8 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
       note: r.from_request ? r.note : [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note, names[r.performed_by] ? `โดย ${names[r.performed_by]}` : ''].filter(Boolean).join(' · '),
     })
   );
-  return out;
+  // ช่องที่ไม่มีข้อมูลในแถวรายการ แสดง N/A (แถวว่างที่ยังไม่มีรายการปล่อยว่างไว้)
+  return out.map((line) => Object.fromEntries(Object.entries(line).map(([k, v]) => [k, orNA(v)])));
 }
 
 /**
@@ -427,11 +430,11 @@ function drawStockCard(ws, startRow, { part, rows, summary, typeLabels, names },
 
     setC(t + 1, 1, 'ชื่อสินค้า/\n Product Name :', { wrap: true, f: redFont(12) });
     ws.mergeCells(t + 1, 2, t + 1, 4);
-    setC(t + 1, 2, `${part.part_name || ''}`, { f: blackFont(16), shrink: true, border: { bottom: REDB('hair') } });
+    setC(t + 1, 2, `${orNA(part.part_name)}`, { f: blackFont(16), h: 'center', shrink: true, border: { bottom: REDB('hair') } });
     setC(t + 1, 5, 'รหัสสินค้า/\nProduct Code:', { wrap: true, f: redFont(12) });
-    setC(t + 1, 6, part.part_code || '', { f: blackFont(16), h: 'center', border: { bottom: REDB('hair') } });
+    setC(t + 1, 6, orNA(part.part_code), { f: blackFont(16), h: 'center', border: { bottom: REDB('hair') } });
     // ป้ายกำกับเป็นสีแดง / หน่วยนับที่กรอกเป็นสีดำ
-    setC(t + 1, 7, { richText: [{ text: 'หน่วยนับ/\nUnit : ', font: redFont(12) }, { text: part.unit || '', font: blackFont(12) }] }, { wrap: true, f: redFont(12) });
+    setC(t + 1, 7, { richText: [{ text: 'หน่วยนับ/\nUnit : ', font: redFont(12) }, { text: orNA(part.unit), font: blackFont(12) }] }, { wrap: true, f: redFont(12) });
 
     // หัวตาราง
     const th = ['วดป.', 'รายการ', 'อ้างถึง', 'จำนวนนับ', 'จำนวนจ่าย', 'จำนวนเหลือ', 'หมายเหตุ'];
@@ -453,17 +456,17 @@ function drawStockCard(ws, startRow, { part, rows, summary, typeLabels, names },
       setC(r, 1, L?.date ?? '', { f, h: 'center', border: b });
       setC(r, 2, L?.list ?? '', { f, border: b, shrink: true });
       setC(r, 3, L?.ref ?? '', { f, h: 'center', border: b, shrink: true });
-      setC(r, 4, L?.qin ?? '', { f, h: 'right', border: b, numFmt: '#,##0.###' });
-      setC(r, 5, L?.qout ?? '', { f, h: 'right', border: b, numFmt: '#,##0.###' });
-      setC(r, 6, L ? L.bal : '', { f, h: 'right', border: b, numFmt: '#,##0.###' });
-      setC(r, 7, L?.note ?? '', { f, border: b, shrink: true });
+      setC(r, 4, L?.qin ?? '', { f, h: 'center', border: b, numFmt: '#,##0.###' });
+      setC(r, 5, L?.qout ?? '', { f, h: 'center', border: b, numFmt: '#,##0.###' });
+      setC(r, 6, L ? L.bal : '', { f, h: 'center', border: b, numFmt: '#,##0.###' });
+      setC(r, 7, L?.note ?? '', { f, h: 'center', border: b, shrink: true });
     }
 
     // Par stock / Min / Max
     const fr = t + 20;
     ws.getRow(fr).height = 18;
-    const minStock = part.min_stock != null && part.min_stock !== '' ? num(part.min_stock) : '';
-    const maxStock = part.max_stock != null && part.max_stock !== '' ? num(part.max_stock) : '';
+    const minStock = num(part.min_stock) > 0 ? num(part.min_stock) : 'N/A';
+    const maxStock = part.max_stock != null && part.max_stock !== '' ? num(part.max_stock) : 'N/A';
     setC(fr, 3, 'Par Stock', { f: redFont(16), h: 'right' });
     setC(fr, 4, 'Min Level :', { f: redFont(16), h: 'right' });
     setC(fr, 5, minStock, { f: blackFont(16), h: 'left' });
@@ -618,18 +621,20 @@ export function stockCardCss(fontCss = '') {
   tr.d td { border-left: 1px solid #f00; border-right: 1px solid #f00; border-bottom: 1px dotted #f00; height: 7.2mm; font-size: 9.5pt; color: #000; }
   tr.d.last td { border-bottom: 1px solid #f00; }
   tr.h1 td, tr.h2 td { white-space: nowrap; }
-  tr.d td:nth-child(3) { font-size: 8.5pt; line-height: 1.15; }
+  tr.d td:nth-child(2), tr.d td:nth-child(3) { font-size: 8.5pt; line-height: 1.15; }
   tr.lv td { font-size: 10.5pt; height: 7mm; overflow: visible; text-overflow: clip; white-space: nowrap; } tr.ft td { font-size: 8pt; height: 8mm; white-space: nowrap; }
   .val { color: #000; }
   `;
 }
 
+const qtyCell = (v) => (typeof v === 'number' ? fmtQty(v) : v);
+
 /** HTML ของสต็อคการ์ด 1 สินค้า — แบ่งเป็นหลายหน้า (.pg) ถ้ารายการเคลื่อนไหวเกิน 14 แถว */
 export function stockCardBlocksHtml({ part, rows, summary, typeLabels, names }) {
   const lines = stockCardRows({ rows, summary, typeLabels, names });
   const pages = Math.max(1, Math.ceil(lines.length / SC_ROWS_PER_PAGE));
-  const min = part.min_stock != null && part.min_stock !== '' ? fmtQty(part.min_stock) : '';
-  const max = part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : '';
+  const min = Number(part.min_stock) > 0 ? fmtQty(part.min_stock) : 'N/A';
+  const max = part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : 'N/A';
   const blocks = [];
   for (let p = 0; p < pages; p++) {
     const chunk = lines.slice(p * SC_ROWS_PER_PAGE, (p + 1) * SC_ROWS_PER_PAGE);
@@ -638,17 +643,17 @@ export function stockCardBlocksHtml({ part, rows, summary, typeLabels, names }) 
       const L = chunk[i];
       body.push(`<tr class="d${i === SC_ROWS_PER_PAGE - 1 ? ' last' : ''}">
         <td class="c">${esc(L?.date ?? '')}</td><td>${esc(L?.list ?? '')}</td><td class="c">${esc(L?.ref ?? '')}</td>
-        <td class="n">${L?.qin != null ? esc(fmtQty(L.qin)) : ''}</td><td class="n">${L?.qout != null ? esc(fmtQty(L.qout)) : ''}</td>
-        <td class="n">${L ? esc(fmtQty(L.bal)) : ''}</td><td>${esc(L?.note ?? '')}</td></tr>`);
+        <td class="c">${L ? esc(qtyCell(L.qin)) : ''}</td><td class="c">${L ? esc(qtyCell(L.qout)) : ''}</td>
+        <td class="c">${L ? esc(qtyCell(L.bal)) : ''}</td><td class="c">${esc(L?.note ?? '')}</td></tr>`);
     }
     blocks.push(`<div class="pg"><table class="s">${colgroup(SC_PDF_COLS)}
       <tr><td colspan="5" class="ttl">บัตรบันทึกรายการสินค้า / Stock Card</td><td colspan="2" class="page-no">หน้า / Page : ${p + 1} / ${pages}</td></tr>
-      <tr class="pn"><td>ชื่อสินค้า/<br>Product Name :</td><td colspan="3" class="hl">${esc(part.part_name)}</td><td>รหัสสินค้า/<br>Product Code:</td><td class="hl c">${esc(part.part_code)}</td><td>หน่วยนับ/<br>Unit : <span class="val">${esc(part.unit || '')}</span></td></tr>
+      <tr class="pn"><td>ชื่อสินค้า/<br>Product Name :</td><td colspan="3" class="hl c">${esc(orNA(part.part_name))}</td><td>รหัสสินค้า/<br>Product Code:</td><td class="hl c">${esc(orNA(part.part_code))}</td><td>หน่วยนับ/<br>Unit : <span class="val">${esc(orNA(part.unit))}</span></td></tr>
       <tr class="sp"><td colspan="7"></td></tr>
       <tr class="h1"><td class="c">วดป.</td><td class="c">รายการ</td><td class="c">อ้างถึง</td><td class="c">จำนวนนับ</td><td class="c">จำนวนจ่าย</td><td class="c">จำนวนเหลือ</td><td class="c">หมายเหตุ</td></tr>
       <tr class="h2"><td class="c">Date</td><td class="c">List</td><td class="c">Ref.</td><td class="c">Qty In</td><td class="c">Qty Out</td><td class="c">Current Units</td><td class="c">Remark</td></tr>
       ${body.join('')}
-      <tr class="lv"><td></td><td></td><td class="r">Par Stock</td><td class="r">Min Level :</td><td class="val">${esc(min)}</td><td class="r">Max Level :</td><td class="val">${esc(max)}</td></tr>
+      <tr class="lv"><td></td><td></td><td class="r">Par Stock</td><td class="r">Min Level :</td><td class="val c">${esc(min)}</td><td class="r">Max Level :</td><td class="val c">${esc(max)}</td></tr>
       <tr class="ft"><td colspan="3" style="text-align:left">TOMS-F-ST-02&nbsp;&nbsp; Rev.00; Effective&nbsp; date : 25 April&nbsp; 2014</td><td colspan="4" class="r">THAI&nbsp; OIL&nbsp; TOOL&nbsp; MACHINERY&nbsp; SERVICES&nbsp; CO., LTD.</td></tr>
     </table></div>`);
   }

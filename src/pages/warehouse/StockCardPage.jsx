@@ -85,9 +85,9 @@ export function buildLedger(rows, currentOnHand) {
 
 // อ้างถึง: เลขที่อ้างอิง หรือ PO / ใบส่งของ (จากหน้ารับเข้า)
 const refText = (r) =>
-  r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `ใบส่งของ ${r.delivery_note_no}`].filter(Boolean).join(' / ') || '-';
+  r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `ใบส่งของ ${r.delivery_note_no}`].filter(Boolean).join(' / ') || 'N/A';
 const noteText = (r) =>
-  [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || '-';
+  [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || 'N/A';
 
 export default function StockCardPage({ openPage, focusId = '' }) {
   // เลือกแบบเดียวกับหน้า "รายการสินค้า": 1) ประเภทหลัก 2) รายการสินค้า 3) ค้นหารหัส/ชื่อ
@@ -434,6 +434,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-card.out strong { color: #b91c1c; }
         .sc-card.low { border-color: #fca5a5; background: #fef2f2; }
         .sc-table td.num, .sc-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .sc-table th, .sc-table td, .sc-table td.num, .sc-table th.num { text-align: center; }
+        .sc-table th:nth-child(3), .sc-table tbody tr:not(.sc-open) td:nth-child(3) { text-align: left; }
         .sc-table tr.sc-open td { background: #f4f7fb; font-weight: 600; }
         .sc-in { color: #15803d; font-weight: 600; }
         .sc-out { color: #b91c1c; font-weight: 600; }
@@ -593,10 +595,10 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             <div className="sc-card in"><span>รับเข้ารวม</span><strong>+{fmtQty(view.totalIn)}</strong></div>
             <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(view.totalOut)}</strong></div>
             <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(view.closing)}</strong></div>
-            <div className="sc-card"><span>Min / Max Level</span><strong>{part.min_stock > 0 ? fmtQty(part.min_stock) : '-'} / {part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : '-'}</strong></div>
+            <div className="sc-card"><span>Min / Max Level</span><strong>{part.min_stock > 0 ? fmtQty(part.min_stock) : 'N/A'} / {part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : 'N/A'}</strong></div>
             <div className={`sc-card ${lowStock ? 'low' : ''}`}>
               <span>คงเหลือจริงตอนนี้{scoped.reserved > 0 ? ` (จอง ${fmtQty(scoped.reserved)})` : ''}</span>
-              <strong>{scoped.onHand == null ? '-' : fmtQty(scoped.onHand)}</strong>
+              <strong>{scoped.onHand == null ? 'N/A' : fmtQty(scoped.onHand)}</strong>
               {lowStock && <span style={{ color: '#b91c1c' }}>สินค้าหมด</span>}
             </div>
           </div>
@@ -627,9 +629,14 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 )}
                 {!loading && (
                   <tr className="sc-open">
-                    <td colSpan="5">ยอดยกมา</td>
+                    <td>N/A</td>
+                    <td>N/A</td>
+                    <td style={{ textAlign: 'left' }}>ยอดยกมา</td>
+                    <td className="num">N/A</td>
+                    <td className="num">N/A</td>
                     <td className="num">{fmtQty(view.opening)}</td>
-                    <td colSpan="2" />
+                    <td>N/A</td>
+                    <td>N/A</td>
                   </tr>
                 )}
                 {!loading &&
@@ -637,11 +644,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`}>
                       <td>{fmtDateTime(row.created_at)}</td>
                       <td>{refText(row)}</td>
-                      <td>{TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก')}</td>
-                      <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : ''}</td>
-                      <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : ''}</td>
+                      <td>{row.list_label || TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก')}</td>
+                      <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
+                      <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
                       <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
-                      <td>{names[row.performed_by] || '-'}</td>
+                      <td>{names[row.performed_by] || 'N/A'}</td>
                       <td>{noteText(row)}</td>
                     </tr>
                   ))}

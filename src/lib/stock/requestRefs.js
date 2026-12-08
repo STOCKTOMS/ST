@@ -20,7 +20,7 @@ async function selectByIds(table, columns, ids) {
 }
 
 /**
- * แถวความเคลื่อนไหวที่มาจากใบเบิก: เลขที่อ้างอิง = เลขที่ใบเบิก, หมายเหตุ = รายละเอียดเพิ่มเติม
+ * แถวความเคลื่อนไหวที่มาจากใบเบิก: รายการ = ผู้เบิก / ลูกค้า / เลขที่งาน, เลขที่อ้างอิง = เลขที่ใบเบิก, หมายเหตุ = รายละเอียดเพิ่มเติม
  * แถวอื่น (รับเข้า / ปรับยอด) คงเดิม ไม่แก้ข้อมูลในฐานข้อมูล
  */
 export async function applyRequestRefs(rows) {
@@ -28,11 +28,23 @@ export async function applyRequestRefs(rows) {
   if (!itemIds.length) return rows;
   const items = await selectByIds('stock_request_items', 'id, request_id, description', itemIds);
   const requestIds = [...new Set([...items.values()].map((i) => i.request_id).filter(Boolean))];
-  const requests = await selectByIds('stock_requests', 'id, request_no', requestIds);
+  const requests = await selectByIds('stock_requests', 'id, request_no, requester_id, customer_name, job_no', requestIds);
+  const userIds = [...new Set([...requests.values()].map((r) => r.requester_id).filter(Boolean))];
+  const requesters = {};
+  for (let i = 0; i < userIds.length; i += CHUNK) {
+    const { data } = await supabase.from('profiles').select('user_id, full_name').in('user_id', userIds.slice(i, i + CHUNK));
+    (data ?? []).forEach((p) => {
+      requesters[p.user_id] = p.full_name;
+    });
+  }
   return rows.map((row) => {
     const item = items.get(row.request_item_id);
-    const requestNo = requests.get(item?.request_id)?.request_no;
-    if (!requestNo) return row;
-    return { ...row, reference_no: requestNo, note: extraDetail(item.description), from_request: true };
+    const request = requests.get(item?.request_id);
+    if (!request?.request_no) return row;
+    // ช่อง "รายการ": ชื่อผู้เบิก / ชื่อลูกค้า / เลขที่งาน
+    const listLabel = [requesters[request.requester_id], request.customer_name, request.job_no]
+      .map((v) => String(v || '').trim() || 'N/A')
+      .join(' / ');
+    return { ...row, reference_no: request.request_no, note: extraDetail(item.description), list_label: listLabel, from_request: true };
   });
 }
