@@ -158,3 +158,49 @@ export async function updateTransactionLabel(transactionId, label) {
     throw error;
   }
 }
+
+/* ---------- บรรทัดเพิ่มเติมด้านล่างสต็อคการ์ด (ข้อความอย่างเดียว ไม่กระทบยอด) ---------- */
+const EXTRA_MISSING = 'ฐานข้อมูลยังไม่ได้รัน migration 20261116_stock_card_extra_rows.sql';
+const isMissingExtra = (err) => err && /stock_card_extra_rows/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+
+export async function loadExtraRows(partId) {
+  const { data, error } = await supabase
+    .from('stock_card_extra_rows')
+    .select('id, part_id, row_date, list_label, reference_no, note')
+    .eq('part_id', partId)
+    .order('row_date', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (error) {
+    if (isMissingExtra(error)) return []; // ยังไม่ได้รัน migration: ไม่แสดงบรรทัดเพิ่ม
+    throw error;
+  }
+  return data ?? [];
+}
+
+const cleanExtra = (v) => ({
+  row_date: v.row_date ? new Date(v.row_date).toISOString() : new Date().toISOString(),
+  list_label: String(v.list_label || '').trim() || null,
+  reference_no: String(v.reference_no || '').trim() || null,
+  note: String(v.note || '').trim() || null,
+});
+
+export async function addExtraRow(partId, values) {
+  const row = cleanExtra(values);
+  if (!row.list_label && !row.reference_no && !row.note) throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
+  const { data, error } = await supabase.from('stock_card_extra_rows').insert({ part_id: partId, ...row }).select().single();
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
+  return data;
+}
+
+export async function updateExtraRow(id, values) {
+  const row = cleanExtra(values);
+  if (!row.list_label && !row.reference_no && !row.note) throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
+  const { data, error } = await supabase.from('stock_card_extra_rows').update(row).eq('id', id).select().single();
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
+  return data;
+}
+
+export async function deleteExtraRow(id) {
+  const { error } = await supabase.from('stock_card_extra_rows').delete().eq('id', id);
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
+}

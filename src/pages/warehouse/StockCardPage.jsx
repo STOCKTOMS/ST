@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
@@ -119,6 +119,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  const [extraRows, setExtraRows] = useState([]);
+  const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, note }
+  const [extraSaving, setExtraSaving] = useState(false);
 
   /* ---------- โหลดสินค้าทั้งหมด (ใช้ตัวโหลดเดียวกับหน้ารายการสินค้า) ---------- */
   useEffect(() => {
@@ -230,6 +233,12 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         pendingList = [];
       }
 
+      try {
+        setExtraRows(await loadExtraRows(target.id));
+      } catch (err) {
+        console.error('Load extra rows error:', err);
+        setExtraRows([]);
+      }
       setPending(pendingList);
       setRawRows(await applyRequestRefs(rows));
       setBalances(balanceResult.error ? [] : balanceResult.data ?? []);
@@ -324,6 +333,71 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     }
   }
 
+  const toLocalInput = (value) => {
+    const d = value ? new Date(value) : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  function openExtraForm(row) {
+    setError('');
+    setExtraForm(
+      row
+        ? { id: row.id, row_date: toLocalInput(row.row_date), list_label: row.list_label || '', reference_no: row.reference_no || '', note: row.note || '' }
+        : { row_date: toLocalInput(), list_label: '', reference_no: '', note: '' }
+    );
+  }
+
+  async function saveExtra() {
+    if (!extraForm || extraSaving || !part) return;
+    setExtraSaving(true);
+    setError('');
+    try {
+      if (extraForm.id) {
+        const saved = await updateExtraRow(extraForm.id, extraForm);
+        setExtraRows((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+      } else {
+        const saved = await addExtraRow(part.id, extraForm);
+        setExtraRows((prev) => [...prev, saved]);
+      }
+      setExtraForm(null);
+    } catch (err) {
+      setError(`บันทึกบรรทัดเพิ่มไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setExtraSaving(false);
+    }
+  }
+
+  async function removeExtra(row) {
+    if (extraSaving) return;
+    if (!window.confirm('ลบบรรทัดนี้ออกจากสต็อคการ์ด?')) return;
+    setExtraSaving(true);
+    setError('');
+    try {
+      await deleteExtraRow(row.id);
+      setExtraRows((prev) => prev.filter((r) => r.id !== row.id));
+    } catch (err) {
+      setError(`ลบบรรทัดไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setExtraSaving(false);
+    }
+  }
+
+  // บรรทัดเพิ่มเติม: ใส่ท้ายตารางเสมอ ไม่มีจำนวน ยอดคงเหลือคงเดิม (ใช้ร่วมกับ PDF / Excel)
+  const extraAsRows = extraRows.map((r) => ({
+    id: `extra-${r.id}`,
+    created_at: r.row_date,
+    list_label: r.list_label || '',
+    reference_no: r.reference_no || '',
+    note: r.note || '',
+    from_request: true,
+    delta: 0,
+    qtyIn: 0,
+    qtyOut: 0,
+    balanceAfter: view.closing,
+    balanceBefore: view.closing,
+  }));
+
   const rowLabel = (row) =>
     row.list_label || TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก');
 
@@ -396,7 +470,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   const cardArgs = () => ({
     part,
-    rows: view.rows,
+    rows: [...view.rows, ...extraAsRows],
     names,
     summary: { opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing, reserved: scoped.reserved, onHand: scoped.onHand },
     pending,
@@ -421,7 +495,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     try {
       await exportStockCardPdf({
         part,
-        rows: view.rows,
+        rows: [...view.rows, ...extraAsRows],
         names,
         summary: { opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing, reserved: scoped.reserved, onHand: scoped.onHand },
         pending,
@@ -478,6 +552,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-in { color: #15803d; font-weight: 600; }
         .sc-out { color: #b91c1c; font-weight: 600; }
         .sc-bal { font-weight: 700; }
+        .sc-table tr.sc-extra td { background: #fffdf2; }
         .sc-label { display: inline-flex; align-items: center; gap: 6px; }
         .sc-edit-btn { all: unset; cursor: pointer; color: #1d4ed8; padding: 2px 4px; border-radius: 6px; line-height: 0; }
         .sc-edit-btn:hover, .sc-edit-btn:focus-visible { background: #e8f0fa; }
@@ -727,9 +802,68 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                       <td>{noteText(row)}</td>
                     </tr>
                   ))}
+                {!loading &&
+                  extraRows.map((row) =>
+                    extraForm?.id === row.id ? null : (
+                      <tr key={row.id} className="sc-extra">
+                        <td>{fmtDateTime(row.row_date)}</td>
+                        <td>{row.reference_no || 'N/A'}</td>
+                        <td>{row.list_label || 'N/A'}</td>
+                        <td className="num">N/A</td>
+                        <td className="num">N/A</td>
+                        <td className="num sc-bal">{fmtQty(view.closing)}</td>
+                        <td>
+                          <span className="sc-label">
+                            <button type="button" className="sc-edit-btn" title="แก้ไขบรรทัดนี้" aria-label="แก้ไขบรรทัดนี้" onClick={() => openExtraForm(row)}>
+                              <Icon name="edit" size={13} />
+                            </button>
+                            <button type="button" className="sc-edit-btn" title="ลบบรรทัดนี้" aria-label="ลบบรรทัดนี้" onClick={() => removeExtra(row)} disabled={extraSaving}>
+                              <Icon name="trash" size={13} />
+                            </button>
+                          </span>
+                        </td>
+                        <td>{row.note || 'N/A'}</td>
+                      </tr>
+                    )
+                  )}
               </tbody>
             </table>
           </div>
+          {!loading && (
+            <div style={{ marginTop: 10 }}>
+              {extraForm ? (
+                <div className="sc-filters">
+                  <label>
+                    วันที่เวลา
+                    <input type="datetime-local" value={extraForm.row_date} onChange={(e) => setExtraForm({ ...extraForm, row_date: e.target.value })} />
+                  </label>
+                  <label>
+                    เลขที่อ้างอิง
+                    <input type="text" maxLength={100} value={extraForm.reference_no} onChange={(e) => setExtraForm({ ...extraForm, reference_no: e.target.value })} />
+                  </label>
+                  <label>
+                    รายการ
+                    <input type="text" maxLength={300} value={extraForm.list_label} onChange={(e) => setExtraForm({ ...extraForm, list_label: e.target.value })} />
+                  </label>
+                  <label>
+                    หมายเหตุ
+                    <input type="text" maxLength={500} value={extraForm.note} onChange={(e) => setExtraForm({ ...extraForm, note: e.target.value })} />
+                  </label>
+                  <button type="button" className="refresh-button" onClick={saveExtra} disabled={extraSaving}>
+                    {extraSaving ? 'กำลังบันทึก...' : extraForm.id ? 'บันทึกการแก้ไข' : 'เพิ่มบรรทัด'}
+                  </button>
+                  <button type="button" className="refresh-button" onClick={() => setExtraForm(null)} disabled={extraSaving}>
+                    ยกเลิก
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="refresh-button" onClick={() => openExtraForm(null)}>
+                  <Icon name="plus" size={15} /> เพิ่มบรรทัดล่าง
+                </button>
+              )}
+              <p className="description" style={{ marginTop: 6 }}>บรรทัดที่เพิ่มเป็นข้อความอย่างเดียว ไม่เปลี่ยนจำนวนรับเข้า/จ่ายออกและยอดคงเหลือ</p>
+            </div>
+          )}
           <h4 style={{ fontSize: 14, margin: '18px 0 8px' }}>ใบเบิกที่ค้างอยู่</h4>
           {pending.length === 0 ? (
             <p className="empty-state" style={{ margin: '0 0 14px' }}>ไม่มีใบเบิกค้าง</p>
