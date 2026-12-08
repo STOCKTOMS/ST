@@ -186,7 +186,7 @@ const cleanExtra = (v) => ({
 
 export async function addExtraRow(partId, values) {
   const row = cleanExtra(values);
-  if (!row.list_label && !row.reference_no && !row.note) throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
+  if (!row.list_label) throw new Error('กรุณากรอกช่องรายการ');
   const { data, error } = await supabase.from('stock_card_extra_rows').insert({ part_id: partId, ...row }).select().single();
   if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
   return data;
@@ -203,4 +203,18 @@ export async function updateExtraRow(id, values) {
 export async function deleteExtraRow(id) {
   const { error } = await supabase.from('stock_card_extra_rows').delete().eq('id', id);
   if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
+}
+
+/** แก้ไขข้อความช่อง "หมายเหตุ" ของความเคลื่อนไหวสต็อก (admin / หัวหน้าสโตร์) — ส่งค่าว่างเพื่อกลับไปใช้ค่าอัตโนมัติ */
+export async function updateTransactionNote(transactionId, note) {
+  const { error } = await supabase.rpc('set_stock_transaction_note', {
+    p_id: transactionId,
+    p_note: String(note ?? '').trim(),
+  });
+  if (error) {
+    if (/set_stock_transaction_note|card_note/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
+      throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261117_stock_transaction_card_note.sql');
+    }
+    throw error;
+  }
 }

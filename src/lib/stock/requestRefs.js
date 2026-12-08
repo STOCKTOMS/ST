@@ -23,7 +23,17 @@ async function selectByIds(table, columns, ids) {
  * แถวความเคลื่อนไหวที่มาจากใบเบิก: รายการ = ผู้เบิก / ลูกค้า / เลขที่งาน, เลขที่อ้างอิง = เลขที่ใบเบิก, หมายเหตุ = รายละเอียดเพิ่มเติม
  * แถวอื่น (รับเข้า / ปรับยอด) คงเดิม ไม่แก้ข้อมูลในฐานข้อมูล
  */
+function withCardNote(row) {
+  const edited = String(row.card_note || '').trim();
+  // หมายเหตุที่แก้ไขเอง: ใช้ข้อความนี้อย่างเดียว (ไม่ต่อ Vendor / ผู้ทำรายการ)
+  return edited ? { ...row, note: edited, vendor_name: null, from_request: true } : row;
+}
+
 export async function applyRequestRefs(rows) {
+  return (await applyRequestRefsBase(rows)).map(withCardNote);
+}
+
+async function applyRequestRefsBase(rows) {
   const itemIds = [...new Set(rows.map((r) => r.request_item_id).filter(Boolean))];
   if (!itemIds.length) return rows;
   const items = await selectByIds('stock_request_items', 'id, request_id, description', itemIds);

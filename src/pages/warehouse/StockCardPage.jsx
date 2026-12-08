@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
@@ -86,7 +86,7 @@ export function buildLedger(rows, currentOnHand) {
 // อ้างถึง: เลขที่อ้างอิง หรือ PO / ใบส่งของ (จากหน้ารับเข้า)
 const refText = (r) =>
   r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `ใบส่งของ ${r.delivery_note_no}`].filter(Boolean).join(' / ') || 'N/A';
-const noteText = (r) =>
+const noteText_ = (r) =>
   [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || 'N/A';
 
 export default function StockCardPage({ openPage, focusId = '' }) {
@@ -119,6 +119,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  const [noteEditId, setNoteEditId] = useState(null);
+  const [noteText, setNoteText] = useState('');
+  const [noteSaving, setNoteSaving] = useState(false);
   const [extraRows, setExtraRows] = useState([]);
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, note }
   const [extraSaving, setExtraSaving] = useState(false);
@@ -405,6 +408,40 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setEditId(row.id);
     setEditText(rowLabel(row));
     setError('');
+  }
+
+  function startNoteEdit(row) {
+    const current = noteText_(row);
+    setNoteEditId(row.id);
+    setNoteText(current === 'N/A' ? '' : current);
+    setError('');
+  }
+
+  function cancelNoteEdit() {
+    setNoteEditId(null);
+    setNoteText('');
+  }
+
+  async function saveNote(row) {
+    if (noteSaving || !row.id) return;
+    setNoteSaving(true);
+    setError('');
+    try {
+      const text = noteText.trim();
+      await updateTransactionNote(row.id, text);
+      if (text) {
+        setRawRows((prev) =>
+          prev.map((r) => (r.id === row.id ? { ...r, card_note: text, note: text, vendor_name: null, from_request: true } : r))
+        );
+      } else {
+        await loadCard(part); // ล้างข้อความ → กลับไปใช้ค่าอัตโนมัติ
+      }
+      cancelNoteEdit();
+    } catch (err) {
+      setError(`แก้ไขช่องหมายเหตุไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setNoteSaving(false);
+    }
   }
 
   function cancelEdit() {
@@ -799,7 +836,39 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                       <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
                       <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
                       <td>{names[row.performed_by] || 'N/A'}</td>
-                      <td>{noteText(row)}</td>
+                      <td>
+                        {noteEditId === row.id ? (
+                          <span className="sc-edit">
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={500}
+                              value={noteText}
+                              disabled={noteSaving}
+                              onChange={(e) => setNoteText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') saveNote(row);
+                                if (e.key === 'Escape') cancelNoteEdit();
+                              }}
+                            />
+                            <button type="button" className="refresh-button btn-sm" onClick={() => saveNote(row)} disabled={noteSaving}>
+                              {noteSaving ? '...' : 'บันทึก'}
+                            </button>
+                            <button type="button" className="refresh-button btn-sm" onClick={cancelNoteEdit} disabled={noteSaving}>
+                              ยกเลิก
+                            </button>
+                          </span>
+                        ) : (
+                          <span className="sc-label">
+                            {noteText_(row)}
+                            {row.id && (
+                              <button type="button" className="sc-edit-btn" title="แก้ไขหมายเหตุ" aria-label="แก้ไขหมายเหตุ" onClick={() => startNoteEdit(row)}>
+                                <Icon name="edit" size={13} />
+                              </button>
+                            )}
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 {!loading &&
@@ -834,21 +903,15 @@ export default function StockCardPage({ openPage, focusId = '' }) {
               {extraForm ? (
                 <div className="sc-filters">
                   <label>
-                    วันที่เวลา
-                    <input type="datetime-local" value={extraForm.row_date} onChange={(e) => setExtraForm({ ...extraForm, row_date: e.target.value })} />
-                  </label>
-                  <label>
-                    เลขที่อ้างอิง
-                    <input type="text" maxLength={100} value={extraForm.reference_no} onChange={(e) => setExtraForm({ ...extraForm, reference_no: e.target.value })} />
-                  </label>
-                  <label>
                     รายการ
-                    <input type="text" maxLength={300} value={extraForm.list_label} onChange={(e) => setExtraForm({ ...extraForm, list_label: e.target.value })} />
+                    <input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={(e) => setExtraForm({ ...extraForm, list_label: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveExtra(); }} />
                   </label>
-                  <label>
-                    หมายเหตุ
-                    <input type="text" maxLength={500} value={extraForm.note} onChange={(e) => setExtraForm({ ...extraForm, note: e.target.value })} />
-                  </label>
+                  {extraForm.id && (
+                    <label>
+                      หมายเหตุ
+                      <input type="text" maxLength={500} value={extraForm.note} onChange={(e) => setExtraForm({ ...extraForm, note: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveExtra(); }} />
+                    </label>
+                  )}
                   <button type="button" className="refresh-button" onClick={saveExtra} disabled={extraSaving}>
                     {extraSaving ? 'กำลังบันทึก...' : extraForm.id ? 'บันทึกการแก้ไข' : 'เพิ่มบรรทัด'}
                   </button>
