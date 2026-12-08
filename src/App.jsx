@@ -348,6 +348,8 @@ function MainApp() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isStoreHead, setIsStoreHead] = useState(false);
   const [isApprover, setIsApprover] = useState(false);
+  // ถูกกำหนดเป็นผู้อนุมัติกรณีพิเศษของใบเบิกที่ยังรออนุมัติ (ไม่ต้องมีบทบาทผู้อนุมัติ)
+  const [hasSpecialApproval, setHasSpecialApproval] = useState(false);
   const [userFullName, setUserFullName] = useState('');
   const [userRoleLabel, setUserRoleLabel] = useState('');
 
@@ -1072,6 +1074,32 @@ function MainApp() {
     reloadKey,
     liveRefreshKey,
   });
+
+  // ผู้ที่ถูกกำหนดเป็นผู้อนุมัติกรณีพิเศษ ต้องเห็นเมนู "อนุมัติใบเบิก" แม้ไม่มีบทบาทผู้อนุมัติ
+  // (ถ้ายังไม่ได้รัน migration 20261119 คอลัมน์จะไม่มี → ถือว่าไม่มี ไม่กระทบส่วนอื่น)
+  useEffect(() => {
+    if (!user?.id) {
+      setHasSpecialApproval(false);
+      return undefined;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const { count, error: specialError } = await supabase
+          .from('stock_requests')
+          .select('id', { count: 'exact', head: true })
+          .eq('special_approval', true)
+          .eq('special_approver_id', user.id)
+          .in('status', ['pending_department', 'pending_final']);
+        if (active) setHasSpecialApproval(!specialError && (count ?? 0) > 0);
+      } catch {
+        if (active) setHasSpecialApproval(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, reloadKey, liveRefreshKey]);
 
   // --------------------------------------------------
   // 7. ฟังก์ชันทั่วไป
@@ -1925,7 +1953,7 @@ function MainApp() {
           </button>
         )}
 
-        {(isAdmin || isApprover || isStoreHead) && (
+        {(isAdmin || isApprover || isStoreHead || hasSpecialApproval) && (
           <>
             <div className="sidebar-section-label">อนุมัติและจ่ายของ</div>
             <button data-group="approval"
@@ -1951,7 +1979,7 @@ function MainApp() {
 
             {approvalMenuOpen && (
               <div id="approval-submenu" className="sidebar-submenu">
-                {(isAdmin || isApprover) && (
+                {(isAdmin || isApprover || hasSpecialApproval) && (
                   <button data-group="approval"
                     type="button"
                     className={`sidebar-item sidebar-subitem ${
@@ -3165,7 +3193,7 @@ function MainApp() {
           )}
 
           {/* อนุมัติรายการจริง */}
-          {(isAdmin || isApprover) && activePage === 'approvals' && (
+          {(isAdmin || isApprover || hasSpecialApproval) && activePage === 'approvals' && (
             <>
               <PageHeading
                 page="approvals"
@@ -3212,7 +3240,7 @@ function MainApp() {
             </>
           )}
 
-          {!isAdmin && !isApprover && (activePage === 'approvals' || activePage === 'return-approvals') && (
+          {!isAdmin && !isApprover && !(hasSpecialApproval && activePage === 'approvals') && (activePage === 'approvals' || activePage === 'return-approvals') && (
             <section className="parts-panel">
               <p className="error-message">
                 หน้านี้อนุญาตเฉพาะผู้อนุมัติใบเบิกและผู้ดูแลระบบ

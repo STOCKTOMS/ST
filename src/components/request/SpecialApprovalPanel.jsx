@@ -51,7 +51,7 @@ export default function SpecialApprovalPanel({ requestId, status, canGrant = fal
   useEffect(() => {
     if (!showForm) return;
     let active = true;
-    supabase.rpc('list_special_approver_candidates').then(({ data, error: err }) => {
+    supabase.rpc('list_special_approver_candidates', { p_request_id: requestId }).then(({ data, error: err }) => {
       if (!active) return;
       if (err) {
         setError(`โหลดรายชื่อผู้อนุมัติไม่สำเร็จ: ${err.message}`);
@@ -62,7 +62,7 @@ export default function SpecialApprovalPanel({ requestId, status, canGrant = fal
     return () => {
       active = false;
     };
-  }, [showForm]);
+  }, [showForm, requestId]);
 
   async function grant() {
     if (busy) return;
