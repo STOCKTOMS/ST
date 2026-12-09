@@ -19,7 +19,7 @@ export const BLANK_RETURN_STATUS = {
 export async function loadPendingBlankReturnApprovals() {
   const { data, error } = await supabase
     .from('blank_return_slips')
-    .select('id, slip_no, reason, job_name, job_no, customer_name, department_id, created_by, created_at, department:departments(name), items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
+    .select('id, slip_no, reason, job_name, job_no, customer_name, department_id, created_by, created_at, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
     .eq('status', 'pending_approval')
     .order('created_at', { ascending: true });
   if (error) {
@@ -33,5 +33,54 @@ export async function loadPendingBlankReturnApprovals() {
     const { data: people } = await supabase.from('profiles').select('user_id, full_name').in('user_id', ids);
     for (const person of people ?? []) names[person.user_id] = person.full_name;
   }
-  return list.map((row) => ({ ...row, requesterName: names[row.created_by] || '' }));
+  const deptMap = await loadDepartmentNames(list.map((row) => row.department_id));
+  return list.map((row) => ({
+    ...row,
+    requesterName: names[row.created_by] || '',
+    department: row.department_id && deptMap[row.department_id] ? { name: deptMap[row.department_id] } : null,
+  }));
+}
+
+// ชื่อแผนกดึงแยก ไม่ใช้ embed (blank_return_slips.department_id อาจยังไม่มี foreign key ทำให้ embed ล้มทั้ง query)
+async function loadDepartmentNames(rawIds) {
+  const ids = [...new Set((rawIds || []).filter(Boolean))];
+  const map = {};
+  if (!ids.length) return map;
+  const { data } = await supabase.from('departments').select('id, name').in('id', ids);
+  for (const d of data ?? []) map[d.id] = d.name;
+  return map;
+}
+
+/**
+ * ประวัติใบคืนของเปล่าทุกสถานะ (เท่าที่ RLS อนุญาต) ในรูปเดียวกับแถวใบคืนของเดิม
+ * ใช้รวมในหน้า "ประวัติใบเบิก/ใบคืนของ" — แถวมี _blank: true, return_request_no = เลขที่ใบ, request_id = null
+ * ถ้ายังไม่ได้รัน migration จะคืนรายการว่าง ไม่กระทบประวัติอื่น
+ */
+export async function loadBlankReturnHistory() {
+  const { data, error } = await supabase
+    .from('blank_return_slips')
+    .select('*, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('Load blank return history failed:', error);
+    return [];
+  }
+  const list = data ?? [];
+  const ids = [...new Set(list.map((row) => row.created_by).filter(Boolean))];
+  const names = {};
+  if (ids.length) {
+    const { data: people } = await supabase.from('profiles').select('user_id, full_name').in('user_id', ids);
+    for (const person of people ?? []) names[person.user_id] = person.full_name;
+  }
+  const deptMap = await loadDepartmentNames(list.map((row) => row.department_id));
+  return list.map((row) => ({
+    ...row,
+    _blank: true,
+    return_request_no: row.slip_no,
+    request_id: null,
+    responded_at: row.decided_at,
+    response_note: row.decision_note,
+    requesterName: names[row.created_by] || '',
+    departmentName: deptMap[row.department_id] || '',
+  }));
 }

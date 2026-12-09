@@ -3,8 +3,9 @@ import Icon from '../../components/common/Icon.jsx';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
-import { exportStockRequestPdf, exportReturnRequestPdf } from '../../lib/export/exportPdfLazy.js';
-import { exportStockRequestXlsx, exportReturnRequestXlsx } from '../../lib/export/exportForms.js';
+import { exportStockRequestPdf, exportReturnRequestPdf, exportBlankReturnPdf } from '../../lib/export/exportPdfLazy.js';
+import { exportStockRequestXlsx, exportReturnRequestXlsx, exportBlankReturnXlsx } from '../../lib/export/exportForms.js';
+import { loadBlankReturnHistory } from '../../lib/stock/blankReturn.js';
 import { RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { STEPS, classifyRequest } from '../../lib/core/workflow.js';
 import { lastModifiedValue } from '../../lib/stock/dashboardData.js';
@@ -46,6 +47,7 @@ const STATUS_COLORS = {
 
 const RETURN_STATUS_LABELS = {
   pending_approval: 'รอผู้อนุมัติ',
+  approval_rejected: 'ผู้อนุมัติไม่อนุมัติ',
   pending: 'รอคลังตรวจรับ',
   received: 'สมบูรณ์',
   rejected: 'คลังไม่รับคืน',
@@ -54,6 +56,7 @@ const RETURN_STATUS_LABELS = {
 
 const RETURN_STATUS_COLORS = {
   pending_approval: ['#dbeafe', '#1d4ed8'],
+  approval_rejected: ['#fef2f2', '#b91c1c'],
   pending: ['#fef3c7', '#92400e'],
   received: ['#ecfdf5', '#047857'],
   rejected: ['#fef2f2', '#b91c1c'],
@@ -124,7 +127,7 @@ const RETURN_STAGES = [
   { key: 'approval', label: 'รออนุมัติ', statuses: ['pending_approval'] },
   { key: 'receive', label: 'รอคลังรับ', statuses: ['pending'] },
   { key: 'done', label: 'รับคืนสมบูรณ์', statuses: ['received'] },
-  { key: 'closed', label: 'ไม่รับคืน/ยกเลิก', statuses: ['rejected', 'cancelled'] },
+  { key: 'closed', label: 'ไม่รับคืน/ยกเลิก', statuses: ['approval_rejected', 'rejected', 'cancelled'] },
 ];
 
 export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false }) {
@@ -194,6 +197,17 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       } else {
         setReturnHeaders(returnResult.data ?? []);
       }
+      // รวมใบคืนของเปล่า (ไม่อ้างอิงใบเบิก) เข้าประวัติใบคืนของ — โหลดไม่สำเร็จก็ไม่กระทบรายการอื่น
+      try {
+        const blankRows = await loadBlankReturnHistory();
+        if (blankRows.length) {
+          setReturnHeaders((current) =>
+            [...current, ...blankRows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+          );
+        }
+      } catch (blankError) {
+        console.warn('Load blank return history error:', blankError);
+      }
       setExpandedReturnId('');
       setReturnLines({});
     } catch (error) {
@@ -214,7 +228,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   // ความคืบหน้าของแต่ละใบเบิก (เบิก → อนุมัติ → จ่าย → คืน)
   const flowById = useMemo(() => {
     const pendingReturn = new Set(
-      returnHeaders.filter((h) => h.status === 'pending' || h.status === 'pending_approval').map((h) => h.request_id)
+      returnHeaders.filter((h) => !h._blank && (h.status === 'pending' || h.status === 'pending_approval')).map((h) => h.request_id)
     );
     return Object.fromEntries(
       requests.map((request) => [request.id, classifyRequest(request, pendingReturn.has(request.id))])
@@ -290,10 +304,10 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       const request = requestById[header.request_id];
       return [
         returnNoOf(header),
-        request?.request_no,
+        header._blank ? 'ใบคืนของเปล่า' : request?.request_no,
         RETURN_STATUS_LABELS[header.status],
-        request?.requester?.full_name,
-        request?.department?.name,
+        header._blank ? header.requesterName : request?.requester?.full_name,
+        header._blank ? header.departmentName : request?.department?.name,
         header.reason,
       ]
         .filter(Boolean)
@@ -306,6 +320,19 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   const toggleReturn = async (header) => {
     setExpandedReturnId(header.id);
     if (returnLines[header.id]) return;
+
+    if (header._blank) {
+      setReturnLines((current) => ({
+        ...current,
+        [header.id]: (header.items ?? []).map((line, index) => ({
+          request_item_id: `blank-${index}`,
+          quantity: line.quantity,
+          note: line.note,
+          part: line.part || null,
+        })),
+      }));
+      return;
+    }
 
     setReturnLoadingId(header.id);
     try {
@@ -448,7 +475,8 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     setExportingReturnPdf(true);
     setPageError('');
     try {
-      await exportReturnRequestXlsx({ returnRequestId: header.id, requestId: header.request_id });
+      if (header._blank) await exportBlankReturnXlsx({ slipId: header.id });
+      else await exportReturnRequestXlsx({ returnRequestId: header.id, requestId: header.request_id });
     } catch (error) {
       console.error('Export return Excel error:', error);
       setPageError(`ดาวน์โหลด Excel ไม่สำเร็จ: ${errorText(error)}`);
@@ -462,10 +490,14 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     setExportingReturnPdf(true);
     setPageError('');
     try {
-      await exportReturnRequestPdf({
-        returnRequestId: header.id,
-        requestId: header.request_id,
-      });
+      if (header._blank) {
+        await exportBlankReturnPdf({ slipId: header.id });
+      } else {
+        await exportReturnRequestPdf({
+          returnRequestId: header.id,
+          requestId: header.request_id,
+        });
+      }
     } catch (error) {
       console.error('Export return PDF error:', error);
       setPageError(`ดาวน์โหลด PDF ไม่สำเร็จ: ${errorText(error)}`);
@@ -513,11 +545,19 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     const colors = RETURN_STATUS_COLORS[header.status] || ['#f1f5f9', '#475569'];
     const lines = returnLines[header.id];
     const fields = [
-      ['ใบเบิกอ้างอิง', request?.request_no],
-      ['ผู้ขอคืน', request?.requester?.full_name],
-      ['แผนก', request?.department?.name],
+      ['ใบเบิกอ้างอิง', header._blank ? 'ใบคืนของเปล่า (ไม่อ้างอิงใบเบิก)' : request?.request_no],
+      ['ผู้ขอคืน', header._blank ? header.requesterName : request?.requester?.full_name],
+      ['แผนก', header._blank ? header.departmentName : request?.department?.name],
       ['วันที่ส่ง', formatDate(header.created_at)],
       ['วันที่คลังตอบ', header.responded_at ? formatDate(header.responded_at) : 'ยังไม่มีข้อมูล'],
+      ...(header._blank
+        ? [
+            ['ชื่องาน', header.job_name],
+            ['เลขที่งาน', header.job_no],
+            ['ลูกค้า', header.customer_name],
+            ['ความเห็นผู้อนุมัติ', header.approval_note],
+          ]
+        : []),
     ];
 
     return (
@@ -1889,12 +1929,12 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
                         <span className="request-list-inline-meta">
                           <span className="request-list-inline-meta-item">
                             <strong>ใบเบิก:</strong>
-                            {request?.request_no || '—'}
+                            {header._blank ? 'ใบคืนของเปล่า' : request?.request_no || '—'}
                           </span>
                           <span className="request-list-inline-meta-separator">·</span>
                           <span className="request-list-inline-meta-item">
                             <strong>ผู้ขอคืน:</strong>
-                            {request?.requester?.full_name || '—'}
+                            {(header._blank ? header.requesterName : request?.requester?.full_name) || '—'}
                           </span>
                           <span className="request-list-inline-meta-separator">·</span>
                           <span className="request-list-inline-meta-item">

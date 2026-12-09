@@ -206,11 +206,15 @@ export function returnModel(ret) {
 export async function loadBlankReturnDocument({ slipId }) {
   const { data: header, error } = await supabase
     .from('blank_return_slips')
-    .select('*, department:departments(name), items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
+    .select('*, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
     .eq('id', slipId)
     .maybeSingle();
   if (error) throw error;
   if (!header) throw new Error('ไม่พบข้อมูลใบคืนของเปล่า');
+  if (header.department_id) {
+    const { data: dept } = await supabase.from('departments').select('name').eq('id', header.department_id).maybeSingle();
+    header.department = dept ?? null;
+  }
 
   const personFor = async (userId, snapshot) => {
     if (!userId) return { id: null, profile: null, signature: null };
