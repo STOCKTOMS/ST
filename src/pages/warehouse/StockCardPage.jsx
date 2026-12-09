@@ -122,16 +122,16 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [pending, setPending] = useState([]);
   const [allBusy, setAllBusy] = useState('');
   const [allProgress, setAllProgress] = useState(null);
-  const [minInput, setMinInput] = useState('');
-  const [maxInput, setMaxInput] = useState('');
-  const [levelSaving, setLevelSaving] = useState(false);
-  const [levelMsg, setLevelMsg] = useState('');
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState('');
   const [editSaving, setEditSaving] = useState(false);
   const [noteEditId, setNoteEditId] = useState(null);
   const [noteText, setNoteText] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
+  const [minInput, setMinInput] = useState('');
+  const [maxInput, setMaxInput] = useState('');
+  const [levelSaving, setLevelSaving] = useState(false);
+  const [levelMsg, setLevelMsg] = useState('');
   const [extraRows, setExtraRows] = useState([]);
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
@@ -177,7 +177,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
 
   useEffect(() => {
-     
     setMinInput(part?.min_stock != null && Number(part.min_stock) > 0 ? String(part.min_stock) : '');
     setMaxInput(part?.max_stock != null && part.max_stock !== '' ? String(part.max_stock) : '');
     setLevelMsg('');
@@ -640,6 +639,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
       <style>{`
         .sc-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 14px 0; }
         .sc-filters input[type="date"], .sc-filters input[type="number"], .sc-filters select { min-width: 170px; }
+        #root .sc-filters.sc-compact { padding: 6px 10px; gap: 8px; margin: 8px 0; border-radius: 10px; }
+        #root .sc-filters.sc-compact label { gap: 2px; font-size: 11px; }
+        #root .sc-filters.sc-compact :is(input[type="number"], select) { min-width: 0; width: 90px; min-height: 30px; padding: 3px 8px; font-size: 13px; border-radius: 8px; }
+        #root .sc-filters.sc-compact select { width: auto; min-width: 130px; padding-right: 30px; }
+        #root .sc-filters.sc-compact .sc-clear { min-height: 30px; padding: 3px 10px; font-size: 12px; }
         .sc-part { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center;
           background: linear-gradient(135deg, #0b5f58, #0f766e); color: #fff; border-radius: 12px; padding: 14px 18px; margin-top: 16px; }
         #root .sc-part h4, #root .sc-part small { color: #fff; -webkit-text-fill-color: #fff; }
@@ -783,30 +787,18 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             </div>
           </div>
 
-          <div className="sc-filters">
+          <div className="sc-filters sc-compact">
             <label>
               Min Level
-              <input type="number" min="0" step="any" inputMode="decimal" value={minInput} onChange={(e) => setMinInput(e.target.value)} placeholder="จุดขั้นต่ำ" />
+              <input type="number" min="0" step="any" inputMode="decimal" value={minInput} onChange={(e) => setMinInput(e.target.value)} placeholder="ขั้นต่ำ" />
             </label>
             <label>
               Max Level
-              <input type="number" min="0" step="any" inputMode="decimal" value={maxInput} onChange={(e) => setMaxInput(e.target.value)} placeholder="จุดสูงสุด" />
+              <input type="number" min="0" step="any" inputMode="decimal" value={maxInput} onChange={(e) => setMaxInput(e.target.value)} placeholder="สูงสุด" />
             </label>
             <button type="button" className="refresh-button sc-clear" onClick={saveLevels} disabled={levelSaving}>
               {levelSaving ? 'กำลังบันทึก...' : 'บันทึก Min / Max'}
             </button>
-            {levelMsg && <span style={{ alignSelf: 'center', fontSize: 13, color: levelMsg.startsWith('บันทึกไม่สำเร็จ') ? '#b91c1c' : '#15803d' }}>{levelMsg}</span>}
-          </div>
-
-          <div className="sc-filters">
-            <label>
-              ตั้งแต่วันที่
-              <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
-            </label>
-            <label>
-              ถึงวันที่
-              <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
-            </label>
             {showWarehouseFilter && (
               <label>
                 คลัง
@@ -818,11 +810,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 </select>
               </label>
             )}
-            {(dateFrom || dateTo) && (
-              <button type="button" className="refresh-button sc-clear" onClick={() => { setDateFrom(''); setDateTo(''); }}>
-                ล้างช่วงวันที่
-              </button>
-            )}
+            {levelMsg && <span style={{ alignSelf: 'center', fontSize: 12, color: levelMsg.startsWith('บันทึกไม่สำเร็จ') ? '#b91c1c' : '#15803d' }}>{levelMsg}</span>}
           </div>
 
           <div className="sc-cards">
