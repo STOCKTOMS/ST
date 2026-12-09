@@ -2231,7 +2231,7 @@ function MainApp() {
 
           <div className="topbar-page-title">
             <span className="topbar-kicker">
-              Thai Oil Tool Machinery Services Co., Ltd. · TOMS STOCK
+              Thai Oil Tool Machinery Services Co., Ltd.
             </span>
             <strong>
               {PAGE_TITLES[activePage] || 'หน้าหลัก'}
@@ -3283,7 +3283,7 @@ function MainApp() {
         </main>
 
         <footer>
-          © Thai Oil Tool Machinery Services Co., Ltd. | TOMS STOCK Inventory Management System
+          © Thai Oil Tool Machinery Services Co., Ltd.
         </footer>
       </div>
     </div>
