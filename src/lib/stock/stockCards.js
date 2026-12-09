@@ -162,41 +162,71 @@ export async function updateTransactionLabel(transactionId, label) {
 /* ---------- บรรทัดเพิ่มเติมด้านล่างสต็อคการ์ด (ข้อความอย่างเดียว ไม่กระทบยอด) ---------- */
 const EXTRA_MISSING = 'ฐานข้อมูลยังไม่ได้รัน migration 20261116_stock_card_extra_rows.sql';
 const isMissingExtra = (err) => err && /stock_card_extra_rows/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+// คอลัมน์ใหม่ (รับเข้า/จ่ายออก/คงเหลือ/ผู้ทำรายการ) ยังไม่มี = ยังไม่ได้รัน migration 20261214
+const EXTRA_COLS_MISSING = 'ฐานข้อมูลยังไม่ได้รัน migration 20261214_stock_card_extra_rows_all_columns.sql';
+const isMissingExtraCols = (err) => err && /qty_in|qty_out|performer_name|\bbalance\b/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+const EXTRA_COLS = 'id, part_id, row_date, list_label, reference_no, note, qty_in, qty_out, balance, performer_name';
 
 export async function loadExtraRows(partId) {
   const { data, error } = await supabase
     .from('stock_card_extra_rows')
-    .select('id, part_id, row_date, list_label, reference_no, note')
+    .select(EXTRA_COLS)
     .eq('part_id', partId)
     .order('row_date', { ascending: true })
     .order('created_at', { ascending: true });
   if (error) {
     if (isMissingExtra(error)) return []; // ยังไม่ได้รัน migration: ไม่แสดงบรรทัดเพิ่ม
+    if (isMissingExtraCols(error)) {
+      // ยังไม่ได้รัน migration ช่องใหม่: โหลดเฉพาะช่องเดิมต่อไปได้
+      const old = await supabase
+        .from('stock_card_extra_rows')
+        .select('id, part_id, row_date, list_label, reference_no, note')
+        .eq('part_id', partId)
+        .order('row_date', { ascending: true })
+        .order('created_at', { ascending: true });
+      if (old.error) throw old.error;
+      return old.data ?? [];
+    }
     throw error;
   }
   return data ?? [];
 }
 
-const cleanExtra = (v) => ({
-  row_date: v.row_date ? new Date(v.row_date).toISOString() : new Date().toISOString(),
-  list_label: String(v.list_label || '').trim() || null,
-  reference_no: String(v.reference_no || '').trim() || null,
-  note: String(v.note || '').trim() || null,
-});
+const cleanNum = (v, label) => {
+  if (v === '' || v == null) return null;
+  const n = Number(v);
+  if (Number.isNaN(n) || n < 0) throw new Error(`${label}ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป`);
+  return n;
+};
+
+const cleanExtra = (v) => {
+  const row = {
+    row_date: v.row_date ? new Date(v.row_date).toISOString() : new Date().toISOString(),
+    list_label: String(v.list_label || '').trim() || null,
+    reference_no: String(v.reference_no || '').trim() || null,
+    note: String(v.note || '').trim() || null,
+    qty_in: cleanNum(v.qty_in, 'รับเข้า'),
+    qty_out: cleanNum(v.qty_out, 'จ่ายออก'),
+    balance: cleanNum(v.balance, 'คงเหลือ'),
+    performer_name: String(v.performer_name || '').trim() || null,
+  };
+  if (!row.list_label && !row.reference_no && !row.note && !row.performer_name && row.qty_in == null && row.qty_out == null && row.balance == null) {
+    throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
+  }
+  return row;
+};
 
 export async function addExtraRow(partId, values) {
   const row = cleanExtra(values);
-  if (!row.list_label) throw new Error('กรุณากรอกช่องรายการ');
   const { data, error } = await supabase.from('stock_card_extra_rows').insert({ part_id: partId, ...row }).select().single();
-  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : isMissingExtraCols(error) ? new Error(EXTRA_COLS_MISSING) : error;
   return data;
 }
 
 export async function updateExtraRow(id, values) {
   const row = cleanExtra(values);
-  if (!row.list_label) throw new Error('กรุณากรอกช่องรายการ');
   const { data, error } = await supabase.from('stock_card_extra_rows').update(row).eq('id', id).select().single();
-  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : error;
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : isMissingExtraCols(error) ? new Error(EXTRA_COLS_MISSING) : error;
   return data;
 }
 

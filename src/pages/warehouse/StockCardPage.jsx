@@ -127,7 +127,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [noteText, setNoteText] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
   const [extraRows, setExtraRows] = useState([]);
-  const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, note }
+  const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
 
   /* ---------- โหลดสินค้าทั้งหมด (ใช้ตัวโหลดเดียวกับหน้ารายการสินค้า) ---------- */
@@ -355,8 +355,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setError('');
     setExtraForm(
       row
-        ? { id: row.id, row_date: toLocalInput(row.row_date), list_label: row.list_label || '', reference_no: row.reference_no || '', note: row.note || '' }
-        : { row_date: toLocalInput(), list_label: '', reference_no: '', note: '' }
+        ? { id: row.id, row_date: toLocalInput(row.row_date), list_label: row.list_label || '', reference_no: row.reference_no || '', qty_in: row.qty_in ?? '', qty_out: row.qty_out ?? '', balance: row.balance ?? '', performer_name: row.performer_name || '', note: row.note || '' }
+        : { row_date: toLocalInput(), list_label: '', reference_no: '', qty_in: '', qty_out: '', balance: '', performer_name: '', note: '' }
     );
   }
 
@@ -401,6 +401,13 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     extra: true,
     created_at: r.row_date,
     list_label: r.list_label || '',
+    // ช่องที่กรอกเอง (แสดง/พิมพ์อย่างเดียว ไม่กระทบยอดจริง)
+    extra_ref: r.reference_no || '',
+    extra_qin: r.qty_in ?? null,
+    extra_qout: r.qty_out ?? null,
+    extra_bal: r.balance ?? null,
+    extra_by: r.performer_name || '',
+    extra_note: r.note || '',
     delta: 0,
     qtyIn: 0,
     qtyOut: 0,
@@ -874,8 +881,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   extraRows.map((row) =>
                     extraForm?.id === row.id ? null : (
                       <tr key={row.id} className="sc-extra">
-                        <td></td>
-                        <td></td>
+                        <td>{fmtDateTime(row.row_date)}</td>
+                        <td>{row.reference_no || ''}</td>
                         <td>
                           <span className="sc-label">
                             {row.list_label}
@@ -887,11 +894,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                             </button>
                           </span>
                         </td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
+                        <td className="num sc-in">{row.qty_in != null ? `+${fmtQty(row.qty_in)}` : ''}</td>
+                        <td className="num sc-out">{row.qty_out != null ? `-${fmtQty(row.qty_out)}` : ''}</td>
+                        <td className="num sc-bal">{row.balance != null ? fmtQty(row.balance) : ''}</td>
+                        <td>{row.performer_name || ''}</td>
+                        <td>{row.note || ''}</td>
                       </tr>
                     )
                   )}
@@ -902,10 +909,22 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             <div style={{ marginTop: 10 }}>
               {extraForm ? (
                 <div className="sc-filters">
-                  <label>
-                    รายการ
-                    <input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={(e) => setExtraForm({ ...extraForm, list_label: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveExtra(); }} />
-                  </label>
+                  {(() => {
+                    const set = (k) => (e) => setExtraForm({ ...extraForm, [k]: e.target.value });
+                    const onKey = (e) => { if (e.key === 'Enter') saveExtra(); if (e.key === 'Escape') setExtraForm(null); };
+                    return (
+                      <>
+                        <label>วันที่<input type="datetime-local" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
+                        <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
+                        <label>รายการ<input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
+                        <label>รับเข้า<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
+                        <label>จ่ายออก<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
+                        <label>คงเหลือ<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
+                        <label>ผู้ทำรายการ<input type="text" maxLength={200} value={extraForm.performer_name} onChange={set('performer_name')} onKeyDown={onKey} /></label>
+                        <label>หมายเหตุ<input type="text" maxLength={500} value={extraForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
+                      </>
+                    );
+                  })()}
                   <button type="button" className="btn btn-primary" onClick={saveExtra} disabled={extraSaving}>
                     {extraSaving ? 'กำลังบันทึก...' : extraForm.id ? 'บันทึกการแก้ไข' : 'เพิ่มบรรทัด'}
                   </button>
@@ -918,7 +937,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   <Icon name="plus" size={15} /> เพิ่มบรรทัดล่าง
                 </button>
               )}
-              <p className="description" style={{ marginTop: 6 }}>บรรทัดที่เพิ่มแสดงเฉพาะช่องรายการ ช่องอื่นเว้นว่าง และไม่เปลี่ยนจำนวนรับเข้า/จ่ายออกและยอดคงเหลือ</p>
+              <p className="description" style={{ marginTop: 6 }}>บรรทัดที่เพิ่มกรอกได้ทุกช่อง (ช่องที่ไม่กรอกจะเว้นว่าง) ใช้บันทึกประวัติเพื่อแสดง/พิมพ์เท่านั้น ไม่เปลี่ยนยอดคงเหลือจริงของสินค้า</p>
             </div>
           )}
           <h4 style={{ fontSize: 14, margin: '18px 0 8px' }}>ใบเบิกที่ค้างอยู่</h4>

@@ -474,9 +474,19 @@ const orNA = (v) => (v === null || v === undefined || v === '' ? 'N/A' : v);
 export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
   const out = [{ date: '', list: 'ยอดยกมา', ref: '', qin: null, qout: null, bal: num(summary.opening), note: '' }];
   rows.forEach((r) => {
-    // บรรทัดที่เพิ่มเอง: แสดงเฉพาะช่องรายการ ช่องอื่นเว้นว่าง (ไม่ใส่ N/A)
+    // บรรทัดที่เพิ่มเอง: แสดงเฉพาะช่องที่กรอก ช่องอื่นเว้นว่าง (ไม่ใส่ N/A)
     if (r.extra) {
-      out.push({ blank: true, date: '', list: r.list_label || '', ref: '', qin: '', qout: '', bal: '', note: '' });
+      const numOrBlank = (v) => (v === null || v === undefined || v === '' ? '' : num(v));
+      out.push({
+        blank: true,
+        date: r.created_at ? shortDate2(r.created_at) : '',
+        list: r.list_label || '',
+        ref: r.extra_ref || '',
+        qin: numOrBlank(r.extra_qin),
+        qout: numOrBlank(r.extra_qout),
+        bal: numOrBlank(r.extra_bal),
+        note: [r.extra_note, r.extra_by && `โดย ${r.extra_by}`].filter(Boolean).join(' · '),
+      });
       return;
     }
     out.push({
