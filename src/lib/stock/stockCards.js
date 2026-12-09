@@ -172,7 +172,7 @@ export async function loadExtraRows(partId) {
     .from('stock_card_extra_rows')
     .select(EXTRA_COLS)
     .eq('part_id', partId)
-    .order('row_date', { ascending: true })
+    .order('row_date', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true });
   if (error) {
     if (isMissingExtra(error)) return []; // ยังไม่ได้รัน migration: ไม่แสดงบรรทัดเพิ่ม
@@ -182,7 +182,7 @@ export async function loadExtraRows(partId) {
         .from('stock_card_extra_rows')
         .select('id, part_id, row_date, list_label, reference_no, note')
         .eq('part_id', partId)
-        .order('row_date', { ascending: true })
+        .order('row_date', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: true });
       if (old.error) throw old.error;
       return old.data ?? [];
@@ -201,7 +201,7 @@ const cleanNum = (v, label) => {
 
 const cleanExtra = (v) => {
   const row = {
-    row_date: v.row_date ? new Date(v.row_date).toISOString() : new Date().toISOString(),
+    row_date: v.row_date ? new Date(v.row_date).toISOString() : null, // ไม่บังคับวันที่
     list_label: String(v.list_label || '').trim() || null,
     reference_no: String(v.reference_no || '').trim() || null,
     note: String(v.note || '').trim() || null,

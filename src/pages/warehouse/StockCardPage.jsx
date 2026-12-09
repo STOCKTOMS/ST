@@ -355,8 +355,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setError('');
     setExtraForm(
       row
-        ? { id: row.id, row_date: toLocalInput(row.row_date), list_label: row.list_label || '', reference_no: row.reference_no || '', qty_in: row.qty_in ?? '', qty_out: row.qty_out ?? '', balance: row.balance ?? '', performer_name: row.performer_name || '', note: row.note || '' }
-        : { row_date: toLocalInput(), list_label: '', reference_no: '', qty_in: '', qty_out: '', balance: '', performer_name: '', note: '' }
+        ? { id: row.id, row_date: row.row_date ? toLocalInput(row.row_date) : '', list_label: row.list_label || '', reference_no: row.reference_no || '', qty_in: row.qty_in ?? '', qty_out: row.qty_out ?? '', balance: row.balance ?? '', performer_name: row.performer_name || '', note: row.note || '' }
+        : { row_date: '', list_label: '', reference_no: '', qty_in: '', qty_out: '', balance: '', performer_name: '', note: '' }
     );
   }
 
@@ -881,7 +881,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   extraRows.map((row) =>
                     extraForm?.id === row.id ? null : (
                       <tr key={row.id} className="sc-extra">
-                        <td>{fmtDateTime(row.row_date)}</td>
+                        <td>{row.row_date ? fmtDateTime(row.row_date) : ''}</td>
                         <td>{row.reference_no || ''}</td>
                         <td>
                           <span className="sc-label">
@@ -914,7 +914,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     const onKey = (e) => { if (e.key === 'Enter') saveExtra(); if (e.key === 'Escape') setExtraForm(null); };
                     return (
                       <>
-                        <label>วันที่<input type="datetime-local" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
+                        <label>วันที่ (ไม่บังคับ)<input type="datetime-local" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
                         <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
                         <label>รายการ<input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
                         <label>รับเข้า<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
