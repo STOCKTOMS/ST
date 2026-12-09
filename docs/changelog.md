@@ -1,5 +1,11 @@
 # รายการแก้ไข TOMS Stock
 
+## 2026-12-09 — ใบคืนของเปล่า + ปุ่ม/ตัวกรองมาตรฐานเดียวกัน
+- เพิ่มแท็บ "สร้างใบคืนของเปล่า" (คืนของโดยไม่อ้างอิงใบเบิก) ส่งให้คลังตรวจรับโดยตรง — หน้า `BlankReturnPage.jsx`, ส่วนตรวจรับใน `BlankReturnReceiveSection.jsx` (หน้า "ตรวจรับคืนเข้าคลัง")
+- ต้องรัน `supabase/migrations/20261209_blank_return_slips.sql` ก่อนใช้งาน (ตาราง blank_return_slips / blank_return_slip_items + ฟังก์ชัน create/cancel/receive/reject_blank_return; เพิ่มสต็อกผ่าน adjust_stock เดิม)
+- ปุ่ม: ใช้ btn-primary / btn-neutral / btn-danger / btn-success ตามหน้าที่ แทน refresh-button ทั้งหมด
+- ตัวกรอง: เพิ่ม `src/styles/filters.css` รวมหน้าตาช่องกรอก/ดรอปดาวน์/ป้ายชื่อ/กรอบแถบกรอง
+
 ## 7 ธ.ค. 2026 — ความปลอดภัย + LINE
 **ต้องรัน `supabase/migrations/20261113_security_hardening.sql` ก่อน deploy ส่วนอื่น** (ดูลำดับ deploy ท้ายหัวข้อนี้)
 - `line-webhook`: `lowStock()` ดึงข้อมูลทีละหน้า (เดิม `.in()` กับรหัสนับพัน ทำให้ URL ยาวเกินและผลถูกตัดที่ 1000 แถว); ลบ key `pending_issue` ที่ซ้ำ; `pendingCarousel` กรองสิทธิ์ใน query; ปุ่มอนุมัติในกลุ่มตอบข้อความแทนการเงียบ; ปุ่ม "ยืนยัน" เช็กสถานะใบก่อนอนุมัติ; จำกัดการเดารหัสผูกบัญชี (ผิดเกิน 5 ครั้ง/15 นาที, เก็บในหน่วยความจำ จึงเป็น best-effort)

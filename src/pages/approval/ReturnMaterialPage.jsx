@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { rememberReturnNo } from '../../lib/core/activityLog.js';
+import BlankReturnReceiveSection from '../../components/request/BlankReturnReceiveSection.jsx';
 
 function formatDate(value) {
   if (!value) return '—';
@@ -597,6 +598,8 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
           />
         </label>
       </div>
+
+      <BlankReturnReceiveSection refreshKey={refreshKey} />
 
       {messages}
 

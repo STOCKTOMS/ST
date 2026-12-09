@@ -30,6 +30,7 @@ const StoreIssuePage = lazyPage(() => import('./pages/approval/StoreIssuePage.js
 const ReturnMaterialPage = lazyPage(() => import('./pages/approval/ReturnMaterialPage.jsx'));
 const CreateStockRequestPage = lazyPage(() => import('./pages/request/CreateStockRequestPage.jsx'));
 const RequestReturnPage = lazyPage(() => import('./pages/request/RequestReturnPage.jsx'));
+const BlankReturnPage = lazyPage(() => import('./pages/request/BlankReturnPage.jsx'));
 const MyDraftsPage = lazyPage(() => import('./pages/request/MyDraftsPage.jsx'));
 const SignatureManager = lazyPage(() => import('./components/user/SignatureManager.jsx'));
 const ChainOfCommandPage = lazyPage(() => import('./pages/admin/ChainOfCommandPage.jsx'));
@@ -311,7 +312,7 @@ function MainApp() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [usersMenuOpen, setUsersMenuOpen] = useState(false);
   const [approvalMenuOpen, setApprovalMenuOpen] = useState(false);
-  const [createTab, setCreateTab] = useState('create'); // create | return
+  const [createTab, setCreateTab] = useState('create'); // create | return | blank
   const [returnTabKey, setReturnTabKey] = useState(0);
   // เปิดฉบับร่างใบคืนของจากหน้า "ฉบับร่างของฉัน" : { requestId, draftId }
   const [returnFocus, setReturnFocus] = useState(null);
@@ -3093,12 +3094,24 @@ function MainApp() {
                 >
                   ⇄ คืนของ (อ้างอิงใบเบิก)
                 </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={createTab === 'blank'}
+                  className={`page-tab ${createTab === 'blank' ? 'active' : ''}`}
+                  onClick={() => setCreateTab('blank')}
+                >
+                  <Icon name="plus" size={16} /> สร้างใบคืนของเปล่า
+                </button>
               </div>
 
               {/* แสดงทั้งสองแท็บไว้ เพื่อไม่ให้ข้อมูลที่กรอกในฟอร์มสร้างใบเบิกหายตอนสลับแท็บ */}
               <div style={{ display: createTab === 'create' ? 'block' : 'none' }}>
                 <CreateStockRequestPage onViewRequests={() => openPage('requests')} />
               </div>
+
+              {createTab === 'blank' && <BlankReturnPage />}
 
               {createTab === 'return' && (
                 <RequestReturnPage
