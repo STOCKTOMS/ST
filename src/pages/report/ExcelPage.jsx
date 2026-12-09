@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { exportRowsToXlsx, readXlsxRows } from '../../lib/export/excel.js';
@@ -15,7 +15,7 @@ const num = (v) => Number(v || 0);
 const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `x-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 const HEAD_PARTS = ['รหัส', 'ชื่อสินค้า', 'ประเภทหลัก', 'หน่วย', 'จุดขั้นต่ำ'];
 
-export default function ExcelPage() {
+export default function ExcelPage({ canReset = false }) {
   const [busy, setBusy] = useState('');
   const partsInputRef = useRef(null);
   const countInputRef = useRef(null);
@@ -25,6 +25,15 @@ export default function ExcelPage() {
   const [preview, setPreview] = useState(null); // { kind, rows: [...], warehouseId }
   const [warehouses, setWarehouses] = useState(null);
   const [whId, setWhId] = useState('');
+  const [resetWh, setResetWh] = useState('');
+
+  useEffect(() => {
+    if (!canReset || warehouses) return;
+    supabase.from('warehouses').select('id, name').order('name').then(({ data }) => {
+      setWarehouses(data ?? []);
+      if ((data ?? []).length === 1) setResetWh(data[0].id);
+    });
+  }, [canReset, warehouses]);
 
   const run = async (label, fn) => { setBusy(label); setError(''); try { await fn(); } catch (e) { setError(`${label}ไม่สำเร็จ: ${e?.message || e}`); } finally { setBusy(''); } };
 
@@ -127,6 +136,36 @@ export default function ExcelPage() {
     });
   }
 
+  // รีเซ็ตยอดคงเหลือทุกสินค้าในคลังที่เลือกเป็น 0 (admin เท่านั้น)
+  // ใช้ adjust_stock โหมด adjust จึงมีประวัติความเคลื่อนไหวครบ และสำรองยอดเดิมเป็นไฟล์ Excel ก่อนเริ่ม
+  const resetAllToZero = () => run('รีเซ็ตยอด', async () => {
+    if (!canReset) throw new Error('เฉพาะ Admin เท่านั้น');
+    if (!resetWh) throw new Error('กรุณาเลือกคลัง');
+    const whName = (warehouses ?? []).find((w) => w.id === resetWh)?.name || '';
+    const parts = await loadAllActiveParts();
+    const pMap = new Map(parts.map((p) => [p.id, p]));
+    const onHand = new Map();
+    for (let f = 0; f < 100000; f += 1000) {
+      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', resetWh).range(f, f + 999);
+      if (err) throw err;
+      for (const b of data ?? []) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
+      if ((data ?? []).length < 1000) break;
+    }
+    const targets = [...onHand.entries()].filter(([id, q]) => q !== 0 && pMap.has(id)).map(([id, q]) => ({ part: pMap.get(id), qty: q }));
+    if (!targets.length) { setError('ไม่มีสินค้าที่มียอดคงเหลือในคลังนี้'); return; }
+    if (!window.confirm(`รีเซ็ตยอดสินค้า ${targets.length} รายการ ในคลัง "${whName}" ให้เป็น 0?\n\nระบบจะดาวน์โหลดไฟล์สำรองยอดเดิมก่อน และบันทึกเป็นรายการปรับยอดในสต็อคการ์ด (ย้อนกลับไม่ได้)`)) return;
+    if (window.prompt('พิมพ์คำว่า รีเซ็ต เพื่อยืนยัน') !== 'รีเซ็ต') { setError('ยกเลิกการรีเซ็ต (ไม่ได้พิมพ์คำยืนยัน)'); return; }
+    const day = new Date().toISOString().slice(0, 10);
+    await exportRowsToXlsx(`backup-balances-${day}`, 'ยอดก่อนรีเซ็ต', [['รหัส', 'ชื่อสินค้า', 'คลัง', 'หน่วย', 'คงเหลือ'], ...targets.map((t) => [t.part.part_code, t.part.part_name, whName, t.part.unit || '', t.qty])]);
+    let ok = 0; const fails = [];
+    for (const t of targets) {
+      const { error: err } = await supabase.rpc('adjust_stock', { p_part_id: t.part.id, p_warehouse_id: resetWh, p_mode: 'adjust', p_quantity: 0, p_reference_no: 'รีเซ็ตยอด', p_note: 'รีเซ็ตยอดเป็น 0 เพื่อกรอกข้อมูลใหม่', p_idempotency_key: uid() });
+      if (err) fails.push(`${t.part.part_code}: ${err.message}`); else ok += 1;
+    }
+    notify.success(`รีเซ็ตยอดเป็น 0 สำเร็จ ${ok} รายการ`);
+    if (fails.length) setError(`ไม่สำเร็จ ${fails.length} รายการ: ${fails.slice(0, 5).join(' | ')}`);
+  });
+
   const btn = (label, fn, key) => <button type="button" className="refresh-button" disabled={Boolean(busy)} onClick={fn} key={key || label}>{busy === label ? 'กำลังทำงาน...' : label}</button>;
 
   return (
@@ -155,6 +194,16 @@ export default function ExcelPage() {
           </div>
         ))}
       </div>
+      {canReset && (
+        <div style={{ marginTop: 26, padding: 14, border: '1.5px solid #fca5a5', borderRadius: 12, background: '#fef2f2' }}>
+          <h4 style={{ margin: '0 0 6px', color: '#b91c1c' }}>รีเซ็ตยอดสต็อกเป็น 0 (Admin)</h4>
+          <p className="description" style={{ margin: '0 0 10px' }}>ตั้งยอดคงเหลือทุกสินค้าในคลังที่เลือกเป็น 0 เพื่อกรอกใหม่ ระบบดาวน์โหลดไฟล์สำรองยอดเดิมให้ก่อน และบันทึกเป็นรายการปรับยอดในสต็อคการ์ด สินค้าที่มียอดถูกจองไว้อาจรีเซ็ตไม่ได้ (จะแสดงในรายการไม่สำเร็จ)</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={resetWh} onChange={(e) => setResetWh(e.target.value)} disabled={Boolean(busy)}><option value="">-- เลือกคลัง --</option>{(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+            <button type="button" className="refresh-button" style={{ color: '#b91c1c' }} disabled={Boolean(busy) || !resetWh} onClick={resetAllToZero}>{busy === 'รีเซ็ตยอด' ? 'กำลังทำงาน...' : 'รีเซ็ตยอดเป็น 0'}</button>
+          </div>
+        </div>
+      )}
       {preview && (
         <div style={{ marginTop: 18 }}>
           <h4>ตัวอย่างก่อนนำเข้า ({preview.rows.filter((r) => !r.problem).length} ใช้ได้ / {preview.rows.filter((r) => r.problem).length} มีปัญหา)</h4>

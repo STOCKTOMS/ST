@@ -3165,7 +3165,7 @@ function MainApp() {
           {(isAdmin || isStoreHead) && activePage === 'excel-tools' && (
             <>
               <PageHeading page="excel-tools" title={PAGE_TITLES['excel-tools']} onNavigate={openPage} />
-              <ExcelPage />
+              <ExcelPage canReset={isAdmin} />
             </>
           )}
 
