@@ -846,16 +846,15 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   <th className="num">รับเข้า</th>
                   <th className="num">จ่ายออก</th>
                   <th className="num">คงเหลือ</th>
-                  <th>ผู้ทำรายการ</th>
                   <th>หมายเหตุ</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
-                  <tr><td colSpan="8" className="empty-state">กำลังโหลดสต็อคการ์ด...</td></tr>
+                  <tr><td colSpan="7" className="empty-state">กำลังโหลดสต็อคการ์ด...</td></tr>
                 )}
                 {!loading && !error && view.rows.length === 0 && (
-                  <tr><td colSpan="8" className="empty-state">ไม่มีความเคลื่อนไหวในช่วงที่เลือก</td></tr>
+                  <tr><td colSpan="7" className="empty-state">ไม่มีความเคลื่อนไหวในช่วงที่เลือก</td></tr>
                 )}
                 {!loading && (
                   <tr className="sc-open">
@@ -903,7 +902,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         </span>
                       )}
                     </td>
-                    <td></td>
                     <td></td>
                   </tr>
                 )}
@@ -953,7 +951,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                       <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
                       <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
                       <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
-                      <td>{names[row.performed_by] || 'N/A'}</td>
                       <td>
                         {noteEditId === row.id ? (
                           <span className="sc-edit">
@@ -1009,7 +1006,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         <td className="num sc-in">{row.qty_in ?? ''}</td>
                         <td className="num sc-out">{row.qty_out ?? ''}</td>
                         <td className="num sc-bal">{extraBalances[idx]}</td>
-                        <td>{row.performer_name || ''}</td>
                         <td>{row.note || ''}</td>
                       </tr>
                     )
@@ -1032,7 +1028,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
                         <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
                         <label>คงเหลือ (ว่าง = คำนวณเอง)<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
-                        <label>ผู้ทำรายการ<input type="text" maxLength={200} value={extraForm.performer_name} onChange={set('performer_name')} onKeyDown={onKey} /></label>
                         <label>หมายเหตุ<input type="text" maxLength={500} value={extraForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
                       </>
                     );
