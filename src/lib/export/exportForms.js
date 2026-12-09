@@ -198,6 +198,67 @@ export function returnModel(ret) {
   };
 }
 
+/**
+ * โหลดข้อมูล "ใบคืนของเปล่า" (ไม่อ้างอิงใบเบิก) ให้อยู่ในรูปเดียวกับใบคืนของเดิม
+ * ลายเซ็น: ผู้คืน = ลายเซ็นปัจจุบันของผู้สร้างใบ / ผู้อนุมัติ และผู้รับคืน (ช่อง "ผู้จ่ายของ") = สำเนาที่เก็บไว้ตอนทำรายการ
+ * (ใบที่ยังไม่ผ่านขั้นนั้นจะเว้นลายเซ็นว่าง)
+ */
+export async function loadBlankReturnDocument({ slipId }) {
+  const { data: header, error } = await supabase
+    .from('blank_return_slips')
+    .select('*, department:departments(name), items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
+    .eq('id', slipId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!header) throw new Error('ไม่พบข้อมูลใบคืนของเปล่า');
+
+  const personFor = async (userId, snapshot) => {
+    if (!userId) return { id: null, profile: null, signature: null };
+    const [profileResult, sig] = await Promise.all([
+      supabase.from('profiles').select('user_id, full_name, position').eq('user_id', userId).maybeSingle(),
+      snapshot ? Promise.resolve(snapshot) : loadSignature(userId),
+    ]);
+    return { id: userId, profile: profileResult.data ?? null, signature: sig };
+  };
+  const received = header.status === 'received';
+  const [returner, approver, receiver] = await Promise.all([
+    personFor(header.created_by, null),
+    personFor(header.approval_by, header.approval_signature_data),
+    received ? personFor(header.responded_by || header.decided_by, header.responded_signature_data) : personFor(null),
+  ]);
+  return { header, returner, approver, receiver };
+}
+
+export function blankReturnModel(doc) {
+  const { header, returner, approver, receiver } = doc;
+  return {
+    kind: 'return',
+    docNo: header.slip_no,
+    refNo: '',
+    name: returner.profile?.full_name || '',
+    division: header.department?.name || '',
+    date: shortDate(header.created_at),
+    jobName: header.job_name || '',
+    jobNo: header.job_no || '',
+    customer: header.customer_name || '',
+    remark: [header.reason, 'ใบคืนของเปล่า (ไม่อ้างอิงใบเบิก)'].filter(Boolean).join(' · '),
+    items: (header.items ?? []).map((line) => ({
+      code: line.part?.part_code || '',
+      desc: line.part?.part_name || '',
+      qty: '', // ไม่มีใบเบิกอ้างอิง จึงไม่มีจำนวนเบิก/จ่าย (PDF กากบาทช่องนี้เหมือนใบคืนปกติ)
+      unit: line.part?.unit || '',
+      retQty: num(line.quantity),
+      retUnit: line.part?.unit || '',
+      note: line.note || '',
+    })),
+    sigs: {
+      receiver: { name: personLabel(returner.profile, returner.id), image: returner.signature },
+      approver: approver.id ? { name: personLabel(approver.profile, approver.id), image: approver.signature } : { name: '', image: null },
+      issuer: receiver.id ? { name: personLabel(receiver.profile, receiver.id), image: receiver.signature } : { name: '', image: null },
+    },
+  };
+}
+
 export async function loadRequestModelByRef(ref) {
   const r = typeof ref === 'string' ? { id: ref } : ref;
   let id = r.id;
@@ -381,6 +442,12 @@ export async function exportReturnRequestXlsx(ref) {
   const m = returnModel(await loadReturnDocument(ref));
   const wb = await buildRequestWorkbook(m);
   await saveWorkbook(wb, `ใบคืนวัสดุ-${m.docNo}`);
+}
+
+export async function exportBlankReturnXlsx(ref) {
+  const m = blankReturnModel(await loadBlankReturnDocument(ref));
+  const wb = await buildRequestWorkbook(m);
+  await saveWorkbook(wb, `ใบคืนของเปล่า-${m.docNo}`);
 }
 
 /* ====================== Excel: สต็อคการ์ด (TOMS-F-ST-02) ====================== */

@@ -2,7 +2,7 @@ import html2pdf from 'html2pdf.js';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { SIGNATURE_FONT } from '../../components/request/RequestDocument.jsx';
-import { requestFormHtml, stockCardFormHtml, stockCardCss, stockCardBlocksHtml, loadRequestModelByRef, loadReturnDocument, returnModel } from './exportForms.js';
+import { requestFormHtml, stockCardFormHtml, stockCardCss, stockCardBlocksHtml, loadRequestModelByRef, loadReturnDocument, returnModel, loadBlankReturnDocument, blankReturnModel } from './exportForms.js';
 import { loadStockCards } from '../stock/stockCards.js';
 import { STATUS_LABELS as BASE_STATUS_LABELS, STATUS_COLORS } from '../core/constants.js';
 
@@ -247,6 +247,11 @@ export async function exportStockRequestPdf(ref) {
 export async function exportReturnRequestPdf(ref) {
   const model = returnModel(await loadReturnDocument(ref));
   await printHtml(requestFormHtml(model, formFontCss()), `ใบคืนวัสดุ-${model.docNo}`, { plain: true });
+}
+
+export async function exportBlankReturnPdf(ref) {
+  const model = blankReturnModel(await loadBlankReturnDocument(ref));
+  await printHtml(requestFormHtml(model, formFontCss()), `ใบคืนของเปล่า-${model.docNo}`, { plain: true });
 }
 
 export async function exportStockCardPdf(args) {

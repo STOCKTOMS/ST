@@ -5,6 +5,7 @@ import {
   countRowsByStatus,
   loadPendingReturnApprovals,
 } from '../lib/stock/dashboardData.js';
+import { loadPendingBlankReturnApprovals } from '../lib/stock/blankReturn.js';
 import { loadStockAlerts } from '../lib/stock/stockAlerts.js';
 
 const EMPTY = { lowStock: 0, approval: 0, returnApproval: 0, issue: 0, returns: 0 };
@@ -59,11 +60,13 @@ export default function useSidebarBadges({
     }
     let active = true;
     (async () => {
-      const [req, ret, retApproval] = await Promise.allSettled([
+      const [req, ret, retApproval, blankApproval] = await Promise.allSettled([
         countRowsByStatus('stock_requests', [...APPROVAL_STATUSES, ...ISSUE_STATUSES]),
         canStore ? countOpenReturnRequests() : Promise.resolve(0),
         // ใบคืนของที่รอผู้อนุมัติ (นับตามแผนกเดียวกับหน้าอนุมัติ)
         canApprove ? loadPendingReturnApprovals() : Promise.resolve([]),
+        // ใบคืนของเปล่าที่รอผู้อนุมัติ รวมในตัวเลขเดียวกับใบคืนของ
+        canApprove ? loadPendingBlankReturnApprovals() : Promise.resolve([]),
       ]);
       if (!active) return;
       setBadges((b) => {
@@ -74,7 +77,9 @@ export default function useSidebarBadges({
           approval: counts ? (canApprove ? sum(APPROVAL_STATUSES) : 0) : b.approval,
           issue: counts ? (canStore ? sum(ISSUE_STATUSES) : 0) : b.issue,
           returnApproval:
-            retApproval.status === 'fulfilled' ? retApproval.value.length : b.returnApproval,
+            retApproval.status === 'fulfilled'
+              ? retApproval.value.length + (blankApproval.status === 'fulfilled' ? blankApproval.value.length : 0)
+              : b.returnApproval,
           returns: ret.status === 'fulfilled' ? ret.value : b.returns,
         };
       });

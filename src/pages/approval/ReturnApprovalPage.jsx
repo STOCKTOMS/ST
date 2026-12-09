@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RequestListStyle } from '../../components/request/RequestListStyle.jsx';
 import ReturnApprovalSection from './ReturnApprovalSection.jsx';
+import BlankReturnApprovalSection from './BlankReturnApprovalSection.jsx';
 
 /** หน้า "อนุมัติใบคืนของ" แยกจากหน้าอนุมัติใบเบิก (ใช้การ์ดและสไตล์เดียวกัน) */
 export default function ReturnApprovalPage({ refreshKey = 0 }) {
@@ -24,6 +25,7 @@ export default function ReturnApprovalPage({ refreshKey = 0 }) {
       </header>
 
       <ReturnApprovalSection standalone refreshKey={`${refreshKey}-${localKey}`} />
+      <BlankReturnApprovalSection refreshKey={`${refreshKey}-${localKey}`} />
     </section>
   );
 }

@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts } from '../../lib/stock/parts.js';
+import { BLANK_RETURN_STATUS } from '../../lib/stock/blankReturn.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 import Icon from '../../components/common/Icon.jsx';
+import { exportBlankReturnPdf } from '../../lib/export/exportPdfLazy.js';
+import { exportBlankReturnXlsx } from '../../lib/export/exportForms.js';
 
 // ใบคืนของเปล่า: คืนของโดยไม่อ้างอิงใบเบิก (เลือกสินค้าเอง เหมือนหน้าสร้างใบเบิก)
-// ส่งให้คลังตรวจรับโดยตรง สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น (ดู supabase/migrations/20261209_blank_return_slips.sql)
-
-export const BLANK_RETURN_STATUS = {
-  pending: { label: 'รอคลังตรวจรับ', colors: ['#fff7ed', '#9a3412'] },
-  received: { label: 'รับคืนสมบูรณ์', colors: ['#ecfdf5', '#047857'] },
-  rejected: { label: 'คลังไม่รับคืน', colors: ['#fef2f2', '#b91c1c'] },
-  cancelled: { label: 'ยกเลิกแล้ว', colors: ['#f1f5f9', '#667487'] },
-};
+// ขั้นตอน: ส่งให้ผู้อนุมัติของแผนก -> อนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ -> สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น
+// (ดู supabase/migrations/20261209_blank_return_slips.sql และ 20261210_blank_return_approval.sql)
 
 // ประเภทหลักใช้คอลัมน์เดียวกับหน้าสร้างใบเบิกวัสดุ
 const CATEGORY_COLUMN = 'ประเภทหลัก';
@@ -67,11 +64,14 @@ export default function BlankReturnPage() {
   const [jobName, setJobName] = useState('');
   const [jobNo, setJobNo] = useState('');
   const [customerName, setCustomerName] = useState('');
+  const [departments, setDepartments] = useState([]);
+  const [departmentId, setDepartmentId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
   const [mine, setMine] = useState([]);
   const [busyId, setBusyId] = useState('');
+  const [exportingId, setExportingId] = useState('');
   const submittingRef = useRef(false);
 
   const loadMine = useCallback(async () => {
@@ -80,7 +80,7 @@ export default function BlankReturnPage() {
     if (!uid) return;
     const { data, error } = await supabase
       .from('blank_return_slips')
-      .select('id, slip_no, reason, status, created_at, decision_note, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
+      .select('id, slip_no, reason, status, created_at, decision_note, approval_note, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
       .eq('created_by', uid)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -104,6 +104,27 @@ export default function BlankReturnPage() {
         if (active) setLoading(false);
       }
       if (active) loadMine();
+      // แผนกที่ใบคืนของจะถูกส่งไปให้ผู้อนุมัติ (ผู้ใช้หลายแผนกเลือกได้) โหลดไม่ได้ก็ไม่เป็นไร ฐานข้อมูลจะใช้แผนกหลักให้
+      try {
+        const { data: auth } = await supabase.auth.getUser();
+        const uid = auth?.user?.id;
+        if (!uid) return;
+        const [access, profile] = await Promise.all([
+          supabase.from('employee_department_access').select('department_id, departments(id, name, is_active)').eq('user_id', uid),
+          supabase.from('profiles').select('department_id').eq('user_id', uid).maybeSingle(),
+        ]);
+        let list = (access.data || []).map((row) => row.departments).filter((d) => d && d.is_active);
+        if (!list.length && profile.data?.department_id) {
+          const { data: dept } = await supabase.from('departments').select('id, name, is_active').eq('id', profile.data.department_id).eq('is_active', true).maybeSingle();
+          if (dept) list = [dept];
+        }
+        if (active && list.length) {
+          setDepartments(list);
+          setDepartmentId((profile.data?.department_id && list.find((d) => d.id === profile.data.department_id)?.id) || list[0].id);
+        }
+      } catch (error) {
+        console.warn('Load departments for blank return failed:', error);
+      }
     })();
     return () => { active = false; };
   }, [loadMine]);
@@ -194,8 +215,9 @@ export default function BlankReturnPage() {
       payload.push({ part_id: row.part.id, quantity: qty, note: row.note.trim() || null });
     }
 
+    const departmentName = departments.find((d) => d.id === departmentId)?.name;
     const summary = items.map((row) => `• ${row.part.part_code} ${row.part.part_name}: ${numberText(row.quantity)} ${row.part.unit || ''}`).join('\n');
-    if (!window.confirm(`ยืนยันสร้างใบคืนของเปล่า?\n\n${summary}\n\nเหตุผล: ${reason.trim()}\n\nใบคืนของจะถูกส่งให้คลังตรวจรับ สต็อกจะเพิ่มเมื่อคลังรับคืนแล้วเท่านั้น`)) return;
+    if (!window.confirm(`ยืนยันสร้างใบคืนของเปล่า?\n\n${summary}\n\nเหตุผล: ${reason.trim()}\n\nใบคืนของจะถูกส่งให้ผู้อนุมัติ${departmentName ? `ของแผนก ${departmentName}` : ''}พิจารณาก่อน เมื่ออนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ สต็อกจะเพิ่มเมื่อคลังรับคืนแล้วเท่านั้น`)) return;
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -206,10 +228,11 @@ export default function BlankReturnPage() {
         p_job_name: jobName.trim() || null,
         p_job_no: jobNo.trim() || null,
         p_customer_name: customerName.trim() || null,
+        p_department_id: departmentId || null,
       });
       if (error) throw error;
       const result = Array.isArray(data) ? data[0] : data;
-      setPageMessage(`ส่งใบคืนของเปล่า เลขที่ ${result?.out_slip_no || '—'} ให้คลังตรวจรับแล้ว — สต็อกจะเพิ่มเมื่อคลังรับคืน`);
+      setPageMessage(`ส่งใบคืนของเปล่า เลขที่ ${result?.out_slip_no || '—'} ให้ผู้อนุมัติพิจารณาแล้ว — เมื่ออนุมัติจะส่งต่อให้คลังตรวจรับ และสต็อกจะเพิ่มเมื่อคลังรับคืน`);
       resetForm();
       await loadMine();
     } catch (error) {
@@ -218,6 +241,21 @@ export default function BlankReturnPage() {
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
+    }
+  }
+
+  async function exportSlip(slip, kind) {
+    if (exportingId) return;
+    setExportingId(slip.id);
+    setPageError('');
+    try {
+      if (kind === 'pdf') await exportBlankReturnPdf({ slipId: slip.id });
+      else await exportBlankReturnXlsx({ slipId: slip.id });
+    } catch (error) {
+      console.error('Export blank return error:', error);
+      setPageError(`ดาวน์โหลด${kind === 'pdf' ? ' PDF' : ' Excel'} ไม่สำเร็จ: ${errorText(error)}`);
+    } finally {
+      setExportingId('');
     }
   }
 
@@ -245,7 +283,7 @@ export default function BlankReturnPage() {
         <div>
           <h3>สร้างใบคืนของเปล่า</h3>
           <p className="description">
-            ใช้เมื่อต้องการคืนของที่ไม่มีใบเบิกอ้างอิง ใบคืนของจะถูกส่งให้คลังตรวจรับโดยตรง สต็อกจะเพิ่มเมื่อคลังรับคืนจริงเท่านั้น
+            ใช้เมื่อต้องการคืนของที่ไม่มีใบเบิกอ้างอิง ใบคืนของจะถูกส่งให้ผู้อนุมัติพิจารณาก่อน เมื่ออนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ สต็อกจะเพิ่มเมื่อคลังรับคืนจริงเท่านั้น
           </p>
         </div>
       </div>
@@ -258,6 +296,16 @@ export default function BlankReturnPage() {
       ) : (
         <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
           <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            {departments.length > 1 && (
+              <label className="form-row" style={{ ...label, gridColumn: '1 / -1' }}>
+                <span>แผนกที่ส่งให้ผู้อนุมัติ {required}</span>
+                <select style={input} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} disabled={submitting}>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>{department.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="form-row" style={{ ...label, gridColumn: '1 / -1' }}>
               <span>เหตุผลในการคืนของ {required}</span>
               <input type="text" style={input} value={reason} onChange={(e) => setReason(e.target.value)} disabled={submitting} placeholder="เช่น ใช้ไม่หมด / สั่งเกิน / เบิกผิดรุ่น" />
@@ -397,7 +445,7 @@ export default function BlankReturnPage() {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button className="btn btn-primary" type="submit" disabled={submitting || items.length === 0}>
-              {submitting ? 'กำลังส่งใบคืนของ...' : 'ส่งใบคืนของให้คลังตรวจรับ'}
+              {submitting ? 'กำลังส่งใบคืนของ...' : 'ส่งใบคืนของให้ผู้อนุมัติ'}
             </button>
             <button
               type="button"
@@ -434,8 +482,19 @@ export default function BlankReturnPage() {
                       <li key={i}>{it.part?.part_code} {it.part?.part_name}: {numberText(it.quantity)} {it.part?.unit || ''}{it.note ? ` (${it.note})` : ''}</li>
                     ))}
                   </ul>
+                  {slip.approval_note && <small style={{ color: '#667487' }}>ความเห็นผู้อนุมัติ: {slip.approval_note}</small>}
                   {slip.decision_note && <small style={{ color: '#667487' }}>หมายเหตุจากคลัง: {slip.decision_note}</small>}
-                  {slip.status === 'pending' && (
+                  {['pending_approval', 'pending', 'received'].includes(slip.status) && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" className="refresh-button btn-sm" onClick={() => exportSlip(slip, 'pdf')} disabled={Boolean(exportingId)}>
+                        {exportingId === slip.id ? 'กำลังสร้างไฟล์...' : <><Icon name="download" size={14} /> ดาวน์โหลด PDF</>}
+                      </button>
+                      <button type="button" className="refresh-button btn-sm" onClick={() => exportSlip(slip, 'xlsx')} disabled={Boolean(exportingId)}>
+                        <Icon name="download" size={14} /> ดาวน์โหลด Excel
+                      </button>
+                    </div>
+                  )}
+                  {(slip.status === 'pending_approval' || slip.status === 'pending') && (
                     <div>
                       <button type="button" className="btn btn-danger btn-sm" onClick={() => cancelSlip(slip)} disabled={Boolean(busyId)}>
                         ยกเลิกใบนี้

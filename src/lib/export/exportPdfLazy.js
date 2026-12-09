@@ -10,6 +10,7 @@ const run = async (name, describe, args) => {
 
 export const exportStockRequestPdf = (...args) => run('exportStockRequestPdf', () => 'ส่งออก PDF ใบเบิก', args);
 export const exportReturnRequestPdf = (...args) => run('exportReturnRequestPdf', () => 'ส่งออก PDF ใบคืนของ', args);
+export const exportBlankReturnPdf = (...args) => run('exportBlankReturnPdf', () => 'ส่งออก PDF ใบคืนของเปล่า', args);
 export const exportStockCardPdf = (...args) =>
   run('exportStockCardPdf', ([a]) => `ส่งออก PDF สต็อคการ์ด${a?.part?.part_code ? ` ${a.part.part_code}` : ''}`, args);
 export const exportAllProductsPdf = (...args) => run('exportAllProductsPdf', () => 'ส่งออก PDF สต็อคการ์ดสินค้าทั้งหมด', args);
