@@ -654,7 +654,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-card.low { border-color: #fca5a5; background: #fef2f2; }
         .sc-table td.num, .sc-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
         .sc-table th, .sc-table td, .sc-table td.num, .sc-table th.num { text-align: center; }
-        .sc-table th:nth-child(3), .sc-table tbody tr:not(.sc-open) td:nth-child(3) { text-align: left; }
+        .sc-table th:nth-child(2), .sc-table tbody tr:not(.sc-open) td:nth-child(2) { text-align: left; }
         .sc-table tr.sc-open td { background: #f4f7fb; font-weight: 600; }
         .sc-in { color: #15803d; font-weight: 600; }
         .sc-out { color: #b91c1c; font-weight: 600; }
@@ -838,8 +838,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
               <thead>
                 <tr>
                   <th>วันที่เวลา</th>
-                  <th>เลขที่อ้างอิง</th>
                   <th>รายการ</th>
+                  <th>เลขที่อ้างอิง</th>
                   <th className="num">รับเข้า</th>
                   <th className="num">จ่ายออก</th>
                   <th className="num">คงเหลือ</th>
@@ -857,8 +857,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 {!loading && (
                   <tr className="sc-open">
                     <td></td>
-                    <td></td>
                     <td style={{ textAlign: 'left' }}>ยอดยกมา</td>
+                    <td></td>
                     <td className="num"></td>
                     <td className="num"></td>
                     <td className="num">
@@ -908,7 +908,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   view.rows.map((row) => (
                     <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`} className={isReceiveRow(row) ? 'sc-recv' : undefined}>
                       <td>{fmtDateTime(row.created_at)}</td>
-                      <td>{refText(row)}</td>
                       <td>
                         {editId === row.id ? (
                           <span className="sc-edit">
@@ -947,6 +946,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                           </span>
                         )}
                       </td>
+                      <td>{refText(row)}</td>
                       <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
                       <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
                       <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
@@ -991,7 +991,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     extraForm?.id === row.id ? null : (
                       <tr key={row.id} className="sc-extra">
                         <td>{row.row_date ? fmtDate(row.row_date) : ''}</td>
-                        <td>{row.reference_no || ''}</td>
                         <td>
                           <span className="sc-label">
                             {row.list_label}
@@ -1003,6 +1002,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                             </button>
                           </span>
                         </td>
+                        <td>{row.reference_no || ''}</td>
                         <td className="num sc-in">{row.qty_in ?? ''}</td>
                         <td className="num sc-out">{row.qty_out ?? ''}</td>
                         <td className="num sc-bal">{row.balance ?? ''}</td>
@@ -1024,8 +1024,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     return (
                       <>
                         <label>วันที่ (ไม่บังคับ)<input type="date" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
-                        <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
                         <label>รายการ<input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
+                        <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
                         <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
                         <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
                         <label>คงเหลือ<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
