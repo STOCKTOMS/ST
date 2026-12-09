@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, applyOpening, loadOpening, saveOpening, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -130,6 +130,10 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
   const [rowDeleting, setRowDeleting] = useState(false);
+  const [openingOverride, setOpeningOverride] = useState(null); // ยอดยกมาที่แก้เอง (null = ใช้ค่าอัตโนมัติ)
+  const [openingEdit, setOpeningEdit] = useState(false);
+  const [openingText, setOpeningText] = useState('');
+  const [openingSaving, setOpeningSaving] = useState(false);
 
   /* ---------- โหลดสินค้าทั้งหมด (ใช้ตัวโหลดเดียวกับหน้ารายการสินค้า) ---------- */
   useEffect(() => {
@@ -239,6 +243,14 @@ export default function StockCardPage({ openPage, focusId = '' }) {
       }
 
       try {
+        setOpeningOverride(await loadOpening(target.id));
+      } catch (err) {
+        console.error('Load opening error:', err);
+        setOpeningOverride(null);
+      }
+      setOpeningEdit(false);
+
+      try {
         setExtraRows(await loadExtraRows(target.id));
       } catch (err) {
         console.error('Load extra rows error:', err);
@@ -292,7 +304,13 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   const fullLedger = useMemo(() => buildLedger(scoped.rows, scoped.onHand), [scoped]);
   // แสดงเฉพาะแถวที่มาจากการเบิก/รับคืน (ยอดคำนวณจากทุกรายการแล้ว จึงไม่เพี้ยน)
-  const cardLedger = useMemo(() => fullLedger.filter(isCardRow), [fullLedger]);
+  const cardLedger = useMemo(() => {
+    const rows = fullLedger.filter(isCardRow);
+    // ถ้าตั้งยอดยกมาเอง ให้คำนวณยอดคงเหลือต่อจากค่านั้น (แสดงผลเท่านั้น ไม่กระทบยอดจริง)
+    return openingOverride != null ? applyOpening(rows, openingOverride) : rows;
+  }, [fullLedger, openingOverride]);
+  // ยอดยกมาตั้งต้น (ก่อนแถวแรก) — ใช้เป็นค่าเริ่มต้นตอนแก้ไข
+  const baseOpening = openingOverride ?? (cardLedger.length ? cardLedger[0].balanceBefore : scoped.onHand ?? 0);
 
   const view = useMemo(() => {
     const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : -Infinity;
@@ -303,15 +321,17 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     });
     const opening = inRange.length
       ? inRange[0].balanceBefore
-      : fullLedger.length
-        ? fullLedger.filter((r) => rowTime(r) < fromMs).slice(-1)[0]?.balanceAfter ?? 0
-        : scoped.onHand ?? 0;
+      : cardLedger.length || openingOverride != null
+        ? cardLedger.filter((r) => rowTime(r) < fromMs).slice(-1)[0]?.balanceAfter ?? baseOpening
+        : fullLedger.length
+          ? fullLedger.filter((r) => rowTime(r) < fromMs).slice(-1)[0]?.balanceAfter ?? 0
+          : scoped.onHand ?? 0;
     const totalIn = inRange.reduce((s, r) => s + r.qtyIn, 0);
     const totalOut = inRange.reduce((s, r) => s + r.qtyOut, 0);
     const closing = inRange.length ? inRange[inRange.length - 1].balanceAfter : opening;
     // แสดง/ส่งออกโดยเรียงวันที่จากเก่าไปใหม่
     return { rows: inRange, opening, totalIn, totalOut, closing };
-  }, [fullLedger, cardLedger, dateFrom, dateTo, scoped.onHand]);
+  }, [fullLedger, cardLedger, baseOpening, openingOverride, dateFrom, dateTo, scoped.onHand]);
 
   const lowStock = part && scoped.onHand != null && scoped.onHand <= 0;
 
@@ -458,6 +478,27 @@ export default function StockCardPage({ openPage, focusId = '' }) {
       setError(`แก้ไขช่องหมายเหตุไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
     } finally {
       setNoteSaving(false);
+    }
+  }
+
+  function startOpeningEdit() {
+    setOpeningText(String(baseOpening));
+    setOpeningEdit(true);
+    setError('');
+  }
+
+  async function saveOpeningEdit(clear = false) {
+    if (!part || openingSaving) return;
+    setOpeningSaving(true);
+    setError('');
+    try {
+      const saved = await saveOpening(part.id, clear ? null : openingText === '' ? null : openingText);
+      setOpeningOverride(saved);
+      setOpeningEdit(false);
+    } catch (err) {
+      setError(`แก้ไขยอดยกมาไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setOpeningSaving(false);
     }
   }
 
@@ -813,7 +854,45 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     <td style={{ textAlign: 'left' }}>ยอดยกมา</td>
                     <td className="num">N/A</td>
                     <td className="num">N/A</td>
-                    <td className="num">{fmtQty(view.opening)}</td>
+                    <td className="num">
+                      {openingEdit ? (
+                        <span className="sc-edit">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            inputMode="decimal"
+                            autoFocus
+                            style={{ minWidth: 90, width: 110 }}
+                            value={openingText}
+                            disabled={openingSaving}
+                            onChange={(e) => setOpeningText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveOpeningEdit();
+                              if (e.key === 'Escape') setOpeningEdit(false);
+                            }}
+                          />
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => saveOpeningEdit()} disabled={openingSaving}>
+                            {openingSaving ? '...' : 'บันทึก'}
+                          </button>
+                          {openingOverride != null && (
+                            <button type="button" className="btn btn-neutral btn-sm" onClick={() => saveOpeningEdit(true)} disabled={openingSaving} title="ล้างค่าที่แก้เอง กลับไปใช้ยอดที่ระบบคำนวณ">
+                              ใช้ค่าอัตโนมัติ
+                            </button>
+                          )}
+                          <button type="button" className="btn btn-neutral btn-sm" onClick={() => setOpeningEdit(false)} disabled={openingSaving}>
+                            ยกเลิก
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="sc-label">
+                          {fmtQty(view.opening)}
+                          <button type="button" className="sc-edit-btn" title="แก้ไขยอดยกมา" aria-label="แก้ไขยอดยกมา" onClick={startOpeningEdit}>
+                            <Icon name="edit" size={13} />
+                          </button>
+                        </span>
+                      )}
+                    </td>
                     <td>N/A</td>
                     <td>N/A</td>
                   </tr>

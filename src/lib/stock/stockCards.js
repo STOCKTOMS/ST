@@ -52,6 +52,16 @@ function buildLedger(rows, currentOnHand) {
   });
 }
 
+/** คำนวณยอดคงเหลือหลังแต่ละแถวใหม่ โดยเริ่มจากยอดยกมาที่กำหนดเอง (แสดงผลเท่านั้น) */
+export function applyOpening(rows, opening) {
+  let running = num(opening);
+  return rows.map((r) => {
+    const before = running;
+    running += num(r.delta);
+    return { ...r, balanceBefore: before, balanceAfter: running };
+  });
+}
+
 /**
  * แถวที่แสดงในสต็อคการ์ด: เฉพาะที่มาจากการเบิก (issue) และรับคืน (return / ใบคืนเปล่า)
  * ไม่แสดงการปรับยอด/แก้ไขยอด/รับเข้าทั่วไป และแถวที่ถูกลบออกจากการ์ด (card_hidden)
@@ -124,14 +134,17 @@ export async function loadStockCards(parts, stockMap = {}, onProgress) {
     byPart.get(row.part_id).push(row);
   });
 
+  const openings = await loadOpenings(parts);
   const cards = [];
   for (let i = 0; i < parts.length; i += 1) {
     const part = parts[i];
     const onHand = stockMap[part.id] ? num(stockMap[part.id].onHand) : null;
     const reserved = stockMap[part.id] ? num(stockMap[part.id].reserved) : 0;
     // คำนวณยอดจากทุกรายการก่อน แล้วค่อยกรองให้เหลือเฉพาะแถวที่แสดงในการ์ด
-    const ledger = buildLedger(byPart.get(part.id) ?? [], onHand).filter(isCardRow);
-    const opening = ledger.length ? ledger[0].balanceBefore : onHand ?? 0;
+    let ledger = buildLedger(byPart.get(part.id) ?? [], onHand).filter(isCardRow);
+    const customOpening = openings.get(part.id);
+    if (customOpening != null) ledger = applyOpening(ledger, customOpening);
+    const opening = ledger.length ? ledger[0].balanceBefore : customOpening ?? onHand ?? 0;
     const totalIn = ledger.reduce((s, r) => s + r.qtyIn, 0);
     const totalOut = ledger.reduce((s, r) => s + r.qtyOut, 0);
     const closing = ledger.length ? ledger[ledger.length - 1].balanceAfter : opening;
@@ -272,4 +285,49 @@ export async function deleteTransactionRow(transactionId) {
     }
     throw error;
   }
+}
+
+/* ---------- ยอดยกมาที่แก้ไขได้ (แสดงผลเท่านั้น ไม่กระทบยอดจริง) ---------- */
+const OPENING_MISSING = 'ฐานข้อมูลยังไม่ได้รัน migration 20261217_stock_card_openings.sql';
+const isMissingOpening = (err) => err && /stock_card_openings/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+
+/** ยอดยกมาของสินค้าเดียว (null = ไม่ได้ตั้งไว้ ใช้ค่าที่ระบบคำนวณ) */
+export async function loadOpening(partId) {
+  const { data, error } = await supabase.from('stock_card_openings').select('opening_qty').eq('part_id', partId).maybeSingle();
+  if (error) {
+    if (isMissingOpening(error)) return null;
+    throw error;
+  }
+  return data ? num(data.opening_qty) : null;
+}
+
+/** ยอดยกมาของหลายสินค้า → Map(part_id → จำนวน) ถ้ายังไม่ได้รัน migration จะคืน Map ว่าง */
+async function loadOpenings(parts) {
+  const map = new Map();
+  for (let i = 0; i < parts.length; i += PART_CHUNK) {
+    const ids = parts.slice(i, i + PART_CHUNK).map((p) => p.id);
+    const { data, error } = await supabase.from('stock_card_openings').select('part_id, opening_qty').in('part_id', ids);
+    if (error) {
+      if (isMissingOpening(error)) return new Map();
+      throw error;
+    }
+    (data ?? []).forEach((r) => map.set(r.part_id, num(r.opening_qty)));
+  }
+  return map;
+}
+
+/** บันทึกยอดยกมา (ส่ง null เพื่อล้างและกลับไปใช้ค่าอัตโนมัติ) — admin / หัวหน้าสโตร์ */
+export async function saveOpening(partId, qty) {
+  if (qty == null) {
+    const { error } = await supabase.from('stock_card_openings').delete().eq('part_id', partId);
+    if (error) throw isMissingOpening(error) ? new Error(OPENING_MISSING) : error;
+    return null;
+  }
+  const n = Number(qty);
+  if (Number.isNaN(n) || n < 0) throw new Error('ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป');
+  const { error } = await supabase
+    .from('stock_card_openings')
+    .upsert({ part_id: partId, opening_qty: n, updated_at: new Date().toISOString() }, { onConflict: 'part_id' });
+  if (error) throw isMissingOpening(error) ? new Error(OPENING_MISSING) : error;
+  return n;
 }
