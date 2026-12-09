@@ -4,7 +4,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { notify } from '../../lib/core/toast.js';
 import { loadAllActiveParts, getCategoryCode, createPart, categoryFromCode, CATEGORY_LENGTH } from '../../lib/stock/parts.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
-import { matchesPart } from '../../lib/stock/partSearch.js';
+import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 
 /**
  * รับสินค้าเข้า / ปรับยอดสต็อก (admin และหัวหน้าคลัง)
@@ -92,11 +92,21 @@ export default function StockAdjustPage({ openPage }) {
     () => [...new Set(allParts.map((p) => getCategoryCode(p)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th', { numeric: true })),
     [allParts]
   );
+  // รายการในช่อง "สินค้า" กรองตามประเภทหลักอย่างเดียว ส่วนการค้นหาใช้ PartSearchBox (วิธีเดียวกับเมนูสร้างใบเบิก)
   const options = useMemo(() => {
     return allParts
-      .filter((p) => (!category || getCategoryCode(p) === category) && matchesPart(p, search))
+      .filter((p) => !category || getCategoryCode(p) === category)
       .slice(0, 300);
-  }, [allParts, category, search]);
+  }, [allParts, category]);
+
+  // เลือกสินค้าจากช่องค้นหา: ตั้งประเภทหลักและสินค้าให้ตรง แล้วล้างคำค้น
+  function handlePartPick(picked) {
+    setCategory(getCategoryCode(picked));
+    setPartId(picked.id);
+    setSearch('');
+    setDone(null);
+    setError('');
+  }
   const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
 
   const loadBalance = useCallback(async () => {
@@ -294,18 +304,28 @@ export default function StockAdjustPage({ openPage }) {
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </label>
-        <label className="sa-field">
-          ค้นหารหัสหรือชื่อสินค้า
+        <div className="sa-field">
+          <label htmlFor="sa-search">ค้นหารหัสหรือชื่อสินค้า</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input style={{ flex: 1, minWidth: 0 }} type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="พิมพ์เพื่อกรองรายการด้านล่าง หรือกดสแกน" />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <PartSearchBox
+                id="sa-search"
+                parts={allParts}
+                value={search}
+                onChange={setSearch}
+                onPick={handlePartPick}
+                disabled={partsLoading}
+                placeholder="พิมพ์รหัสหรือชื่อสินค้า หรือกดสแกน"
+              />
+            </div>
             <ScanButton
               onDetected={(code) => {
                 const hit = allParts.find((p) => String(p.part_code).trim().toLowerCase() === String(code).trim().toLowerCase());
-                if (hit) { setCategory(''); setSearch(hit.part_code); setPartId(hit.id); } else { setSearch(code); }
+                if (hit) handlePartPick(hit); else setSearch(code);
               }}
             />
           </div>
-        </label>
+        </div>
         <label className="sa-field">
           สินค้า
           <select value={partId} disabled={partsLoading} onChange={(e) => { setPartId(e.target.value); setDone(null); setError(''); }}>

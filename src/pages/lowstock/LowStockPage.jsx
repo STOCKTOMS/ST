@@ -4,6 +4,7 @@ import { clickable } from '../../lib/core/clickable.js';
 import Icon from '../../components/common/Icon.jsx';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { matchesPart } from '../../lib/stock/partSearch.js';
+import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { exportLowStockPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 
@@ -131,6 +132,13 @@ export default function LowStockPage({ openPage }) {
     setProductId(''); // เปลี่ยนประเภทแล้วล้างรายการสินค้าที่เลือกไว้
   }
 
+  // เลือกสินค้าจากช่องค้นหา: ตั้งประเภทหลักและรายการสินค้าให้ตรง แล้วล้างคำค้น (เหมือนหน้า "รายการสินค้า")
+  function handlePartPick(picked) {
+    setCategory(picked.category || getCategoryCode(picked));
+    setProductId(picked.id);
+    setSearch('');
+  }
+
   async function downloadPdf() {
     setPdfBusy(true);
     try {
@@ -212,7 +220,7 @@ export default function LowStockPage({ openPage }) {
         </select>
 
         <label htmlFor="ls-search">3. ค้นหารหัสหรือชื่อสินค้า</label>
-        <input id="ls-search" type="search" className="search-input" placeholder="ค้นหารหัสหรือชื่อสินค้า" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <PartSearchBox id="ls-search" parts={rows} value={search} onChange={setSearch} onPick={handlePartPick} disabled={loading} />
       </div>
 
       <div className="ls-tools">

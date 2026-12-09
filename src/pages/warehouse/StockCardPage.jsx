@@ -7,7 +7,7 @@ import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from 
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
 import { progressText, updateTransactionLabel, updateTransactionNote, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
-import { matchesPart } from '../../lib/stock/partSearch.js';
+import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
@@ -153,13 +153,12 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     [allParts]
   );
 
-  // รายการสินค้าในประเภทที่เลือก (ถ้ายังไม่เลือกประเภท = ทุกประเภท) แล้วกรองด้วยคำค้น
-  const productOptions = useMemo(() => {
-    return allParts.filter((p) => {
-      if (category && getCategoryCode(p) !== category) return false;
-      return matchesPart(p, search); // ค้นหาแบบเดียวกับเมนูสร้างใบเบิก
-    });
-  }, [allParts, category, search]);
+  // รายการสินค้าในประเภทที่เลือก (ถ้ายังไม่เลือกประเภท = ทุกประเภท)
+  // ช่องค้นหาด้านล่างใช้ PartSearchBox (ค้นจากสินค้าทั้งหมด มีรายการแนะนำ) แบบเดียวกับเมนูสร้างใบเบิก
+  const productOptions = useMemo(
+    () => allParts.filter((p) => !category || getCategoryCode(p) === category),
+    [allParts, category]
+  );
 
   const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
 
@@ -319,6 +318,14 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   function handlePartChange(event) {
     setPartId(event.target.value);
     setWarehouseId('all');
+  }
+
+  // เลือกสินค้าจากช่องค้นหา: ตั้งประเภทหลักและสินค้าให้ตรง แล้วล้างคำค้น
+  function handlePartPick(picked) {
+    setCategory(getCategoryCode(picked));
+    setPartId(picked.id);
+    setWarehouseId('all');
+    setSearch('');
   }
 
   
@@ -642,13 +649,13 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         </select>
 
         <label htmlFor="sc-search">3. ค้นหารหัสหรือชื่อสินค้า</label>
-        <input
+        <PartSearchBox
           id="sc-search"
-          className="search-input"
-          type="search"
-          placeholder="พิมพ์รหัสสินค้าหรือชื่อสินค้า..."
+          parts={allParts}
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={setSearch}
+          onPick={handlePartPick}
+          disabled={partsLoading}
         />
 
         {!partsLoading && (

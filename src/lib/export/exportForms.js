@@ -146,11 +146,26 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
     if (data) returner = data;
   }
   const signature = await loadSignature(returnerId);
-  return { header, request, lines, itemById, returner, returnerId, signature };
+
+  // ผู้อนุมัติใบคืน (approval_by) และผู้รับคืน/คลัง (responded_by): ใช้ลายเซ็นที่บันทึกไว้ตอนทำรายการ
+  // ถ้ายังไม่มี (ใบเก่า) ใช้ลายเซ็นปัจจุบันของผู้ใช้นั้นแทน
+  const personFor = async (userId, snapshot) => {
+    if (!userId) return { id: null, profile: null, signature: null };
+    const [profileResult, sig] = await Promise.all([
+      supabase.from('profiles').select('user_id, full_name, position').eq('user_id', userId).maybeSingle(),
+      snapshot ? Promise.resolve(snapshot) : loadSignature(userId),
+    ]);
+    return { id: userId, profile: profileResult.data ?? null, signature: sig };
+  };
+  const [approver, receiver] = await Promise.all([
+    personFor(header.approval_by, header.approval_signature_data),
+    header.status === 'received' ? personFor(header.responded_by, header.responded_signature_data) : personFor(null),
+  ]);
+  return { header, request, lines, itemById, returner, returnerId, signature, approver, receiver };
 }
 
 export function returnModel(ret) {
-  const { header, request, lines, itemById, returner, returnerId, signature } = ret;
+  const { header, request, lines, itemById, returner, returnerId, signature, approver, receiver } = ret;
   return {
     kind: 'return',
     docNo: header.return_request_no || header.request_no || header.return_no || String(header.id),
@@ -176,8 +191,9 @@ export function returnModel(ret) {
     }),
     sigs: {
       receiver: { name: personLabel(returner, returnerId), image: signature },
-      approver: { name: '', image: null },
-      issuer: { name: '', image: null },
+      // ผู้อนุมัติใบคืน และผู้รับคืนของฝั่งคลัง (ช่อง "ผู้จ่ายของ" ในแบบฟอร์ม)
+      approver: approver?.id ? { name: personLabel(approver.profile, approver.id), image: approver.signature } : { name: '', image: null },
+      issuer: receiver?.id ? { name: personLabel(receiver.profile, receiver.id), image: receiver.signature } : { name: '', image: null },
     },
   };
 }

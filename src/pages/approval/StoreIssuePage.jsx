@@ -21,14 +21,20 @@ const fmtQty = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 4 
 const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 function errorText(error) {
+  if (error?.code === 'PGRST202' && /reject_stock_request_issue/.test(error?.message || '')) {
+    return 'ยังไม่ได้ติดตั้งฟังก์ชัน reject_stock_request_issue ในฐานข้อมูล (รัน supabase/migrations/20261121_reject_stock_request_issue.sql ก่อน)';
+  }
   if (error?.code === 'PGRST202' || error?.code === '42883') {
     return 'ยังไม่ได้ติดตั้งฟังก์ชัน issue_stock_request ในฐานข้อมูล (รัน supabase/migrations/20261112_issue_stock_request.sql ก่อน)';
+  }
+  if (error?.message && /reject_stock_request_issue/.test(error.message) && /not exist|does not exist|find the function/i.test(error.message)) {
+    return 'ยังไม่ได้ติดตั้งฟังก์ชัน reject_stock_request_issue ในฐานข้อมูล (รัน supabase/migrations/20261121_reject_stock_request_issue.sql ก่อน)';
   }
   return error?.message || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ';
 }
 
 /** แผงจ่ายวัสดุของใบเบิกหนึ่งใบ: กรอกจำนวนจ่ายจริง แล้วเรียก issue_stock_request (ตัดสต็อกใน transaction เดียว) */
-function IssuePanel({ request, onDone }) {
+function IssuePanel({ request, onDone, onCancel }) {
   const [items, setItems] = useState([]);
   const [balances, setBalances] = useState(new Map());
   const [qty, setQty] = useState({});
@@ -105,7 +111,7 @@ function IssuePanel({ request, onDone }) {
     if (payload.length === 0) { setError('กรุณากรอกจำนวนจ่ายอย่างน้อย 1 รายการ'); return; }
 
     const requestNo = request.request_no || String(request.id).slice(0, 8);
-    if (!window.confirm(`ยืนยันจ่ายวัสดุ ${payload.length} รายการ ตามใบเบิก ${requestNo} และตัดสต็อกทันที?`)) return;
+    if (!window.confirm(`ยืนยันอนุมัติจ่ายของ ${payload.length} รายการ ตามใบเบิก ${requestNo} และตัดสต็อกทันที?`)) return;
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -123,6 +129,36 @@ function IssuePanel({ request, onDone }) {
       onDone(result?.out_duplicate
         ? `รายการนี้ถูกบันทึกไปแล้ว (เลขที่จ่าย ${result.out_issue_no}) ไม่มีการตัดสต็อกซ้ำ`
         : `จ่ายวัสดุตามใบเบิก ${requestNo} สำเร็จ เลขที่จ่าย ${result?.out_issue_no || '—'}`);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  // ไม่อนุมัติจ่ายของ: ต้องระบุเหตุผล แล้วปิดใบเบิกเป็น "ไม่อนุมัติ" และปล่อยยอดจอง (ไม่ตัดสต็อก)
+  const reject = async () => {
+    if (submittingRef.current) return;
+    setError('');
+    const reason = note.trim();
+    if (!reason) { setError(`กรุณาระบุเหตุผลที่ไม่อนุมัติจ่ายของใบเบิก ${request.request_no || ''}`); return; }
+    if (items.some((item) => num(item.quantity_issued) > 0)) {
+      setError('ใบเบิกนี้จ่ายวัสดุไปบางส่วนแล้ว ไม่สามารถไม่อนุมัติได้');
+      return;
+    }
+    const requestNo = request.request_no || String(request.id).slice(0, 8);
+    if (!window.confirm(`ยืนยันไม่อนุมัติจ่ายของใบเบิก ${requestNo} หรือไม่?\n\nเหตุผล: ${reason}\n(ระบบจะไม่ตัดสต็อก และปล่อยยอดจองของใบเบิกนี้)`)) return;
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const { error: rpcError } = await supabase.rpc('reject_stock_request_issue', {
+        p_request_id: request.id,
+        p_reason: reason,
+      });
+      if (rpcError) throw rpcError;
+      onDone(`ไม่อนุมัติจ่ายของใบเบิก ${requestNo} แล้ว — ไม่มีการตัดสต็อก`);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -166,9 +202,29 @@ function IssuePanel({ request, onDone }) {
           </tbody>
         </table>
       </div>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
-        <input className="search-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="หมายเหตุการจ่าย (ถ้ามี)" aria-label="หมายเหตุการจ่าย" disabled={submitting} style={{ flex: '1 1 260px', minWidth: 0 }} />
-        <button type="button" className="btn-action" onClick={submit} disabled={submitting}>{submitting ? 'กำลังจ่าย…' : 'ยืนยันจ่ายวัสดุและตัดสต็อก'}</button>
+      <label htmlFor={`issue-note-${request.id}`} style={{ display: 'block', marginTop: 18, fontWeight: 600 }}>
+        หมายเหตุการจ่าย / เหตุผลที่ไม่อนุมัติจ่ายของ
+      </label>
+      <textarea
+        id={`issue-note-${request.id}`}
+        className="search-input"
+        rows={3}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="หากไม่อนุมัติจ่ายของ กรุณาระบุเหตุผล"
+        disabled={submitting}
+        style={{ width: '100%', marginTop: 8, boxSizing: 'border-box' }}
+      />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+        <button type="button" className="btn-action btn-approve" onClick={submit} disabled={submitting}>
+          {submitting ? 'กำลังบันทึก...' : 'อนุมัติจ่ายของและตัดสต็อก'}
+        </button>
+        <button type="button" className="btn-action btn-reject" onClick={reject} disabled={submitting}>
+          {submitting ? 'กำลังบันทึก...' : 'ไม่อนุมัติจ่ายของ'}
+        </button>
+        <button type="button" className="btn-action btn-cancel" onClick={onCancel} disabled={submitting}>
+          ยกเลิก
+        </button>
       </div>
     </div>
   );
@@ -314,7 +370,7 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
                   </div>
                   <button type="button" className="btn-action" onClick={toggle}>{open ? 'ปิด' : 'จ่ายวัสดุ'}</button>
                 </article>
-                {open && <IssuePanel request={row} onDone={handleDone} />}
+                {open && <IssuePanel request={row} onDone={handleDone} onCancel={() => setExpandedId('')} />}
               </div>
             );
           })}
