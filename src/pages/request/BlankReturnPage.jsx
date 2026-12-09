@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts } from '../../lib/stock/parts.js';
-import { BLANK_RETURN_STATUS } from '../../lib/stock/blankReturn.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 import Icon from '../../components/common/Icon.jsx';
-import { exportBlankReturnPdf } from '../../lib/export/exportPdfLazy.js';
-import { exportBlankReturnXlsx } from '../../lib/export/exportForms.js';
 
 // ใบคืนของเปล่า: คืนของโดยไม่อ้างอิงใบเบิก (เลือกสินค้าเอง เหมือนหน้าสร้างใบเบิก)
 // ขั้นตอน: ส่งให้ผู้อนุมัติของแผนก -> อนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ -> สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น
@@ -50,7 +47,6 @@ function parseQuantity(text) {
 }
 
 const numberText = (v) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
-const dateText = (v) => (v ? new Date(v).toLocaleString('th-TH') : '—');
 
 export default function BlankReturnPage() {
   const [parts, setParts] = useState([]);
@@ -69,28 +65,7 @@ export default function BlankReturnPage() {
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
-  const [mine, setMine] = useState([]);
-  const [busyId, setBusyId] = useState('');
-  const [exportingId, setExportingId] = useState('');
   const submittingRef = useRef(false);
-
-  const loadMine = useCallback(async () => {
-    const { data: auth } = await supabase.auth.getUser();
-    const uid = auth?.user?.id;
-    if (!uid) return;
-    const { data, error } = await supabase
-      .from('blank_return_slips')
-      .select('id, slip_no, reason, status, created_at, decision_note, approval_note, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
-      .eq('created_by', uid)
-      .order('created_at', { ascending: false })
-      .limit(30);
-    if (error) {
-      console.warn('Load blank return slips failed:', error);
-      setPageError(`โหลดรายการใบคืนของเปล่าไม่สำเร็จ: ${errorText(error)} (ถ้ายังไม่ได้รัน migration 20261209_blank_return_slips.sql ให้รันก่อน)`);
-      return;
-    }
-    setMine(data ?? []);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -103,7 +78,6 @@ export default function BlankReturnPage() {
       } finally {
         if (active) setLoading(false);
       }
-      if (active) loadMine();
       // แผนกที่ใบคืนของจะถูกส่งไปให้ผู้อนุมัติ (ผู้ใช้หลายแผนกเลือกได้) โหลดไม่ได้ก็ไม่เป็นไร ฐานข้อมูลจะใช้แผนกหลักให้
       try {
         const { data: auth } = await supabase.auth.getUser();
@@ -127,7 +101,7 @@ export default function BlankReturnPage() {
       }
     })();
     return () => { active = false; };
-  }, [loadMine]);
+  }, []);
 
   const quantity = parseQuantity(quantityText);
   const canAdd = Boolean(selectedPart) && quantity != null && !submitting;
@@ -234,46 +208,12 @@ export default function BlankReturnPage() {
       const result = Array.isArray(data) ? data[0] : data;
       setPageMessage(`ส่งใบคืนของเปล่า เลขที่ ${result?.out_slip_no || '—'} ให้ผู้อนุมัติพิจารณาแล้ว — เมื่ออนุมัติจะส่งต่อให้คลังตรวจรับ และสต็อกจะเพิ่มเมื่อคลังรับคืน`);
       resetForm();
-      await loadMine();
     } catch (error) {
       console.error('Create blank return error:', error);
       setPageError(errorText(error));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
-    }
-  }
-
-  async function exportSlip(slip, kind) {
-    if (exportingId) return;
-    setExportingId(slip.id);
-    setPageError('');
-    try {
-      if (kind === 'pdf') await exportBlankReturnPdf({ slipId: slip.id });
-      else await exportBlankReturnXlsx({ slipId: slip.id });
-    } catch (error) {
-      console.error('Export blank return error:', error);
-      setPageError(`ดาวน์โหลด${kind === 'pdf' ? ' PDF' : ' Excel'} ไม่สำเร็จ: ${errorText(error)}`);
-    } finally {
-      setExportingId('');
-    }
-  }
-
-  async function cancelSlip(slip) {
-    if (busyId) return;
-    if (!window.confirm(`ยกเลิกใบคืนของเปล่า ${slip.slip_no} ใช่หรือไม่?`)) return;
-    setBusyId(slip.id);
-    setPageError('');
-    setPageMessage('');
-    try {
-      const { error } = await supabase.rpc('cancel_blank_return', { p_slip_id: slip.id });
-      if (error) throw error;
-      setPageMessage(`ยกเลิกใบ ${slip.slip_no} แล้ว`);
-      await loadMine();
-    } catch (error) {
-      setPageError(errorText(error));
-    } finally {
-      setBusyId('');
     }
   }
 
@@ -458,55 +398,6 @@ export default function BlankReturnPage() {
           </div>
         </form>
       )}
-
-      <div style={{ marginTop: 28 }}>
-        <div className="history-section-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-          <h4 style={{ margin: 0 }}>ใบคืนของเปล่าของฉัน</h4>
-          <button type="button" className="refresh-button btn-sm" onClick={loadMine} disabled={Boolean(busyId)}>รีเฟรช</button>
-        </div>
-        {mine.length === 0 ? (
-          <p className="empty-state">ยังไม่มีใบคืนของเปล่า</p>
-        ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {mine.map((slip) => {
-              const st = BLANK_RETURN_STATUS[slip.status] || { label: slip.status, colors: ['#f1f5f9', '#475569'] };
-              return (
-                <div key={slip.id} style={{ ...box, display: 'grid', gap: 6 }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-                    <strong>{slip.slip_no}</strong>
-                    <span className="request-status-pill" style={{ background: st.colors[0], color: st.colors[1] }}>{st.label}</span>
-                  </div>
-                  <small style={{ color: '#667487' }}>{dateText(slip.created_at)} · เหตุผล: {slip.reason}</small>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-                    {(slip.items ?? []).map((it, i) => (
-                      <li key={i}>{it.part?.part_code} {it.part?.part_name}: {numberText(it.quantity)} {it.part?.unit || ''}{it.note ? ` (${it.note})` : ''}</li>
-                    ))}
-                  </ul>
-                  {slip.approval_note && <small style={{ color: '#667487' }}>ความเห็นผู้อนุมัติ: {slip.approval_note}</small>}
-                  {slip.decision_note && <small style={{ color: '#667487' }}>หมายเหตุจากคลัง: {slip.decision_note}</small>}
-                  {['pending_approval', 'pending', 'received'].includes(slip.status) && (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <button type="button" className="refresh-button btn-sm" onClick={() => exportSlip(slip, 'pdf')} disabled={Boolean(exportingId)}>
-                        {exportingId === slip.id ? 'กำลังสร้างไฟล์...' : <><Icon name="download" size={14} /> ดาวน์โหลด PDF</>}
-                      </button>
-                      <button type="button" className="refresh-button btn-sm" onClick={() => exportSlip(slip, 'xlsx')} disabled={Boolean(exportingId)}>
-                        <Icon name="download" size={14} /> ดาวน์โหลด Excel
-                      </button>
-                    </div>
-                  )}
-                  {(slip.status === 'pending_approval' || slip.status === 'pending') && (
-                    <div>
-                      <button type="button" className="btn btn-danger btn-sm" onClick={() => cancelSlip(slip)} disabled={Boolean(busyId)}>
-                        ยกเลิกใบนี้
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
     </section>
   );
 }
