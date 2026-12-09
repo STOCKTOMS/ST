@@ -141,8 +141,6 @@ export default function CycleCountPage({ openPage }) {
     <section className="parts-panel">
       <style>{`
         .cc-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 12px; }
-        .cc-grid label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: #3b5273; }
-        .cc-grid input, .cc-grid select { min-height: 40px; padding: 8px 12px; border: 1.5px solid #c9d7e8; border-radius: 10px; font: inherit; }
         .cc-item { display: grid; grid-template-columns: 1fr 110px; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #dbe6f3; border-radius: 14px; background: #fff; margin-bottom: 8px; }
         .cc-item input { min-height: 46px; font-size: 18px; text-align: right; padding: 0 10px; border: 1.5px solid #c9d7e8; border-radius: 12px; }
         .cc-item small { color: #667487; } .cc-diff-pos { color: #047857; font-weight: 700; } .cc-diff-neg { color: #b91c1c; font-weight: 700; }

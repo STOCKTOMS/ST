@@ -3,6 +3,7 @@ import { supabase } from './lib/core/supabase.js';
 import SetPassword from './pages/auth/SetPassword.jsx';
 import './styles/app.css';
 import './styles/buttons.css';
+import './styles/filters.css';
 import './styles/typography.css';
 import Icon from './components/common/Icon.jsx';
 import DashboardPage from './pages/dashboard/DashboardPage.jsx';

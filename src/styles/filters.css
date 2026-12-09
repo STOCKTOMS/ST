@@ -1,0 +1,116 @@
+/* =====================================================
+   TOMS STOCK - ตัวกรอง/ช่องค้นหา (แพทเทิร์นเดียวทั้งระบบ)
+   โหลดต่อจาก buttons.css เสมอ (ดู import ใน App.jsx)
+
+   ช่องกรอก/ดรอปดาวน์/วันที่ในแถบกรองทุกหน้า ใช้หน้าตาเดียวกัน:
+     สูง 40px · ขอบ 1px #d5dde6 · มุม 10px · ตัวอักษร 14px
+     โฟกัส = ขอบ+เงาสีของกลุ่มเมนู (--grp) เหมือนช่องค้นหาหน้าใบเบิก
+   ป้ายชื่อแบบอยู่เหนือช่อง: 12px ตัวหนา สีเทาเข้ม
+   กรอบแถบกรอง: พื้นอ่อน/ขอบของกลุ่มเมนู มุม 12px
+   ใช้ #root นำหน้าเพื่อให้ชนะสไตล์ที่ฝังในแต่ละหน้า
+===================================================== */
+
+/* ---------- 1) ช่องกรอก / ดรอปดาวน์ ---------- */
+#root :is(
+  .search-input, .request-list-input,
+  .rp-filters :is(input, select),
+  .sc-filters :is(input[type="date"], input[type="number"], select),
+  .fc-controls :is(input, select),
+  .cc-grid :is(input:not([type="checkbox"]), select),
+  .notif-history-filters :is(input, select)
+) {
+  box-sizing: border-box;
+  min-height: var(--btn-h-md);
+  padding: 9px 12px;
+  border: 1px solid #d5dde6;
+  border-radius: var(--radius-md);
+  background-color: #fff;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+  box-shadow: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+#root :is(
+  .search-input, .request-list-input,
+  .rp-filters :is(input, select),
+  .sc-filters :is(input[type="date"], input[type="number"], select),
+  .fc-controls :is(input, select),
+  .cc-grid :is(input:not([type="checkbox"]), select),
+  .notif-history-filters :is(input, select)
+):hover:not(:disabled):not(:focus) {
+  border-color: var(--grp-line, var(--primary-line));
+}
+#root :is(
+  .search-input, .request-list-input,
+  .rp-filters :is(input, select),
+  .sc-filters :is(input[type="date"], input[type="number"], select),
+  .fc-controls :is(input, select),
+  .cc-grid :is(input:not([type="checkbox"]), select),
+  .notif-history-filters :is(input, select)
+):focus {
+  outline: none;
+  border-color: var(--grp, var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grp, var(--primary)) 22%, transparent);
+}
+#root :is(
+  .search-input, .request-list-input,
+  .rp-filters :is(input, select),
+  .sc-filters :is(input, select),
+  .fc-controls :is(input, select),
+  .cc-grid :is(input, select),
+  .notif-history-filters :is(input, select)
+):disabled {
+  background-color: #f1f5f9;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* ดรอปดาวน์: ลูกศรแบบเดียวกันทุกหน้า (เดิมบางหน้าซ่อนลูกศรไว้) */
+#root :is(
+  select.search-input, select.request-list-input,
+  .rp-filters select, .sc-filters select, .fc-controls select,
+  .cc-grid select, .notif-history-filters select
+) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23667487' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+/* ไอคอนปฏิทินของช่องวันที่ */
+#root :is(input.search-input, .rp-filters input, .sc-filters input)[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  opacity: 0.75;
+}
+#root :is(input.search-input, .rp-filters input, .sc-filters input)[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background: var(--grp-soft, var(--primary-soft));
+  opacity: 1;
+}
+
+/* ---------- 2) ป้ายชื่อเหนือช่องกรอก ---------- */
+#root :is(
+  .rp-filters label, .sc-filters label, .fc-controls label, .cc-grid label,
+  .request-list-label, .history-field-label
+) {
+  display: grid;
+  gap: 6px;
+  color: #475569;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  line-height: 1.5;
+}
+
+/* ---------- 3) กรอบแถบกรอง ---------- */
+#root :is(.rp-filters, .sc-filters, .fc-controls, .cc-grid) {
+  padding: 14px 16px;
+  background: var(--grp-soft, #f8fafc);
+  border: 1px solid var(--grp-line, #e2e8f0);
+  border-radius: var(--radius-lg);
+}

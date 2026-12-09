@@ -554,18 +554,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   return (
     <section className="parts-panel stock-card-page">
       <style>{`
-        .sc-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 14px 0; padding: 14px 16px;
-          background: #f6f9fd; border: 1px solid #dbe6f3; border-radius: 16px; }
-        .sc-filters label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #3b5273; }
-          .sc-filters input[type="date"], .sc-filters input[type="number"], .sc-filters select {
-          appearance: none; -webkit-appearance: none; min-height: 40px; min-width: 170px; padding: 9px 14px;
-          font: inherit; font-size: 14px; font-weight: 500; color: #1f2d40; background-color: #fff;
-          border: 1.5px solid #c9d7e8; border-radius: 10px; box-shadow: 0 1px 2px rgba(25, 60, 104, .06);
-          transition: border-color .15s, box-shadow .15s; }
-        .sc-filters input[type="date"]:hover, .sc-filters select:hover { border-color: #8fb0d9; }
-        .sc-filters input[type="date"]:focus, .sc-filters select:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 4px rgba(15, 118, 110, .15); }
-        .sc-filters input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; padding: 4px; border-radius: 8px; opacity: .75; }
-        .sc-filters input[type="date"]::-webkit-calendar-picker-indicator:hover { background: #e8f0fa; opacity: 1; }
+        .sc-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 14px 0; }
+        .sc-filters input[type="date"], .sc-filters input[type="number"], .sc-filters select { min-width: 170px; }
         .sc-part { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center;
           background: linear-gradient(135deg, #0b5f58, #0f766e); color: #fff; border-radius: 12px; padding: 14px 18px; margin-top: 16px; }
         #root .sc-part h4, #root .sc-part small { color: #fff; -webkit-text-fill-color: #fff; }

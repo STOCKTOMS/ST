@@ -57,10 +57,12 @@ const box = { padding: 16, border: '1px solid #dbe3ee', borderRadius: 10, backgr
 const input = {
   width: '100%',
   boxSizing: 'border-box',
-  padding: '10px 12px',
-  border: '1px solid #cbd5e1',
-  borderRadius: 8,
+  minHeight: 40,
+  padding: '9px 12px',
+  border: '1px solid #d5dde6',
+  borderRadius: 10,
   font: 'inherit',
+  fontSize: 14,
   background: '#fff',
 };
 const label = { display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, color: '#334155' };

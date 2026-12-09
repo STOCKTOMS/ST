@@ -216,16 +216,7 @@ export default function ReportsPage() {
   return (
     <section className="parts-panel">
       <style>{`
-        .rp-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 16px; padding: 14px 16px;
-          background: #f6f9fd; border: 1px solid #dbe6f3; border-radius: 16px; }
-        .rp-filters label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #3b5273; }
-        .rp-filters input, .rp-filters select { appearance: none; -webkit-appearance: none; min-height: 40px; min-width: 170px; padding: 9px 14px;
-          font: inherit; font-size: 14px; font-weight: 500; color: #1f2d40; background-color: #fff;
-          border: 1.5px solid #c9d7e8; border-radius: 10px; box-shadow: 0 1px 2px rgba(25, 60, 104, .06); transition: border-color .15s, box-shadow .15s; }
-        .rp-filters input:hover, .rp-filters select:hover { border-color: #8fb0d9; }
-        .rp-filters input:focus, .rp-filters select:focus { outline: none; border-color: #1f4e8c; box-shadow: 0 0 0 4px rgba(31, 78, 140, .15); }
-        .rp-filters input::-webkit-calendar-picker-indicator { cursor: pointer; padding: 4px; border-radius: 8px; opacity: .75; }
-        .rp-filters input::-webkit-calendar-picker-indicator:hover { background: #e8f0fa; opacity: 1; }
+        .rp-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 16px; }
         .rp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
         .rp-kpi { padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
         .rp-kpi span { color: #475569; font-size: 13px; }

@@ -134,8 +134,6 @@ export default function ForecastPage({ openPage }) {
     <section className="parts-panel">
       <style>{`
         .fc-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
-        .fc-controls label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: #3b5273; }
-        .fc-controls input, .fc-controls select { min-height: 40px; padding: 6px 10px; border: 1.5px solid #c9d7e8; border-radius: 10px; font: inherit; }
         .fc-pill { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
         .fc-pill.red { background: #fef2f2; color: #b91c1c; } .fc-pill.amber { background: #fffbeb; color: #92400e; } .fc-pill.green { background: #ecfdf5; color: #047857; } .fc-pill.gray { background: #f1f5f9; color: #475569; }
         .fc-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
