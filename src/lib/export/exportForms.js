@@ -480,6 +480,7 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
       return;
     }
     out.push({
+      recv: String(r.transaction_type || '').toLowerCase() === 'receive', // แถวรับเข้า: พิมพ์เป็นสีแดง
       date: shortDate2(r.created_at),
       list: r.list_label || typeLabels[r.transaction_type] || (r.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก'),
       ref: r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `DN ${r.delivery_note_no}`].filter(Boolean).join(' / '),
@@ -490,7 +491,7 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
     });
   });
   // ช่องที่ไม่มีข้อมูลในแถวรายการ แสดง N/A (แถวว่างที่ยังไม่มีรายการปล่อยว่างไว้)
-  return out.map((line) => (line.blank ? line : Object.fromEntries(Object.entries(line).map(([k, v]) => [k, orNA(v)]))));
+  return out.map((line) => (line.blank ? line : Object.fromEntries(Object.entries(line).map(([k, v]) => [k, k === 'recv' ? v : orNA(v)]))));
 }
 
 /**
@@ -544,7 +545,7 @@ function drawStockCard(ws, startRow, { part, rows, summary, typeLabels, names },
       const L = chunk[i];
       const last = i === SC_ROWS_PER_PAGE - 1;
       const b = { left: REDB('thin'), right: REDB('thin'), bottom: REDB(last ? 'thin' : 'hair') };
-      const f = blackFont(13);
+      const f = L?.recv ? redFont(13, { bold: true }) : blackFont(13); // แถวรับเข้า = สีแดงทั้งแถว
       setC(r, 1, L?.date ?? '', { f, h: 'center', border: b });
       setC(r, 2, L?.list ?? '', { f, border: b, shrink: true });
       setC(r, 3, L?.ref ?? '', { f, h: 'center', border: b, shrink: true });
@@ -712,6 +713,7 @@ export function stockCardCss(fontCss = '') {
   tr.h2 td { border: 1px solid #f00; border-top: 0; height: 5mm; }
   tr.d td { border-left: 1px solid #f00; border-right: 1px solid #f00; border-bottom: 1px dotted #f00; height: 7.2mm; font-size: 9.5pt; color: #000; }
   tr.d.last td { border-bottom: 1px solid #f00; }
+  tr.d.recv td { color: #f00; font-weight: 700; }
   tr.h1 td, tr.h2 td { white-space: nowrap; }
   tr.d td:nth-child(2), tr.d td:nth-child(3) { font-size: 8.5pt; line-height: 1.15; }
   tr.lv td { font-size: 10.5pt; height: 7mm; overflow: visible; text-overflow: clip; white-space: nowrap; } tr.ft td { font-size: 8pt; height: 8mm; white-space: nowrap; }
@@ -733,7 +735,7 @@ export function stockCardBlocksHtml({ part, rows, summary, typeLabels, names }) 
     const body = [];
     for (let i = 0; i < SC_ROWS_PER_PAGE; i++) {
       const L = chunk[i];
-      body.push(`<tr class="d${i === SC_ROWS_PER_PAGE - 1 ? ' last' : ''}">
+      body.push(`<tr class="d${i === SC_ROWS_PER_PAGE - 1 ? ' last' : ''}${L?.recv ? ' recv' : ''}">
         <td class="c">${esc(L?.date ?? '')}</td><td>${esc(L?.list ?? '')}</td><td class="c">${esc(L?.ref ?? '')}</td>
         <td class="c">${L ? esc(qtyCell(L.qin)) : ''}</td><td class="c">${L ? esc(qtyCell(L.qout)) : ''}</td>
         <td class="c">${L ? esc(qtyCell(L.bal)) : ''}</td><td class="c">${esc(L?.note ?? '')}</td></tr>`);

@@ -90,6 +90,9 @@ const refText = (r) =>
 const noteText_ = (r) =>
   [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || 'N/A';
 
+// แถวรับเข้า (transaction_type = receive) แสดงเป็นสีแดงทั้งแถว
+const isReceiveRow = (r) => String(r?.transaction_type || '').toLowerCase() === 'receive';
+
 export default function StockCardPage({ openPage, focusId = '' }) {
   // เลือกแบบเดียวกับหน้า "รายการสินค้า": 1) ประเภทหลัก 2) รายการสินค้า 3) ค้นหารหัส/ชื่อ
   const [allParts, setAllParts] = useState([]);
@@ -584,6 +587,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-out { color: #b91c1c; font-weight: 600; }
         .sc-bal { font-weight: 700; }
         .sc-table tr.sc-extra td { background: #fffdf2; }
+        .sc-table tr.sc-recv td, .sc-table tr.sc-recv td.sc-in, .sc-table tr.sc-recv td.sc-out, .sc-table tr.sc-recv td.sc-bal, .sc-table tr.sc-recv .sc-edit-btn { background: #fef2f2; color: #b91c1c; }
+        .sc-table tr.sc-recv td { font-weight: 600; }
         .sc-label { display: inline-flex; align-items: center; gap: 6px; }
         .sc-edit-btn { all: unset; cursor: pointer; color: var(--primary-dark, #2f5d8f); padding: 2px 4px; border-radius: 6px; line-height: 0; }
         .sc-edit-btn:hover, .sc-edit-btn:focus-visible { background: var(--primary-soft, #edf3f9); }
@@ -790,7 +795,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 )}
                 {!loading &&
                   view.rows.map((row) => (
-                    <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`}>
+                    <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`} className={isReceiveRow(row) ? 'sc-recv' : undefined}>
                       <td>{fmtDateTime(row.created_at)}</td>
                       <td>{refText(row)}</td>
                       <td>
