@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
@@ -14,6 +14,11 @@ export const BLANK_RETURN_STATUS = {
   rejected: { label: 'คลังไม่รับคืน', colors: ['#fef2f2', '#b91c1c'] },
   cancelled: { label: 'ยกเลิกแล้ว', colors: ['#f1f5f9', '#667487'] },
 };
+
+// ประเภทหลักใช้คอลัมน์เดียวกับหน้าสร้างใบเบิกวัสดุ
+const CATEGORY_COLUMN = 'ประเภทหลัก';
+const NO_CATEGORY = 'ไม่ระบุประเภท';
+const categoryOf = (part) => String(part?.[CATEGORY_COLUMN] ?? '').trim() || NO_CATEGORY;
 
 const input = {
   width: '100%',
@@ -55,6 +60,7 @@ export default function BlankReturnPage() {
   const [loading, setLoading] = useState(true);
   const [partSearch, setPartSearch] = useState('');
   const [selectedPart, setSelectedPart] = useState(null);
+  const [category, setCategory] = useState('');
   const [quantityText, setQuantityText] = useState('');
   const [items, setItems] = useState([]); // { part, quantity, note }
   const [reason, setReason] = useState('');
@@ -105,9 +111,34 @@ export default function BlankReturnPage() {
   const quantity = parseQuantity(quantityText);
   const canAdd = Boolean(selectedPart) && quantity != null && !submitting;
 
+  const categories = useMemo(() => {
+    const set = new Set(parts.map(categoryOf));
+    return [...set].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+  }, [parts]);
+
+  const partsInCategory = useMemo(
+    () => (category ? parts.filter((part) => categoryOf(part) === category) : []),
+    [parts, category]
+  );
+
+  // เลือกจากช่องค้นหา/สแกนบาร์โค้ด: ตั้งประเภทหลักให้ตรงกับสินค้าด้วย
   function pickPart(part) {
     setSelectedPart(part);
+    setCategory(categoryOf(part));
     setPartSearch(`${part.part_code} — ${part.part_name}`);
+  }
+
+  // เลือกจาก drop down
+  function pickCategory(name) {
+    setCategory(name);
+    setSelectedPart(null);
+    setPartSearch('');
+  }
+
+  function pickFromDropdown(partId) {
+    const part = partsInCategory.find((row) => row.id === partId) || null;
+    setSelectedPart(part);
+    setPartSearch(part ? `${part.part_code} — ${part.part_name}` : '');
   }
 
   function addItem() {
@@ -138,6 +169,7 @@ export default function BlankReturnPage() {
     setJobName('');
     setJobNo('');
     setCustomerName('');
+    setCategory('');
     setSelectedPart(null);
     setPartSearch('');
     setQuantityText('');
@@ -246,30 +278,53 @@ export default function BlankReturnPage() {
 
           <div className="form-box" style={{ ...box, display: 'grid', gap: 12 }}>
             <strong>เพิ่มรายการที่คืน</strong>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', alignItems: 'end' }}>
-              <div className="form-row" style={label}>
-                <span>ค้นหาสินค้า (พิมพ์รหัสหรือชื่อสินค้า)</span>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <PartSearchBox
-                      parts={parts}
-                      value={partSearch}
-                      onChange={(text) => { setPartSearch(text); setSelectedPart(null); }}
-                      onPick={pickPart}
-                      disabled={submitting}
-                    />
-                  </div>
-                  <ScanButton
-                    onDetected={(code) => {
-                      const found = parts.find((p) => String(p.part_code).toLowerCase() === String(code).trim().toLowerCase());
-                      if (found) pickPart(found);
-                      else setPartSearch(String(code));
-                    }}
+            <div className="form-row" style={label}>
+              <span>ค้นหาสินค้า (พิมพ์รหัสหรือชื่อสินค้า)</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <PartSearchBox
+                    parts={parts}
+                    value={partSearch}
+                    onChange={(text) => { setPartSearch(text); setSelectedPart(null); }}
+                    onPick={pickPart}
+                    disabled={submitting}
                   />
                 </div>
+                <ScanButton
+                  onDetected={(code) => {
+                    const found = parts.find((p) => String(p.part_code).toLowerCase() === String(code).trim().toLowerCase());
+                    if (found) pickPart(found);
+                    else setPartSearch(String(code));
+                  }}
+                />
               </div>
+            </div>
+            <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
               <label className="form-row" style={label}>
-                <span>จำนวนที่คืน {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
+                <span>1) ประเภทหลัก</span>
+                <select style={input} value={category} onChange={(e) => pickCategory(e.target.value)} disabled={submitting}>
+                  <option value="">— เลือกประเภทหลัก —</option>
+                  {categories.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-row" style={label}>
+                <span>2) รายการสินค้า</span>
+                <select
+                  style={input}
+                  value={selectedPart?.id || ''}
+                  onChange={(e) => pickFromDropdown(e.target.value)}
+                  disabled={submitting || !category}
+                >
+                  <option value="">{category ? '— เลือกรายการสินค้า —' : 'เลือกประเภทหลักก่อน'}</option>
+                  {partsInCategory.map((part) => (
+                    <option key={part.id} value={part.id}>{part.part_code} — {part.part_name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-row" style={label}>
+                <span>3) จำนวนที่คืน {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -292,7 +347,7 @@ export default function BlankReturnPage() {
           <div>
             <h4 style={{ margin: '0 0 8px' }}>รายการในใบคืนของ ({items.length})</h4>
             {items.length === 0 ? (
-              <p className="empty-state">ยังไม่มีรายการ ค้นหาสินค้า ระบุจำนวน แล้วกด “เพิ่มลงใบคืนของ”</p>
+              <p className="empty-state">ยังไม่มีรายการ เลือกประเภทหลัก สินค้า (หรือค้นหาด้วยรหัส/ชื่อ) และจำนวน แล้วกด “เพิ่มลงใบคืนของ”</p>
             ) : (
               <div className="table-wrap">
                 <table className="parts-table">
