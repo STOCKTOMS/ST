@@ -472,7 +472,7 @@ const orNA = (v) => (v === null || v === undefined || v === '' ? 'N/A' : v);
 
 /** แปลงข้อมูลสต็อคการ์ดเป็นแถวสำหรับตาราง (มีแถวยอดยกมาเป็นแถวแรก) */
 export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
-  const out = [{ date: '', list: 'ยอดยกมา', ref: '', qin: null, qout: null, bal: num(summary.opening), note: '' }];
+  const out = [{ blank: true, date: '', list: 'ยอดยกมา', ref: '', qin: '', qout: '', bal: num(summary.opening), note: '' }]; // แถวยอดยกมา: ช่องอื่นเว้นว่าง ไม่ใส่ N/A
   rows.forEach((r) => {
     // บรรทัดที่เพิ่มเอง: แสดงเฉพาะช่องที่กรอก ช่องอื่นเว้นว่าง (ไม่ใส่ N/A)
     if (r.extra) {

@@ -849,11 +849,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 )}
                 {!loading && (
                   <tr className="sc-open">
-                    <td>N/A</td>
-                    <td>N/A</td>
+                    <td></td>
+                    <td></td>
                     <td style={{ textAlign: 'left' }}>ยอดยกมา</td>
-                    <td className="num">N/A</td>
-                    <td className="num">N/A</td>
+                    <td className="num"></td>
+                    <td className="num"></td>
                     <td className="num">
                       {openingEdit ? (
                         <span className="sc-edit">
@@ -893,8 +893,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         </span>
                       )}
                     </td>
-                    <td>N/A</td>
-                    <td>N/A</td>
+                    <td></td>
+                    <td></td>
                   </tr>
                 )}
                 {!loading &&
