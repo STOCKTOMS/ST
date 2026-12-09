@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -129,6 +129,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [extraRows, setExtraRows] = useState([]);
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
+  const [rowDeleting, setRowDeleting] = useState(false);
 
   /* ---------- โหลดสินค้าทั้งหมด (ใช้ตัวโหลดเดียวกับหน้ารายการสินค้า) ---------- */
   useEffect(() => {
@@ -290,11 +291,13 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   }, [rawRows, balances, warehouseId]);
 
   const fullLedger = useMemo(() => buildLedger(scoped.rows, scoped.onHand), [scoped]);
+  // แสดงเฉพาะแถวที่มาจากการเบิก/รับคืน (ยอดคำนวณจากทุกรายการแล้ว จึงไม่เพี้ยน)
+  const cardLedger = useMemo(() => fullLedger.filter(isCardRow), [fullLedger]);
 
   const view = useMemo(() => {
     const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : -Infinity;
     const toMs = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : Infinity;
-    const inRange = fullLedger.filter((r) => {
+    const inRange = cardLedger.filter((r) => {
       const t = rowTime(r);
       return t >= fromMs && t <= toMs;
     });
@@ -308,7 +311,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     const closing = inRange.length ? inRange[inRange.length - 1].balanceAfter : opening;
     // แสดง/ส่งออกโดยเรียงวันที่จากเก่าไปใหม่
     return { rows: inRange, opening, totalIn, totalOut, closing };
-  }, [fullLedger, dateFrom, dateTo, scoped.onHand]);
+  }, [fullLedger, cardLedger, dateFrom, dateTo, scoped.onHand]);
 
   const lowStock = part && scoped.onHand != null && scoped.onHand <= 0;
 
@@ -455,6 +458,21 @@ export default function StockCardPage({ openPage, focusId = '' }) {
       setError(`แก้ไขช่องหมายเหตุไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
     } finally {
       setNoteSaving(false);
+    }
+  }
+
+  async function removeRow(row) {
+    if (!row.id || rowDeleting) return;
+    if (!window.confirm('ลบแถวนี้ออกจากสต็อคการ์ด?\n\n(ซ่อนออกจากการ์ดถาวร ไม่กระทบยอดคงเหลือจริง และข้อมูลยังเก็บในฐานข้อมูล)')) return;
+    setRowDeleting(true);
+    setError('');
+    try {
+      await deleteTransactionRow(row.id);
+      setRawRows((prev) => prev.filter((r) => r.id !== row.id));
+    } catch (err) {
+      setError(`ลบแถวไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setRowDeleting(false);
     }
   }
 
@@ -833,6 +851,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                             {row.id && (
                               <button type="button" className="sc-edit-btn" title="แก้ไขช่องรายการ" aria-label="แก้ไขช่องรายการ" onClick={() => startEdit(row)}>
                                 <Icon name="edit" size={13} />
+                              </button>
+                            )}
+                            {row.id && (
+                              <button type="button" className="sc-edit-btn" title="ลบแถวนี้ออกจากสต็อคการ์ด" aria-label="ลบแถวนี้ออกจากสต็อคการ์ด" onClick={() => removeRow(row)} disabled={rowDeleting}>
+                                <Icon name="trash" size={13} />
                               </button>
                             )}
                           </span>

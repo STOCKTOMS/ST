@@ -52,6 +52,19 @@ function buildLedger(rows, currentOnHand) {
   });
 }
 
+/**
+ * แถวที่แสดงในสต็อคการ์ด: เฉพาะที่มาจากการเบิก (issue) และรับคืน (return / ใบคืนเปล่า)
+ * ไม่แสดงการปรับยอด/แก้ไขยอด/รับเข้าทั่วไป และแถวที่ถูกลบออกจากการ์ด (card_hidden)
+ * หมายเหตุ: ใบคืนเปล่าถูกบันทึกเป็น receive พร้อมหมายเหตุ "รับคืนของ (ใบคืนเปล่า)"
+ */
+export function isCardRow(row) {
+  if (row?.card_hidden) return false;
+  const t = String(row?.transaction_type || '').toLowerCase();
+  if (t === 'issue' || t === 'return') return true;
+  if (t === 'receive' && /รับคืนของ|ใบคืนเปล่า/.test(String(row?.note || ''))) return true;
+  return false;
+}
+
 async function loadTransactions(parts, onProgress) {
   const byPart = new Map();
   const chunks = [];
@@ -116,7 +129,8 @@ export async function loadStockCards(parts, stockMap = {}, onProgress) {
     const part = parts[i];
     const onHand = stockMap[part.id] ? num(stockMap[part.id].onHand) : null;
     const reserved = stockMap[part.id] ? num(stockMap[part.id].reserved) : 0;
-    const ledger = buildLedger(byPart.get(part.id) ?? [], onHand);
+    // คำนวณยอดจากทุกรายการก่อน แล้วค่อยกรองให้เหลือเฉพาะแถวที่แสดงในการ์ด
+    const ledger = buildLedger(byPart.get(part.id) ?? [], onHand).filter(isCardRow);
     const opening = ledger.length ? ledger[0].balanceBefore : onHand ?? 0;
     const totalIn = ledger.reduce((s, r) => s + r.qtyIn, 0);
     const totalOut = ledger.reduce((s, r) => s + r.qtyOut, 0);
@@ -244,6 +258,17 @@ export async function updateTransactionNote(transactionId, note) {
   if (error) {
     if (/set_stock_transaction_note|card_note/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
       throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261117_stock_transaction_card_note.sql');
+    }
+    throw error;
+  }
+}
+
+/** ลบแถวออกจากสต็อคการ์ด (ซ่อนถาวร ไม่ลบข้อมูลจริงและไม่เปลี่ยนยอดคงเหลือ) — admin / หัวหน้าสโตร์ */
+export async function deleteTransactionRow(transactionId) {
+  const { error } = await supabase.rpc('hide_stock_transaction_row', { p_id: transactionId });
+  if (error) {
+    if (/hide_stock_transaction_row|card_hidden/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
+      throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261216_stock_card_hide_rows.sql');
     }
     throw error;
   }
