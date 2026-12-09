@@ -97,9 +97,21 @@ export default function ExcelPage() {
     if (preview.kind === 'count' && !whId) { setError('กรุณาเลือกคลัง'); return; }
     if (!window.confirm(`ยืนยันนำเข้า ${good.length} แถว?`)) return;
     await run('นำเข้า', async () => {
-      let ok = 0; const fails = [];
+      let ok = 0; let skipped = 0; const fails = [];
+      // ยอดคงเหลือปัจจุบันของคลังที่เลือก (รวมทุกตำแหน่งจัดเก็บ) — ใช้ข้ามแถวที่ยอดนับตรงกับระบบอยู่แล้ว
+      const onHand = new Map();
+      if (preview.kind === 'count') {
+        for (let f = 0; f < 100000; f += 1000) {
+          const { data, error: balErr } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', whId).range(f, f + 999);
+          if (balErr) throw balErr;
+          for (const b of data ?? []) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
+          if ((data ?? []).length < 1000) break;
+        }
+      }
+      const SAME_MSG = 'เท่ากับยอดในระบบอยู่แล้ว';
       for (const r of good) {
         let err;
+        if (preview.kind === 'count' && (onHand.get(r.part.id) || 0) === r.qty) { skipped += 1; continue; }
         if (preview.kind === 'parts') {
           const patch = {}; if (r.name) patch.part_name = r.name; if (r.unit) patch.unit = r.unit; if (r.min != null) patch.min_stock = r.min;
           if (!Object.keys(patch).length) continue;
@@ -107,9 +119,10 @@ export default function ExcelPage() {
         } else {
           ({ error: err } = await supabase.rpc('adjust_stock', { p_part_id: r.part.id, p_warehouse_id: whId, p_mode: 'adjust', p_quantity: r.qty, p_reference_no: 'นำเข้า Excel', p_note: 'ปรับยอดจากไฟล์ Excel', p_idempotency_key: r.key }));
         }
-        if (err) fails.push(`${r.code}: ${err.message}`); else ok += 1;
+        if (err && String(err.message || '').includes(SAME_MSG)) skipped += 1; // กันกรณีอ่านยอดไม่ทัน/ต่างกันเล็กน้อย
+        else if (err) fails.push(`${r.code}: ${err.message}`); else ok += 1;
       }
-      notify.success(`นำเข้าสำเร็จ ${ok} แถว`);
+      notify.success(`นำเข้าสำเร็จ ${ok} แถว${skipped ? ` (ข้าม ${skipped} แถวที่ยอดตรงกับระบบอยู่แล้ว)` : ''}`);
       if (fails.length) setError(`ไม่สำเร็จ ${fails.length} แถว: ${fails.slice(0, 5).join(' | ')}`); else setPreview(null);
     });
   }
