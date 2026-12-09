@@ -3,6 +3,7 @@ import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import Icon from '../../components/common/Icon.jsx';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
+import { matchesPart } from '../../lib/stock/partSearch.js';
 import { exportLowStockPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 
@@ -117,13 +118,11 @@ export default function LowStockPage({ openPage }) {
   const activeProductId = productOptions.some((o) => o.id === productId) ? productId : '';
 
   const visible = useMemo(() => {
-    const text = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (statusFilter !== 'all' && r.status !== statusFilter) return false;
       if (category && r.category !== category) return false;
       if (activeProductId && r.id !== activeProductId) return false;
-      if (!text) return true;
-      return `${r.part_code} ${r.part_name}`.toLowerCase().includes(text);
+      return matchesPart(r, search);
     });
   }, [rows, search, category, activeProductId, statusFilter]);
 

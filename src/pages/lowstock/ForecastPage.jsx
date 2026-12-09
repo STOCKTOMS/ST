@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
+import { matchesPart } from '../../lib/stock/partSearch.js';
 import { loadUsageSince, summarizeUsage, reorderPoint, suggestedQty, daysLeft, forecastText } from '../../lib/stock/forecast.js';
 import { notify } from '../../lib/core/toast.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
@@ -93,9 +94,8 @@ export default function ForecastPage({ openPage }) {
   }, [parts, balances, usageRows, windowDays, leadTime, safety, cover, loadedAt]);
 
   const visible = useMemo(() => {
-    const t = search.trim().toLowerCase();
     return rows
-      .filter((r) => (!onlyReorder || r.need) && (!t || `${r.part_code} ${r.part_name}`.toLowerCase().includes(t)))
+      .filter((r) => (!onlyReorder || r.need) && matchesPart(r, search))
       .sort((a, b) => (a.left ?? 9999) - (b.left ?? 9999))
       .slice(0, 500);
   }, [rows, onlyReorder, search]);

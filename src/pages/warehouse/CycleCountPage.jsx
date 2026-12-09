@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
+import { matchesPart } from '../../lib/stock/partSearch.js';
 import { notify } from '../../lib/core/toast.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
@@ -97,8 +98,7 @@ export default function CycleCountPage({ openPage }) {
   }
 
   const list = useMemo(() => {
-    const t = search.trim().toLowerCase();
-    return parts.filter((p) => (!category || getCategoryCode(p) === category) && (!t || `${p.part_code} ${p.part_name}`.toLowerCase().includes(t))).slice(0, 80);
+    return parts.filter((p) => (!category || getCategoryCode(p) === category) && matchesPart(p, search)).slice(0, 80);
   }, [parts, category, search]);
 
   const counted = useMemo(() => parts

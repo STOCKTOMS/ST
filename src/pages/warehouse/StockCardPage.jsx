@@ -7,6 +7,7 @@ import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from 
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
 import { progressText, updateTransactionLabel, updateTransactionNote, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
+import { matchesPart } from '../../lib/stock/partSearch.js';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
@@ -154,11 +155,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   // รายการสินค้าในประเภทที่เลือก (ถ้ายังไม่เลือกประเภท = ทุกประเภท) แล้วกรองด้วยคำค้น
   const productOptions = useMemo(() => {
-    const text = search.trim().toLowerCase();
     return allParts.filter((p) => {
       if (category && getCategoryCode(p) !== category) return false;
-      if (!text) return true;
-      return `${p.part_code} ${p.part_name}`.toLowerCase().includes(text);
+      return matchesPart(p, search); // ค้นหาแบบเดียวกับเมนูสร้างใบเบิก
     });
   }, [allParts, category, search]);
 

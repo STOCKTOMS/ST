@@ -4,6 +4,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { notify } from '../../lib/core/toast.js';
 import { loadAllActiveParts, getCategoryCode, createPart, categoryFromCode, CATEGORY_LENGTH } from '../../lib/stock/parts.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
+import { matchesPart } from '../../lib/stock/partSearch.js';
 
 /**
  * รับสินค้าเข้า / ปรับยอดสต็อก (admin และหัวหน้าคลัง)
@@ -92,9 +93,8 @@ export default function StockAdjustPage({ openPage }) {
     [allParts]
   );
   const options = useMemo(() => {
-    const text = search.trim().toLowerCase();
     return allParts
-      .filter((p) => (!category || getCategoryCode(p) === category) && (!text || `${p.part_code} ${p.part_name}`.toLowerCase().includes(text)))
+      .filter((p) => (!category || getCategoryCode(p) === category) && matchesPart(p, search))
       .slice(0, 300);
   }, [allParts, category, search]);
   const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
