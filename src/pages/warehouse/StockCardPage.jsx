@@ -339,7 +339,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     return { rows: inRange, opening, totalIn, totalOut, closing };
   }, [fullLedger, cardLedger, baseOpening, openingOverride, dateFrom, dateTo, scoped.onHand]);
 
-  const lowStock = part && scoped.onHand != null && scoped.onHand <= 0;
 
   function handleCategoryChange(event) {
     setCategory(event.target.value);
@@ -832,11 +831,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(shown.totalOut)}</strong></div>
             <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(shown.closing)}</strong></div>
             <div className="sc-card"><span>Min / Max Level</span><strong>{part.min_stock > 0 ? fmtQty(part.min_stock) : 'N/A'} / {part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : 'N/A'}</strong></div>
-            <div className={`sc-card ${lowStock ? 'low' : ''}`}>
-              <span>คงเหลือจริงตอนนี้{scoped.reserved > 0 ? ` (จอง ${fmtQty(scoped.reserved)})` : ''}</span>
-              <strong>{scoped.onHand == null ? 'N/A' : fmtQty(scoped.onHand)}</strong>
-              {lowStock && <span style={{ color: '#b91c1c' }}>สินค้าหมด</span>}
-            </div>
           </div>
 
           <div className="sc-history">
