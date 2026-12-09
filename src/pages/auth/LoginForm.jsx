@@ -13,10 +13,10 @@ const styles = `
     var(--bg, #f6f8fa);
   color: var(--text, #2c3a4b); }
 .lg-topbar { display: flex; align-items: center; gap: 12px; padding: 20px clamp(16px, 4vw, 40px); }
-.lg-brand-icon { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px;
-  background: var(--lg-accent, var(--primary-dark, #2f5d8f)); color: #fff; font-size: 26px; font-weight: 700; }
+.lg-brand-logo { width: 56px; height: auto; flex: none; display: block; }
 .lg-brand-name { margin: 0; font-size: 21px; letter-spacing: 1px; line-height: 1.2; }
 .lg-brand-sub { margin: 2px 0 0; font-size: 10px; letter-spacing: 1.5px; color: var(--muted, #667487); }
+#root .lg-brand-company { margin: 3px 0 0; font-size: 12px; font-weight: 600; color: var(--text-strong, #26384d); }
 
 .lg-main { flex: 1; width: min(1100px, 92%); margin: 0 auto; padding: 24px 0 48px;
   display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr); align-items: center; gap: clamp(32px, 6vw, 72px); }
@@ -59,10 +59,7 @@ const styles = `
 .lg-btn:hover:not(:disabled) { filter: brightness(.9); }
 .lg-btn:active:not(:disabled) { transform: translateY(1px); }
 .lg-btn:disabled { background: #a3b1c2; cursor: wait; }
-.lg-link { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; background: transparent;
-  color: var(--lg-accent, var(--primary, #3f72a8)); font-size: 14px; cursor: pointer; border-radius: 8px; }
-.lg-link:hover:not(:disabled) { background: var(--lg-tint, var(--primary-soft, #edf3f9)); color: var(--lg-accent, var(--primary-dark, #2f5d8f)); }
-.lg-link:disabled { cursor: wait; opacity: .7; }
+#root .lg-forgot { margin: 16px 0 0; text-align: center; font-size: 14px; line-height: 1.7; color: var(--muted, #667487); }
 
 .lg-alert { margin-top: 16px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px;
   border-radius: 10px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; border: 1px solid transparent; }
@@ -83,9 +80,9 @@ const styles = `
   padding: clamp(28px, 4vw, 48px); color: #fff;
   background: linear-gradient(135deg, var(--th-from), var(--th-to));
   box-shadow: 0 20px 50px color-mix(in srgb, var(--th-from) 30%, transparent); }
-.lg-hero.is-themed .lg-eyebrow, .lg-hero.is-themed h2, .lg-hero.is-themed .lg-hero-desc { color: #fff; position: relative; }
-.lg-hero.is-themed .lg-eyebrow { opacity: .85; }
-.lg-hero.is-themed .lg-hero-desc { opacity: .9; }
+#root .lg-hero.is-themed .lg-eyebrow, #root .lg-hero.is-themed h2, #root .lg-hero.is-themed .lg-hero-desc { color: #fff; position: relative; }
+#root .lg-hero.is-themed .lg-eyebrow { opacity: .85; }
+#root .lg-hero.is-themed .lg-hero-desc { opacity: .9; }
 .lg-big-emoji { font-size: 68px; line-height: 1; margin-bottom: 18px; position: relative; }
 .lg-deco { position: absolute; pointer-events: none; opacity: .92; animation: lg-float 5.5s ease-in-out infinite; }
 .lg-hero.is-calm .lg-deco { display: none; }
@@ -96,8 +93,8 @@ const styles = `
 .lg-banner { display: none; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; color: #fff;
   background: linear-gradient(135deg, var(--th-from), var(--th-to)); }
 .lg-banner .lg-banner-emoji { font-size: 34px; line-height: 1; }
-.lg-banner strong { display: block; font-size: 15px; color: #fff; }
-.lg-banner span { font-size: 13px; opacity: .9; }
+#root .lg-banner strong { display: block; font-size: 15px; color: #fff; }
+#root .lg-banner span { font-size: 13px; opacity: .9; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .lg-deco { animation: none; } }
 @media (max-width: 860px) { .lg-banner { display: flex; } .lg-hero.is-themed { display: none; } }
 `;
@@ -162,11 +159,6 @@ export default function LoginForm() {
     }
   }
 
-  function handleForgotPassword() {
-    setMessage('หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบเพื่อกำหนดรหัสผ่านใหม่');
-    setMessageType('success');
-  }
-
   const busy = submitting;
 
   return (
@@ -216,14 +208,7 @@ export default function LoginForm() {
         {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
       </button>
 
-      <button
-        type="button"
-        className="lg-link"
-        onClick={handleForgotPassword}
-        disabled={busy}
-      >
-        ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบ
-      </button>
+      <p className="lg-forgot">ลืมรหัสผ่าน ติดต่อ ส่วนงาน QMR โทร. 306 / 801</p>
 
       {message && (
         <div
@@ -275,10 +260,11 @@ export function LoginPage({ error, date }) {
       <style>{styles}</style>
 
       <header className="lg-topbar">
-        <div className="lg-brand-icon">T</div>
+        <img className="lg-brand-logo" src="/toms-logo.png" alt="TOMS" width="56" height="74" />
         <div>
           <h1 className="lg-brand-name">TOMS STOCK</h1>
           <p className="lg-brand-sub">SMART INVENTORY MANAGEMENT</p>
+          <p className="lg-brand-company">Thai Oil Tool Machinery Services Co., Ltd.</p>
         </div>
       </header>
 
@@ -359,7 +345,7 @@ export function LoginPage({ error, date }) {
         </section>
       </main>
 
-      <footer className="lg-footer">© TOMS STOCK</footer>
+      <footer className="lg-footer">© Thai Oil Tool Machinery Services Co., Ltd.</footer>
     </div>
   );
 }
