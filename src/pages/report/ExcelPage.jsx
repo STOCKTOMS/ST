@@ -162,8 +162,23 @@ export default function ExcelPage({ canReset = false }) {
       const { error: err } = await supabase.rpc('adjust_stock', { p_part_id: t.part.id, p_warehouse_id: resetWh, p_mode: 'adjust', p_quantity: 0, p_reference_no: 'รีเซ็ตยอด', p_note: 'รีเซ็ตยอดเป็น 0 เพื่อกรอกข้อมูลใหม่', p_idempotency_key: uid() });
       if (err) fails.push(`${t.part.part_code}: ${err.message}`); else ok += 1;
     }
+    // ตรวจซ้ำจากตารางยอดจริง: ยังมีแถวไหนไม่เป็น 0 (รวมทุกตำแหน่งจัดเก็บ และสินค้าที่ไม่ active)
+    const left = [];
+    for (let f = 0; f < 100000; f += 1000) {
+      const { data, error: err } = await supabase.from('stock_balances').select('*').eq('warehouse_id', resetWh).range(f, f + 999);
+      if (err) throw err;
+      for (const b of data ?? []) if (num(b.quantity_on_hand) !== 0) left.push(b);
+      if ((data ?? []).length < 1000) break;
+    }
     notify.success(`รีเซ็ตยอดเป็น 0 สำเร็จ ${ok} รายการ`);
-    if (fails.length) setError(`ไม่สำเร็จ ${fails.length} รายการ: ${fails.slice(0, 5).join(' | ')}`);
+    const msgs = [];
+    if (fails.length) msgs.push(`ไม่สำเร็จ ${fails.length} รายการ: ${fails.slice(0, 5).join(' | ')}`);
+    if (left.length) {
+      const sample = left.slice(0, 5).map((b) => `${pMap.get(b.part_id)?.part_code || `(ไม่ active) ${b.part_id}`}${b.location_id ? ` @${b.location_id}` : ''} = ${num(b.quantity_on_hand)}`).join(' | ');
+      msgs.push(`ตรวจซ้ำพบยังไม่เป็น 0 อีก ${left.length} แถว: ${sample}`);
+    }
+    if (msgs.length) setError(msgs.join(' // '));
+    else notify.success('ตรวจซ้ำแล้ว ยอดทุกรายการในคลังนี้เป็น 0');
   });
 
   const btn = (label, fn, key) => <button type="button" className="refresh-button" disabled={Boolean(busy)} onClick={fn} key={key || label}>{busy === label ? 'กำลังทำงาน...' : label}</button>;
