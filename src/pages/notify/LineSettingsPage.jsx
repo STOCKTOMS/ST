@@ -252,7 +252,7 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
               <button type="button" className="refresh-button" onClick={toggleEnabled} disabled={busy}>
                 {link.enabled ? 'ปิดแจ้งเตือนชั่วคราว' : 'เปิดแจ้งเตือน'}
               </button>
-              <button type="button" className="refresh-button" onClick={unlink} disabled={busy}>
+              <button type="button" className="btn btn-danger" onClick={unlink} disabled={busy}>
                 <Icon name="trash" size={15} /> ยกเลิกการเชื่อมต่อ
               </button>
             </div>

@@ -681,15 +681,10 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
                   <button type="button" className="refresh-button" onClick={() => editDraft(draft)} disabled={draftBusy || submitting}>
                     แก้ไขต่อ
                   </button>
-                  <button type="button" className="refresh-button" onClick={() => submitDraft(draft)} disabled={draftBusy || submitting}>
+                  <button type="button" className="btn btn-primary" onClick={() => submitDraft(draft)} disabled={draftBusy || submitting}>
                     ส่งคืนของ
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => removeDraft(draft)}
-                    disabled={draftBusy || submitting}
-                    style={{ border: '1px solid #dc2626', borderRadius: 8, padding: '8px 12px', background: '#fff', color: '#b91c1c', fontWeight: 600, cursor: 'pointer' }}
-                  >
+                  <button type="button" className="btn btn-danger" onClick={() => removeDraft(draft)} disabled={draftBusy || submitting}>
                     ลบ
                   </button>
                 </div>

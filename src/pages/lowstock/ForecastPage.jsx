@@ -162,7 +162,7 @@ export default function ForecastPage({ openPage }) {
           <input type="checkbox" checked={onlyReorder} onChange={(e) => setOnlyReorder(e.target.checked)} /> เฉพาะที่ถึงจุดสั่งซื้อ ({rows.filter((r) => r.need).length})
         </label>
         <button type="button" className="refresh-button" onClick={exportXlsx} disabled={!visible.length}>ส่งออก Excel</button>
-        <button type="button" className="refresh-button" onClick={createPurchaseRequest} disabled={saving || selected.size === 0}>{saving ? 'กำลังสร้าง...' : `สร้างใบขอซื้อ (${selected.size})`}</button>
+        <button type="button" className="btn btn-primary" onClick={createPurchaseRequest} disabled={saving || selected.size === 0}>{saving ? 'กำลังสร้าง...' : `สร้างใบขอซื้อ (${selected.size})`}</button>
       </div>
 
       {loading ? <p className="empty-state">กำลังคำนวณ...</p> : visible.length === 0 ? <p className="empty-state">ไม่มีสินค้าที่ถึงจุดสั่งซื้อ</p> : (

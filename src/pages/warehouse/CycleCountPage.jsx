@@ -171,7 +171,7 @@ export default function CycleCountPage({ openPage }) {
           <div className="cc-sum">
             <span>นับแล้ว <b>{counted.length}</b> · ต่างจากระบบ <b>{diffs.length}</b> รายการ</span>
             <button type="button" className="refresh-button" onClick={exportSummary} disabled={!counted.length}>ส่งออกสรุป Excel</button>
-            <button type="button" className="refresh-button" onClick={commit} disabled={busy || !diffs.length}>{busy ? 'กำลังบันทึก...' : `ยืนยันปรับยอด (${diffs.length})`}</button>
+            <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || !diffs.length}>{busy ? 'กำลังบันทึก...' : `ยืนยันปรับยอด (${diffs.length})`}</button>
             <button type="button" className="refresh-button" onClick={() => openPage?.('stock-adjust')}>ไปหน้ารับเข้า/ปรับยอด</button>
           </div>
           {diffs.length > 0 && (

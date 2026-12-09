@@ -115,7 +115,7 @@ export default function SpecialApprovalPanel({ requestId, status, canGrant = fal
           <div>เหตุผล: {info.special_approval_reason || '—'}</div>
           {canGrant && pending && (
             <div>
-              <button type="button" className="refresh-button btn-sm" onClick={clear} disabled={busy}>
+              <button type="button" className="btn btn-neutral btn-sm" onClick={clear} disabled={busy}>
                 {busy ? 'กำลังบันทึก...' : 'ยกเลิกการกำหนด'}
               </button>
             </div>
@@ -140,7 +140,7 @@ export default function SpecialApprovalPanel({ requestId, status, canGrant = fal
               เหตุผล (จำเป็น)
               <input className="search-input" type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} placeholder="เช่น งานเร่งด่วน ผู้อนุมัติประจำแผนกลา" />
             </label>
-            <button type="button" className="refresh-button" onClick={grant} disabled={busy}>
+            <button type="button" className="btn btn-primary" onClick={grant} disabled={busy}>
               {busy ? 'กำลังบันทึก...' : 'กำหนดอนุมัติกรณีพิเศษ'}
             </button>
           </div>

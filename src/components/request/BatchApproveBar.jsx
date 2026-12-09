@@ -30,8 +30,8 @@ export default function BatchApproveBar({ selectedIds, hasSignature, onDone, onC
   return (
     <div role="region" aria-label="อนุมัติหลายใบ" style={{ position: 'sticky', bottom: 8, zIndex: 5, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderRadius: 16, background: '#0f2744', color: '#fff', boxShadow: '0 8px 24px rgba(0,0,0,.2)' }}>
       <b>เลือกแล้ว {selectedIds.length} ใบ</b>
-      <button type="button" className="refresh-button" disabled={busy} onClick={() => run('approved')}>อนุมัติทั้งหมด</button>
-      <button type="button" className="refresh-button" disabled={busy} onClick={() => run('rejected')}>ไม่อนุมัติทั้งหมด</button>
+      <button type="button" className="btn btn-success" disabled={busy} onClick={() => run('approved')}>อนุมัติทั้งหมด</button>
+      <button type="button" className="btn btn-danger-solid" disabled={busy} onClick={() => run('rejected')}>ไม่อนุมัติทั้งหมด</button>
       <button type="button" className="refresh-button" disabled={busy} onClick={onClear}>ล้างที่เลือก</button>
       {msg && <span style={{ fontSize: 13 }}>{msg}</span>}
     </div>

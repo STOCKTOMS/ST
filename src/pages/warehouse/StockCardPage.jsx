@@ -595,8 +595,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-bal { font-weight: 700; }
         .sc-table tr.sc-extra td { background: #fffdf2; }
         .sc-label { display: inline-flex; align-items: center; gap: 6px; }
-        .sc-edit-btn { all: unset; cursor: pointer; color: #1d4ed8; padding: 2px 4px; border-radius: 6px; line-height: 0; }
-        .sc-edit-btn:hover, .sc-edit-btn:focus-visible { background: #e8f0fa; }
+        .sc-edit-btn { all: unset; cursor: pointer; color: var(--primary-dark, #2f5d8f); padding: 2px 4px; border-radius: 6px; line-height: 0; }
+        .sc-edit-btn:hover, .sc-edit-btn:focus-visible { background: var(--primary-soft, #edf3f9); }
         .sc-edit { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .sc-edit input { min-width: 220px; padding: 6px 10px; font: inherit; border: 1.5px solid #c9d7e8; border-radius: 8px; }
       `}</style>
@@ -818,10 +818,10 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                                 if (e.key === 'Escape') cancelEdit();
                               }}
                             />
-                            <button type="button" className="refresh-button btn-sm" onClick={() => saveEdit(row)} disabled={editSaving}>
+                            <button type="button" className="btn btn-primary btn-sm" onClick={() => saveEdit(row)} disabled={editSaving}>
                               {editSaving ? '...' : 'บันทึก'}
                             </button>
-                            <button type="button" className="refresh-button btn-sm" onClick={cancelEdit} disabled={editSaving}>
+                            <button type="button" className="btn btn-neutral btn-sm" onClick={cancelEdit} disabled={editSaving}>
                               ยกเลิก
                             </button>
                           </span>
@@ -855,10 +855,10 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                                 if (e.key === 'Escape') cancelNoteEdit();
                               }}
                             />
-                            <button type="button" className="refresh-button btn-sm" onClick={() => saveNote(row)} disabled={noteSaving}>
+                            <button type="button" className="btn btn-primary btn-sm" onClick={() => saveNote(row)} disabled={noteSaving}>
                               {noteSaving ? '...' : 'บันทึก'}
                             </button>
-                            <button type="button" className="refresh-button btn-sm" onClick={cancelNoteEdit} disabled={noteSaving}>
+                            <button type="button" className="btn btn-neutral btn-sm" onClick={cancelNoteEdit} disabled={noteSaving}>
                               ยกเลิก
                             </button>
                           </span>
@@ -911,10 +911,10 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     รายการ
                     <input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={(e) => setExtraForm({ ...extraForm, list_label: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveExtra(); }} />
                   </label>
-                  <button type="button" className="refresh-button" onClick={saveExtra} disabled={extraSaving}>
+                  <button type="button" className="btn btn-primary" onClick={saveExtra} disabled={extraSaving}>
                     {extraSaving ? 'กำลังบันทึก...' : extraForm.id ? 'บันทึกการแก้ไข' : 'เพิ่มบรรทัด'}
                   </button>
-                  <button type="button" className="refresh-button" onClick={() => setExtraForm(null)} disabled={extraSaving}>
+                  <button type="button" className="btn btn-neutral" onClick={() => setExtraForm(null)} disabled={extraSaving}>
                     ยกเลิก
                   </button>
                 </div>

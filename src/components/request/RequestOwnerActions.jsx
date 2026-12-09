@@ -298,7 +298,7 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
        disabled={busy} >
               {busy ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
             </button>
-            <button type="button" className="refresh-button" onClick={() => setMode('')} disabled={busy}>
+            <button type="button" className="btn btn-neutral" onClick={() => setMode('')} disabled={busy}>
               ยกเลิกการแก้ไข
             </button>
           </div>

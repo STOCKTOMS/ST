@@ -2686,7 +2686,7 @@ function MainApp() {
                                   <>
                                     <button
                                       type="button"
-                                      className="refresh-button"
+                                      className="btn btn-primary"
                                       onClick={
                                         handleSaveDepartmentEdit
                                       }
@@ -2699,7 +2699,7 @@ function MainApp() {
 
                                     <button
                                       type="button"
-                                      className="refresh-button"
+                                      className="btn btn-neutral"
                                       onClick={cancelDepartmentEdit}
                                       disabled={departmentSavingEdit}
                                     >

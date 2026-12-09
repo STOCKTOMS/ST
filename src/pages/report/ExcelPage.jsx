@@ -148,7 +148,7 @@ export default function ExcelPage() {
           {preview.kind === 'count' && <label>คลัง <select value={whId} onChange={(e) => setWhId(e.target.value)}><option value="">-- เลือกคลัง --</option>{(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}
           <div className="table-wrap"><table className="parts-table"><thead><tr><th>รหัส</th><th>{preview.kind === 'parts' ? 'ชื่อ/หน่วย/ขั้นต่ำ ใหม่' : 'จำนวนที่นับ'}</th><th>สถานะ</th></tr></thead>
             <tbody>{preview.rows.slice(0, 200).map((r, i) => <tr key={i}><td>{r.code}</td><td>{preview.kind === 'parts' ? `${r.name || '-'} / ${r.unit || '-'} / ${r.min ?? '-'}` : r.qty}</td><td style={{ color: r.problem ? '#b91c1c' : '#047857' }}>{r.problem || 'พร้อมนำเข้า'}</td></tr>)}</tbody></table></div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{btn('นำเข้า', commit)}<button type="button" className="refresh-button" onClick={() => setPreview(null)}>ยกเลิก</button></div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{btn('นำเข้า', commit)}<button type="button" className="btn btn-neutral" onClick={() => setPreview(null)}>ยกเลิก</button></div>
         </div>
       )}
     </section>

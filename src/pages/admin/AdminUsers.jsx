@@ -2257,7 +2257,7 @@ export default function AdminUsers() {
 
                         type="button"
 
-                        className="refresh-button"
+                        className="btn btn-neutral"
 
                         onClick={cancelEdit}
 
@@ -2349,10 +2349,10 @@ export default function AdminUsers() {
                      >
                         สุ่มรหัสใหม่
                      </button>
-                     <button type="submit" className="refresh-button" disabled={creatingLogin}>
+                     <button type="submit" className="btn btn-primary" disabled={creatingLogin}>
                         {creatingLogin ? 'กำลังสร้าง...' : 'สร้างบัญชี Login'}
                      </button>
-                     <button type="button" className="refresh-button" onClick={cancelLoginCreate} disabled={creatingLogin}>
+                     <button type="button" className="btn btn-neutral" onClick={cancelLoginCreate} disabled={creatingLogin}>
                         ยกเลิก
                      </button>
                   </div>
@@ -2424,7 +2424,7 @@ export default function AdminUsers() {
 
                         type="button"
 
-                        className="refresh-button"
+                        className="btn btn-neutral"
 
                         onClick={cancelPasswordEdit}
 
