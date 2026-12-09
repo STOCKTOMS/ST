@@ -1841,10 +1841,13 @@ function MainApp() {
           className="sidebar-brand"
           onClick={() => openPage('dashboard')}
         >
-          <span className="sidebar-brand-icon">T</span>
+          <span className="sidebar-brand-icon">
+            <img src="/toms-logo.png" alt="TOMS" width="26" height="35" />
+          </span>
           <span className="sidebar-brand-copy">
             <strong>TOMS STOCK</strong>
             <small>SMART INVENTORY</small>
+            <small className="sidebar-brand-company">Thai Oil Tool Machinery Services Co., Ltd.</small>
           </span>
         </button>
 
@@ -2228,7 +2231,7 @@ function MainApp() {
 
           <div className="topbar-page-title">
             <span className="topbar-kicker">
-              TOMS STOCK / INVENTORY
+              Thai Oil Tool Machinery Services Co., Ltd. · TOMS STOCK
             </span>
             <strong>
               {PAGE_TITLES[activePage] || 'หน้าหลัก'}
@@ -3280,7 +3283,7 @@ function MainApp() {
         </main>
 
         <footer>
-          © TOMS STOCK | Inventory Management System
+          © Thai Oil Tool Machinery Services Co., Ltd. | TOMS STOCK Inventory Management System
         </footer>
       </div>
     </div>

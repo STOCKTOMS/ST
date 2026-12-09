@@ -747,10 +747,11 @@ export default function SetPassword({ supabase }) {
       <style>{styles}</style>
 
       <header className="sp-topbar">
-        <div className="sp-brand-icon">T</div>
+        <img src="/toms-logo.png" alt="TOMS" width="56" height="74" style={{ width: 56, height: 'auto', flex: 'none' }} />
         <div>
           <h1 className="sp-brand-name">TOMS STOCK</h1>
           <p className="sp-brand-sub">SMART INVENTORY MANAGEMENT</p>
+          <p className="sp-brand-company" style={{ margin: '3px 0 0', fontSize: 12, fontWeight: 600 }}>Thai Oil Tool Machinery Services Co., Ltd.</p>
         </div>
       </header>
 
@@ -874,7 +875,7 @@ export default function SetPassword({ supabase }) {
         </section>
       </main>
 
-      <footer className="sp-footer">© TOMS STOCK</footer>
+      <footer className="sp-footer">© Thai Oil Tool Machinery Services Co., Ltd.</footer>
     </div>
   );
 }

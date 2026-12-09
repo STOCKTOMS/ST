@@ -84,11 +84,17 @@ button:disabled {
   flex: 0 0 40px;
   display: grid;
   place-items: center;
-  background: var(--primary);
+  background: #fff;
   border-radius: 12px;
   color: #fff;
   font-size: 22px;
   font-weight: 700;
+}
+
+.sidebar-brand-icon img {
+  display: block;
+  width: 26px;
+  height: auto;
 }
 
 .sidebar-brand-copy {
@@ -107,6 +113,13 @@ button:disabled {
   font-size: 10px;
   letter-spacing: 1px;
   color: #9fb5d4;
+}
+
+.sidebar-brand-copy .sidebar-brand-company {
+  font-size: 9.5px;
+  letter-spacing: 0.2px;
+  line-height: 1.3;
+  color: #dbe6f5;
 }
 
 /* พื้นที่เมนู: เลื่อนขึ้นลงได้ ส่วนโลโก้ด้านบนและบัญชีผู้ใช้ด้านล่างอยู่กับที่ */
