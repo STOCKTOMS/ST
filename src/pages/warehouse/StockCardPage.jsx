@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -427,6 +427,14 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   // บรรทัดเพิ่มเติม: ใส่ท้ายตารางเสมอ ไม่มีจำนวน ยอดคงเหลือคงเดิม (ใช้ร่วมกับ PDF / Excel)
   const extraBalances = computeExtraBalances(extraRows, view.closing);
+  // สรุปบนการ์ด/PDF/Excel: รวมตัวเลขจากบรรทัดเพิ่มเติมด้วย (ข้อความที่ไม่ใช่ตัวเลขข้ามไป) — แสดงอย่างเดียว ไม่กระทบยอดจริง
+  const extraSum = (key) => extraRows.reduce((t, r) => t + (parseQty(r[key]) ?? 0), 0);
+  const lastExtraBal = [...extraBalances].reverse().map(parseQty).find((n) => n != null);
+  const shown = {
+    totalIn: Math.round((view.totalIn + extraSum('qty_in')) * 1000) / 1000,
+    totalOut: Math.round((view.totalOut + extraSum('qty_out')) * 1000) / 1000,
+    closing: lastExtraBal ?? view.closing,
+  };
   const extraAsRows = extraRows.map((r, i) => ({
     id: `extra-${r.id}`,
     extra: true,
@@ -590,7 +598,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     part,
     rows: [...view.rows, ...extraAsRows],
     names,
-    summary: { opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing, reserved: scoped.reserved, onHand: scoped.onHand },
+    summary: { opening: view.opening, totalIn: shown.totalIn, totalOut: shown.totalOut, closing: shown.closing, reserved: scoped.reserved, onHand: scoped.onHand },
     pending,
     range: { from: dateFrom, to: dateTo },
     warehouseName,
@@ -615,7 +623,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         part,
         rows: [...view.rows, ...extraAsRows],
         names,
-        summary: { opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing, reserved: scoped.reserved, onHand: scoped.onHand },
+        summary: { opening: view.opening, totalIn: shown.totalIn, totalOut: shown.totalOut, closing: shown.closing, reserved: scoped.reserved, onHand: scoped.onHand },
         pending,
         range: { from: dateFrom, to: dateTo },
         warehouseName,
@@ -820,9 +828,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
           <div className="sc-cards">
             <div className="sc-card"><span>ยอดยกมา</span><strong>{fmtQty(view.opening)}</strong></div>
-            <div className="sc-card in"><span>รับเข้ารวม</span><strong>+{fmtQty(view.totalIn)}</strong></div>
-            <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(view.totalOut)}</strong></div>
-            <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(view.closing)}</strong></div>
+            <div className="sc-card in"><span>รับเข้ารวม</span><strong>+{fmtQty(shown.totalIn)}</strong></div>
+            <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(shown.totalOut)}</strong></div>
+            <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(shown.closing)}</strong></div>
             <div className="sc-card"><span>Min / Max Level</span><strong>{part.min_stock > 0 ? fmtQty(part.min_stock) : 'N/A'} / {part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : 'N/A'}</strong></div>
             <div className={`sc-card ${lowStock ? 'low' : ''}`}>
               <span>คงเหลือจริงตอนนี้{scoped.reserved > 0 ? ` (จอง ${fmtQty(scoped.reserved)})` : ''}</span>

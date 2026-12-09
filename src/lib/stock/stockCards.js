@@ -251,7 +251,7 @@ const cleanExtra = (v) => {
   return row;
 };
 
-const parseQty = (v) => {
+export const parseQty = (v) => {
   const t = String(v ?? '').replace(/,/g, '').trim();
   return /^[+-]?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 };
