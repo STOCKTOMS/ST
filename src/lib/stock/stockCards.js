@@ -251,6 +251,36 @@ const cleanExtra = (v) => {
   return row;
 };
 
+const parseQty = (v) => {
+  const t = String(v ?? '').replace(/,/g, '').trim();
+  return /^[+-]?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+};
+
+/**
+ * คงเหลือของบรรทัดเพิ่มเติม: คำนวณต่อจากยอดคงเหลือของรายการจริง (start)
+ * คงเหลือใหม่ = คงเหลือก่อนหน้า + รับเข้า − จ่ายออก (นับเฉพาะช่องที่เป็นตัวเลข ข้อความอย่าง N/A ข้ามไป)
+ * ถ้ากรอกช่อง "คงเหลือ" เอง จะแสดงตามที่กรอก (และถ้าเป็นตัวเลข จะใช้เป็นฐานคำนวณแถวถัดไป)
+ * คืนอาร์เรย์ข้อความคงเหลือของแต่ละแถว (ตามลำดับเดิม) — แสดง/พิมพ์เท่านั้น ไม่กระทบยอดจริง
+ */
+export function computeExtraBalances(rows, start) {
+  let running = Number(start) || 0;
+  return rows.map((r) => {
+    const typed = String(r.balance ?? '').trim();
+    if (typed) {
+      const n = parseQty(typed);
+      if (n != null) running = n;
+      return typed;
+    }
+    const qin = parseQty(r.qty_in);
+    const qout = parseQty(r.qty_out);
+    const hasQty = String(r.qty_in ?? '').trim() !== '' || String(r.qty_out ?? '').trim() !== '';
+    if (qin != null) running += qin;
+    if (qout != null) running -= qout;
+    running = Math.round(running * 1000) / 1000;
+    return hasQty ? String(running) : '';
+  });
+}
+
 export async function addExtraRow(partId, values) {
   const row = cleanExtra(values);
   const { data, error } = await supabase.from('stock_card_extra_rows').insert({ part_id: partId, ...row }).select().single();

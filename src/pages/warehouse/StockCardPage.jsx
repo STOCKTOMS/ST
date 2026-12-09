@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, applyOpening, loadOpening, saveOpening, loadExtraRows, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -426,7 +426,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   }
 
   // บรรทัดเพิ่มเติม: ใส่ท้ายตารางเสมอ ไม่มีจำนวน ยอดคงเหลือคงเดิม (ใช้ร่วมกับ PDF / Excel)
-  const extraAsRows = extraRows.map((r) => ({
+  const extraBalances = computeExtraBalances(extraRows, view.closing);
+  const extraAsRows = extraRows.map((r, i) => ({
     id: `extra-${r.id}`,
     extra: true,
     created_at: r.row_date,
@@ -435,7 +436,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     extra_ref: r.reference_no || '',
     extra_qin: r.qty_in ?? null,
     extra_qout: r.qty_out ?? null,
-    extra_bal: r.balance ?? null,
+    extra_bal: extraBalances[i] || null,
     extra_by: r.performer_name || '',
     extra_note: r.note || '',
     delta: 0,
@@ -987,7 +988,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                     </tr>
                   ))}
                 {!loading &&
-                  extraRows.map((row) =>
+                  extraRows.map((row, idx) =>
                     extraForm?.id === row.id ? null : (
                       <tr key={row.id} className="sc-extra">
                         <td>{row.row_date ? fmtDate(row.row_date) : ''}</td>
@@ -1005,7 +1006,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         <td>{row.reference_no || ''}</td>
                         <td className="num sc-in">{row.qty_in ?? ''}</td>
                         <td className="num sc-out">{row.qty_out ?? ''}</td>
-                        <td className="num sc-bal">{row.balance ?? ''}</td>
+                        <td className="num sc-bal">{extraBalances[idx]}</td>
                         <td>{row.performer_name || ''}</td>
                         <td>{row.note || ''}</td>
                       </tr>
@@ -1028,7 +1029,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
                         <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
                         <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
-                        <label>คงเหลือ<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
+                        <label>คงเหลือ (ว่าง = คำนวณเอง)<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
                         <label>ผู้ทำรายการ<input type="text" maxLength={200} value={extraForm.performer_name} onChange={set('performer_name')} onKeyDown={onKey} /></label>
                         <label>หมายเหตุ<input type="text" maxLength={500} value={extraForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
                       </>
