@@ -219,12 +219,8 @@ export async function loadExtraRows(partId) {
   return data ?? [];
 }
 
-const cleanNum = (v, label) => {
-  if (v === '' || v == null) return null;
-  const n = Number(v);
-  if (Number.isNaN(n) || n < 0) throw new Error(`${label}ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป`);
-  return n;
-};
+// รับเข้า / จ่ายออก / คงเหลือ ของบรรทัดเพิ่มเติมเป็นข้อความ (ใส่ตัวเลขหรือข้อความก็ได้)
+const cleanText = (v) => String(v ?? '').trim() || null;
 
 // รับ 'YYYY-MM-DD' (ช่อง type="date") → เก็บเป็น 12:00 เวลาท้องถิ่น กันวันที่เพี้ยนข้ามเขตเวลา
 const toRowDate = (value) => {
@@ -241,9 +237,9 @@ const cleanExtra = (v) => {
     list_label: String(v.list_label || '').trim() || null,
     reference_no: String(v.reference_no || '').trim() || null,
     note: String(v.note || '').trim() || null,
-    qty_in: cleanNum(v.qty_in, 'รับเข้า'),
-    qty_out: cleanNum(v.qty_out, 'จ่ายออก'),
-    balance: cleanNum(v.balance, 'คงเหลือ'),
+    qty_in: cleanText(v.qty_in),
+    qty_out: cleanText(v.qty_out),
+    balance: cleanText(v.balance),
     performer_name: String(v.performer_name || '').trim() || null,
   };
   if (!row.list_label && !row.reference_no && !row.note && !row.performer_name && row.qty_in == null && row.qty_out == null && row.balance == null) {

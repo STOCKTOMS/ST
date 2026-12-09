@@ -476,7 +476,7 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
   rows.forEach((r) => {
     // บรรทัดที่เพิ่มเอง: แสดงเฉพาะช่องที่กรอก ช่องอื่นเว้นว่าง (ไม่ใส่ N/A)
     if (r.extra) {
-      const numOrBlank = (v) => (v === null || v === undefined || v === '' ? '' : num(v));
+      const numOrBlank = (v) => (v === null || v === undefined || v === '' ? '' : String(v)); // เป็นข้อความ แสดงตามที่กรอก
       out.push({
         blank: true,
         date: r.created_at ? shortDate2(r.created_at) : '',

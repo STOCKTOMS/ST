@@ -1003,9 +1003,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                             </button>
                           </span>
                         </td>
-                        <td className="num sc-in">{row.qty_in != null ? `+${fmtQty(row.qty_in)}` : ''}</td>
-                        <td className="num sc-out">{row.qty_out != null ? `-${fmtQty(row.qty_out)}` : ''}</td>
-                        <td className="num sc-bal">{row.balance != null ? fmtQty(row.balance) : ''}</td>
+                        <td className="num sc-in">{row.qty_in ?? ''}</td>
+                        <td className="num sc-out">{row.qty_out ?? ''}</td>
+                        <td className="num sc-bal">{row.balance ?? ''}</td>
                         <td>{row.performer_name || ''}</td>
                         <td>{row.note || ''}</td>
                       </tr>
@@ -1026,9 +1026,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         <label>วันที่ (ไม่บังคับ)<input type="date" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
                         <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
                         <label>รายการ<input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
-                        <label>รับเข้า<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
-                        <label>จ่ายออก<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
-                        <label>คงเหลือ<input type="number" min="0" step="any" inputMode="decimal" style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
+                        <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
+                        <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
+                        <label>คงเหลือ<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
                         <label>ผู้ทำรายการ<input type="text" maxLength={200} value={extraForm.performer_name} onChange={set('performer_name')} onKeyDown={onKey} /></label>
                         <label>หมายเหตุ<input type="text" maxLength={500} value={extraForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
                       </>
