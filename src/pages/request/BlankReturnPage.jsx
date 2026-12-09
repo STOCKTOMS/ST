@@ -151,6 +151,9 @@ export default function BlankReturnPage() {
 
     if (items.length === 0) return setPageError('กรุณาเพิ่มรายการสินค้าที่ต้องการคืนอย่างน้อย 1 รายการ');
     if (!reason.trim()) return setPageError('กรุณาระบุเหตุผลในการคืนของ');
+    if (!jobName.trim()) return setPageError('กรุณาระบุชื่องาน');
+    if (!jobNo.trim()) return setPageError('กรุณาระบุเลขที่งาน');
+    if (!customerName.trim()) return setPageError('กรุณาระบุชื่อลูกค้า');
 
     const payload = [];
     for (const row of items) {
@@ -228,15 +231,15 @@ export default function BlankReturnPage() {
               <input type="text" style={input} value={reason} onChange={(e) => setReason(e.target.value)} disabled={submitting} placeholder="เช่น ใช้ไม่หมด / สั่งเกิน / เบิกผิดรุ่น" />
             </label>
             <label className="form-row" style={label}>
-              <span>ชื่องาน</span>
+              <span>ชื่องาน {required}</span>
               <input type="text" style={input} value={jobName} onChange={(e) => setJobName(e.target.value)} disabled={submitting} />
             </label>
             <label className="form-row" style={label}>
-              <span>เลขที่งาน</span>
+              <span>เลขที่งาน {required}</span>
               <input type="text" style={input} value={jobNo} onChange={(e) => setJobNo(e.target.value)} disabled={submitting} />
             </label>
             <label className="form-row" style={label}>
-              <span>ชื่อลูกค้า</span>
+              <span>ชื่อลูกค้า {required}</span>
               <input type="text" style={input} value={customerName} onChange={(e) => setCustomerName(e.target.value)} disabled={submitting} />
             </label>
           </div>
