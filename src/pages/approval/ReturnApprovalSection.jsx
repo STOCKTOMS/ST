@@ -15,7 +15,7 @@ const errorText = (e) => e?.message || 'เกิดข้อผิดพลา�
  * - สิทธิ์จริงตรวจซ้ำที่ฐานข้อมูลใน decide_return_approval
  * - อนุมัติแล้วใบคืนจะไปรอคลัง (ผู้รับคืน) ตรวจรับในหน้ารับคืนวัสดุ ยังไม่เพิ่มสต็อก
  */
-export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, standalone = false }) {
+export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, standalone = false, extraCount = 0 }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -106,7 +106,7 @@ export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, s
     <section id="return-approvals" className="history-detail-shell" style={{ marginTop: standalone ? 0 : 18, scrollMarginTop: 16 }} aria-label="ใบคืนของที่รออนุมัติ">
       {standalone ? (
         <div className="request-list-count">
-          <span>พบ <strong>{rows.length.toLocaleString('th-TH')}</strong> ใบคืนของ</span>
+          <span>พบ <strong>{(rows.length + extraCount).toLocaleString('th-TH')}</strong> ใบคืนของ</span>
           <span>{loading ? 'กำลังโหลด…' : 'รอพิจารณา'}</span>
         </div>
       ) : (
@@ -117,7 +117,7 @@ export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, s
       )}
       {message && <p className="success-message" role="status">{message}</p>}
       {error && <p className="error-message" role="alert">{error}</p>}
-      {!loading && rows.length === 0 && !error && <div className="history-empty">ไม่มีใบคืนของที่รออนุมัติ</div>}
+      {!loading && rows.length === 0 && extraCount === 0 && !error && <div className="history-empty">ไม่มีใบคืนของที่รออนุมัติ</div>}
 
       {rows.map((row) => {
         const open = expandedId === row.id;

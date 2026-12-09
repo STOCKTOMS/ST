@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/core/supabase.js';
 import { APPROVAL_STATUSES, ISSUE_STATUSES } from '../lib/core/constants.js';
 import { lastModifiedTime, loadPendingReturnApprovals } from '../lib/stock/dashboardData.js';
+import { loadPendingBlankReturnApprovals } from '../lib/stock/blankReturn.js';
 import { loadStockAlerts } from '../lib/stock/stockAlerts.js';
 
 /** ใบที่ค้างเกินจำนวนวันนี้ถือว่า "ค้างนาน" (ตัวอย่าง ปรับตามจังหวะงานจริงได้) */
@@ -74,20 +75,33 @@ export default function useDashboardExtras({
             .lt('updated_at', cutoff)
         : Promise.resolve({ count: 0 });
 
-      const [queueRes, overdueRes, stockRes, returnRes] = await Promise.allSettled([
+      const [queueRes, overdueRes, stockRes, returnRes, blankRes] = await Promise.allSettled([
         queueQuery,
         overdueQuery,
         canSeeStock ? loadStockAlerts() : Promise.resolve(null),
         // ใบคืนของที่รอผู้อนุมัติ (admin ทุกแผนก / ผู้อนุมัติเฉพาะแผนกตัวเอง)
         canSeeApprovals ? loadPendingReturnApprovals() : Promise.resolve([]),
+        // ใบคืนของเปล่าที่รอผู้อนุมัติ (นับรวมกับใบคืนของ)
+        canSeeApprovals ? loadPendingBlankReturnApprovals() : Promise.resolve([]),
       ]);
 
       if (!active) return;
 
-      const returnRows =
-        returnRes.status === 'fulfilled'
-          ? (returnRes.value ?? []).map((row) => ({ ...row, _kind: 'return' }))
+      const blankRows =
+        blankRes.status === 'fulfilled'
+          ? (blankRes.value ?? []).map((row) => ({
+              ...row,
+              _kind: 'return',
+              return_request_no: row.slip_no,
+              request: { request_no: null, department: row.department, job_name: row.job_name, job_no: row.job_no },
+            }))
           : [];
+      const returnRows = [
+        ...(returnRes.status === 'fulfilled'
+          ? (returnRes.value ?? []).map((row) => ({ ...row, _kind: 'return' }))
+          : []),
+        ...blankRows,
+      ];
       setReturnApprovalCount(returnRows.length);
 
       if (queueRes.status === 'fulfilled' && !queueRes.value.error) {

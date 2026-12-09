@@ -6,6 +6,7 @@ import BlankReturnApprovalSection from './BlankReturnApprovalSection.jsx';
 /** หน้า "อนุมัติใบคืนของ" แยกจากหน้าอนุมัติใบเบิก (ใช้การ์ดและสไตล์เดียวกัน) */
 export default function ReturnApprovalPage({ refreshKey = 0 }) {
   const [localKey, setLocalKey] = useState(0);
+  const [blankCount, setBlankCount] = useState(0);
 
   return (
     <section className="parts-panel stock-request-history request-list-page">
@@ -24,8 +25,8 @@ export default function ReturnApprovalPage({ refreshKey = 0 }) {
         </button>
       </header>
 
-      <ReturnApprovalSection standalone refreshKey={`${refreshKey}-${localKey}`} />
-      <BlankReturnApprovalSection refreshKey={`${refreshKey}-${localKey}`} />
+      <ReturnApprovalSection standalone extraCount={blankCount} refreshKey={`${refreshKey}-${localKey}`} />
+      <BlankReturnApprovalSection refreshKey={`${refreshKey}-${localKey}`} onCountChange={setBlankCount} />
     </section>
   );
 }
