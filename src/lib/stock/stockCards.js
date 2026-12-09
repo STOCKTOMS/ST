@@ -226,9 +226,18 @@ const cleanNum = (v, label) => {
   return n;
 };
 
+// รับ 'YYYY-MM-DD' (ช่อง type="date") → เก็บเป็น 12:00 เวลาท้องถิ่น กันวันที่เพี้ยนข้ามเขตเวลา
+const toRowDate = (value) => {
+  if (!value) return null;
+  const s = String(value);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00`) : new Date(s);
+  if (Number.isNaN(d.getTime())) throw new Error('รูปแบบวันที่ไม่ถูกต้อง');
+  return d.toISOString();
+};
+
 const cleanExtra = (v) => {
   const row = {
-    row_date: v.row_date ? new Date(v.row_date).toISOString() : null, // ไม่บังคับวันที่
+    row_date: toRowDate(v.row_date), // ไม่บังคับวันที่
     list_label: String(v.list_label || '').trim() || null,
     reference_no: String(v.reference_no || '').trim() || null,
     note: String(v.note || '').trim() || null,
