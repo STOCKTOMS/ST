@@ -192,6 +192,9 @@ const isMissingExtra = (err) => err && /stock_card_extra_rows/i.test(err.message
 // คอลัมน์ใหม่ (รับเข้า/จ่ายออก/คงเหลือ/ผู้ทำรายการ) ยังไม่มี = ยังไม่ได้รัน migration 20261214
 const EXTRA_COLS_MISSING = 'ฐานข้อมูลยังไม่ได้รัน migration 20261214_stock_card_extra_rows_all_columns.sql';
 const isMissingExtraCols = (err) => err && /qty_in|qty_out|performer_name|\bbalance\b/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+// คอลัมน์ยังเป็นตัวเลข = ยังไม่ได้รัน migration 20261218 (ช่องรับเข้า/จ่ายออก/คงเหลือเป็นข้อความ)
+const EXTRA_TEXT_MISSING = 'ฐานข้อมูลยังไม่ได้รัน migration 20261218_stock_card_extra_rows_text_qty.sql (ช่องรับเข้า/จ่ายออก/คงเหลือจึงยังรับได้เฉพาะตัวเลข)';
+const isNumericErr = (err) => err && /invalid input syntax for type numeric/i.test(err.message || '');
 const EXTRA_COLS = 'id, part_id, row_date, list_label, reference_no, note, qty_in, qty_out, balance, performer_name';
 
 export async function loadExtraRows(partId) {
@@ -251,14 +254,14 @@ const cleanExtra = (v) => {
 export async function addExtraRow(partId, values) {
   const row = cleanExtra(values);
   const { data, error } = await supabase.from('stock_card_extra_rows').insert({ part_id: partId, ...row }).select().single();
-  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : isMissingExtraCols(error) ? new Error(EXTRA_COLS_MISSING) : error;
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : isMissingExtraCols(error) ? new Error(EXTRA_COLS_MISSING) : isNumericErr(error) ? new Error(EXTRA_TEXT_MISSING) : error;
   return data;
 }
 
 export async function updateExtraRow(id, values) {
   const row = cleanExtra(values);
   const { data, error } = await supabase.from('stock_card_extra_rows').update(row).eq('id', id).select().single();
-  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : isMissingExtraCols(error) ? new Error(EXTRA_COLS_MISSING) : error;
+  if (error) throw isMissingExtra(error) ? new Error(EXTRA_MISSING) : isMissingExtraCols(error) ? new Error(EXTRA_COLS_MISSING) : isNumericErr(error) ? new Error(EXTRA_TEXT_MISSING) : error;
   return data;
 }
 
