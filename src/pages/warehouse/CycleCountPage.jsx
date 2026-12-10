@@ -151,7 +151,7 @@ export default function CycleCountPage({ openPage }) {
         ({ error: err } = await recordOnly());
       }
       const missing = err && /record_stock_count/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
-      if (err) fail.push({ ...r, message: missing ? 'ยังไม่ได้รัน migration 20261220_record_stock_count.sql' : err.message });
+      if (err) fail.push({ ...r, message: missing ? 'ยังไม่ได้รัน migration 20261221_stock_count_records.sql' : err.message });
       else ok.push(r);
     }
     setBusy(false);

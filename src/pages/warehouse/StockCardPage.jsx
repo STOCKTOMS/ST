@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, markCountRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow, updateCountRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, markCountRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow, updateCountRow, loadCountRecords, hideCountRecord } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -217,6 +217,12 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         if (err) throw err;
         rows.push(...(data ?? []));
         if ((data ?? []).length < BATCH) break;
+      }
+
+      try {
+        rows.push(...((await loadCountRecords([target.id])).get(target.id) ?? [])); // ผลนับที่ยอดตรง
+      } catch (err) {
+        console.error('Load count records error:', err);
       }
 
       const [balanceResult, warehouseResult] = await Promise.all([
@@ -479,6 +485,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setExtraForm(null);
     setCountForm({
       id: row.id,
+      isRecord: !!row.count_record,
       row_date: row.count_date || toLocalInput(row.created_at),
       list_label: row.list_label || row.count_default_label || '',
       reference_no: row.reference_no || '',
@@ -496,7 +503,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setCountSaving(true);
     setError('');
     try {
-      await updateCountRow(countForm.id, countForm);
+      await updateCountRow(countForm.id, countForm, countForm.isRecord);
       setCountForm(null);
       await loadCard(part);
     } catch (err) {
@@ -573,7 +580,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setRowDeleting(true);
     setError('');
     try {
-      await deleteTransactionRow(row.id);
+      if (row.count_record) await hideCountRecord(row.id);
+      else await deleteTransactionRow(row.id);
       setRawRows((prev) => prev.filter((r) => r.id !== row.id));
     } catch (err) {
       setError(`ลบแถวไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);

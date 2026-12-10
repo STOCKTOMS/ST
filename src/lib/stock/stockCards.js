@@ -169,6 +169,59 @@ async function loadTransactions(parts, onProgress) {
   return byPart;
 }
 
+/* ---------- ผลนับสต็อกที่ยอดตรง (ตาราง stock_count_records — migration 20261221) ---------- */
+const isMissingCountRecords = (err) => err && /stock_count_records/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+
+/** แปลงแถวผลนับ (ยอดตรง) ให้อยู่ในรูปเดียวกับ stock_transactions เพื่อแสดงรวมในสต็อคการ์ด */
+export function countRecordToRow(rec) {
+  return {
+    ...rec,
+    count_record: true,
+    transaction_type: 'adjust',
+    quantity_delta: 0,
+    balance_after: rec.quantity,
+    quantity_after: rec.quantity,
+  };
+}
+
+/** โหลดผลนับยอดตรงของสินค้าหลายรายการ → Map(part_id → แถว) (ยังไม่ได้รัน migration = ไม่มีข้อมูล) */
+export async function loadCountRecords(partIds) {
+  const byPart = new Map();
+  for (let i = 0; i < partIds.length; i += PART_CHUNK) {
+    const ids = partIds.slice(i, i + PART_CHUNK);
+    for (let from = 0; ; from += BATCH) {
+      const { data, error } = await supabase
+        .from('stock_count_records')
+        .select('*')
+        .in('part_id', ids)
+        .order('created_at', { ascending: true })
+        .range(from, from + BATCH - 1);
+      if (error) {
+        if (isMissingCountRecords(error)) return byPart;
+        throw error;
+      }
+      for (const rec of data ?? []) {
+        const row = countRecordToRow(rec);
+        if (!byPart.has(row.part_id)) byPart.set(row.part_id, []);
+        byPart.get(row.part_id).push(row);
+      }
+      if ((data ?? []).length < BATCH) break;
+    }
+  }
+  return byPart;
+}
+
+/** ซ่อนแถวผลนับ (ยอดตรง) ออกจากสต็อคการ์ด */
+export async function hideCountRecord(id) {
+  const { error } = await supabase.rpc('hide_stock_count_record', { p_id: id });
+  if (error) {
+    if (/hide_stock_count_record/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
+      throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261221_stock_count_records.sql');
+    }
+    throw error;
+  }
+}
+
 async function loadNames(byPart) {
   const ids = new Set();
   byPart.forEach((rows) => rows.forEach((r) => r.performed_by && ids.add(r.performed_by)));
@@ -190,6 +243,8 @@ async function loadNames(byPart) {
  */
 export async function loadStockCards(parts, stockMap = {}, onProgress) {
   const byPart = await loadTransactions(parts, onProgress);
+  const counts = await loadCountRecords(parts.map((p) => p.id));
+  counts.forEach((rows, partId) => byPart.set(partId, [...(byPart.get(partId) ?? []), ...rows]));
   const names = await loadNames(byPart);
   const linked = await applyRequestRefs([...byPart.values()].flat());
   byPart.clear();
@@ -237,9 +292,10 @@ export function progressText(p, kind = 'pdf') {
 }
 
 /** แก้ไขแถวนับสต็อกในสต็อคการ์ดทุกช่อง (แสดงผลเท่านั้น) — ต้องรัน migration 20261219_stock_card_count_row_edit.sql */
-export async function updateCountRow(transactionId, v) {
+export async function updateCountRow(transactionId, v, isRecord = false) {
   const t = (x) => String(x ?? '').trim();
-  const { error } = await supabase.rpc('set_stock_card_count_row', {
+  const fn = isRecord ? 'set_stock_count_record_row' : 'set_stock_card_count_row';
+  const { error } = await supabase.rpc(fn, {
     p_id: transactionId,
     p_row_date: /^\d{4}-\d{2}-\d{2}$/.test(t(v.row_date)) ? t(v.row_date) : null,
     p_label: t(v.list_label),
@@ -250,8 +306,8 @@ export async function updateCountRow(transactionId, v) {
     p_note: t(v.note),
   });
   if (error) {
-    if (/set_stock_card_count_row|card_ref|card_date|card_qty|card_balance/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
-      throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261219_stock_card_count_row_edit.sql');
+    if (/set_stock_card_count_row|set_stock_count_record_row|card_ref|card_date|card_qty|card_balance/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
+      throw new Error(`ฐานข้อมูลยังไม่ได้รัน migration ${isRecord ? '20261221_stock_count_records.sql' : '20261219_stock_card_count_row_edit.sql'}`);
     }
     throw error;
   }
