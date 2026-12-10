@@ -97,7 +97,16 @@ const noteText_ = (r) =>
   [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || 'N/A';
 
 // แถวรับเข้า (transaction_type = receive) แสดงเป็นสีแดงทั้งแถว
-const isReceiveRow = (r) => String(r?.transaction_type || '').toLowerCase() === 'receive';
+// ช่องรับเข้า "มียอด" = ไม่ว่าง ไม่ใช่ N/A และไม่ใช่ 0
+const hasQtyIn = (v) => {
+  if (v === null || v === undefined) return false;
+  const t = String(v).trim();
+  if (!t || /^n\/?a$/i.test(t) || t === '-') return false;
+  const n = Number(t.replace(/,/g, ''));
+  return Number.isNaN(n) ? true : n !== 0;
+};
+const isReceiveRow = (r) =>
+  String(r?.transaction_type || '').toLowerCase() === 'receive' || hasQtyIn(r?.count_row ? r?.count_in : r?.qtyIn);
 
 export default function StockCardPage({ openPage, focusId = '' }) {
   // เลือกแบบเดียวกับหน้า "รายการสินค้า": 1) ประเภทหลัก 2) รายการสินค้า 3) ค้นหารหัส/ชื่อ
@@ -1076,7 +1085,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 {!loading &&
                   extraRows.map((row, idx) =>
                     extraForm?.id === row.id ? null : (
-                      <tr key={row.id} className="sc-extra">
+                      <tr key={row.id} className={hasQtyIn(row.qty_in) ? 'sc-extra sc-recv' : 'sc-extra'}>
                         <td>{row.row_date ? fmtDate(row.row_date) : ''}</td>
                         <td>
                           <span className="sc-label">

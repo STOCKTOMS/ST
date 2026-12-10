@@ -470,6 +470,15 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const orNA = (v) => (v === null || v === undefined || v === '' ? 'N/A' : v);
 
+/** ช่องรับเข้า "มียอด" = ไม่ว่าง ไม่ใช่ N/A และไม่ใช่ 0 (ใช้ทำแถวสีแดงทั้งแถว) */
+const hasQtyIn = (v) => {
+  if (v === null || v === undefined) return false;
+  const t = String(v).trim();
+  if (!t || /^n\/?a$/i.test(t) || t === '-') return false;
+  const n = Number(t.replace(/,/g, ''));
+  return Number.isNaN(n) ? true : n !== 0;
+};
+
 /** แปลงข้อมูลสต็อคการ์ดเป็นแถวสำหรับตาราง (มีแถวยอดยกมาเป็นแถวแรก) */
 export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
   const out = [{ blank: true, date: '', list: 'ยอดยกมา', ref: '', qin: '', qout: '', bal: num(summary.opening), note: '' }]; // แถวยอดยกมา: ช่องอื่นเว้นว่าง ไม่ใส่ N/A
@@ -479,6 +488,7 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
       const numOrBlank = (v) => (v === null || v === undefined || v === '' ? '' : String(v)); // เป็นข้อความ แสดงตามที่กรอก
       out.push({
         blank: true,
+        recv: hasQtyIn(r.extra_qin), // บรรทัดที่เพิ่มเอง + มียอดรับเข้า: สีแดงทั้งแถว
         date: r.created_at ? shortDate2(r.created_at) : '',
         list: r.list_label || '',
         ref: r.extra_ref || '',
@@ -490,7 +500,7 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
       return;
     }
     out.push({
-      recv: String(r.transaction_type || '').toLowerCase() === 'receive', // แถวรับเข้า: พิมพ์เป็นสีแดง
+      recv: String(r.transaction_type || '').toLowerCase() === 'receive' || hasQtyIn(r.count_row ? r.count_in : r.qtyIn), // แถวที่ช่องรับเข้ามียอด (ไม่ใช่ N/A): พิมพ์เป็นสีแดงทั้งแถว
       date: shortDate2(r.created_at),
       list: r.list_label || typeLabels[r.transaction_type] || (r.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก'),
       ref: r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `DN ${r.delivery_note_no}`].filter(Boolean).join(' / '),
