@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, markCountRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, markCountRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow, updateCountRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -136,6 +136,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [extraRows, setExtraRows] = useState([]);
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
+  const [countForm, setCountForm] = useState(null); // แก้แถวนับสต็อก: { id, row_date, list_label, reference_no, qty_in, qty_out, balance, note, autoBal }
+  const [countSaving, setCountSaving] = useState(false);
   const [rowDeleting, setRowDeleting] = useState(false);
   const [openingOverride, setOpeningOverride] = useState(null); // ยอดยกมาที่แก้เอง (null = ใช้ค่าอัตโนมัติ)
   const [openingEdit, setOpeningEdit] = useState(false);
@@ -397,6 +399,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   function openExtraForm(row) {
     setError('');
+    setCountForm(null);
     setExtraForm(
       row
         ? { id: row.id, row_date: row.row_date ? toLocalInput(row.row_date) : '', list_label: row.list_label || '', reference_no: row.reference_no || '', qty_in: row.qty_in ?? '', qty_out: row.qty_out ?? '', balance: row.balance ?? '', performer_name: row.performer_name || '', note: row.note || '' }
@@ -470,6 +473,38 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   const rowLabel = (row) =>
     row.list_label || TYPE_LABELS[row.transaction_type] || (row.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก');
+
+  function openCountForm(row) {
+    setError('');
+    setExtraForm(null);
+    setCountForm({
+      id: row.id,
+      row_date: row.count_date || toLocalInput(row.created_at),
+      list_label: row.list_label || row.count_default_label || '',
+      reference_no: row.reference_no || '',
+      qty_in: row.count_in ?? '',
+      qty_out: row.count_out ?? '',
+      balance: row.count_bal ?? '',
+      note: row.count_note ?? '',
+      autoBal: fmtQty(row.count_qty ?? row.balanceAfter),
+    });
+    setTimeout(() => document.getElementById('sc-count-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }
+
+  async function saveCountForm() {
+    if (!countForm || countSaving) return;
+    setCountSaving(true);
+    setError('');
+    try {
+      await updateCountRow(countForm.id, countForm);
+      setCountForm(null);
+      await loadCard(part);
+    } catch (err) {
+      setError(`แก้ไขแถวนับสต็อกไม่สำเร็จ: ${err?.message || 'กรุณาลองใหม่'}`);
+    } finally {
+      setCountSaving(false);
+    }
+  }
 
   function startEdit(row) {
     setEditId(row.id);
@@ -979,7 +1014,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                           <span className="sc-label">
                             {rowLabel(row)}
                             {row.id && (
-                              <button type="button" className="sc-edit-btn" title="แก้ไขช่องรายการ" aria-label="แก้ไขช่องรายการ" onClick={() => startEdit(row)}>
+                              <button type="button" className="sc-edit-btn" title={row.count_row ? 'แก้ไขแถวนับสต็อก' : 'แก้ไขช่องรายการ'} aria-label={row.count_row ? 'แก้ไขแถวนับสต็อก' : 'แก้ไขช่องรายการ'} onClick={() => (row.count_row ? openCountForm(row) : startEdit(row))}>
                                 <Icon name="edit" size={13} />
                               </button>
                             )}
@@ -992,9 +1027,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                         )}
                       </td>
                       <td>{refText(row)}</td>
-                      <td className="num sc-in">{row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
-                      <td className="num sc-out">{row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
-                      <td className="num sc-bal">{fmtQty(row.balanceAfter)}</td>
+                      <td className="num sc-in">{row.count_row ? row.count_in ?? 'N/A' : row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
+                      <td className="num sc-out">{row.count_row ? row.count_out ?? 'N/A' : row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
+                      <td className="num sc-bal">{row.count_row && row.count_bal != null ? row.count_bal : fmtQty(row.balanceAfter)}</td>
                       <td>
                         {noteEditId === row.id ? (
                           <span className="sc-edit">
@@ -1019,7 +1054,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                           </span>
                         ) : (
                           <span className="sc-label">
-                            {row.count_row ? 'N/A' : noteText_(row)}
+                            {row.count_row ? row.count_note || 'N/A' : noteText_(row)}
                             {row.id && !row.count_row && (
                               <button type="button" className="sc-edit-btn" title="แก้ไขหมายเหตุ" aria-label="แก้ไขหมายเหตุ" onClick={() => startNoteEdit(row)}>
                                 <Icon name="edit" size={13} />
@@ -1057,6 +1092,33 @@ export default function StockCardPage({ openPage, focusId = '' }) {
               </tbody>
             </table>
           </div>
+          {!loading && countForm && (
+            <div id="sc-count-form" className="sc-filters" style={{ marginTop: 10, borderColor: '#14b8a6' }}>
+              {(() => {
+                const set = (k) => (e) => setCountForm({ ...countForm, [k]: e.target.value });
+                const onKey = (e) => { if (e.key === 'Enter') saveCountForm(); if (e.key === 'Escape') setCountForm(null); };
+                return (
+                  <>
+                    <strong style={{ width: '100%', fontSize: 13 }}>แก้ไขแถวนับสต็อก</strong>
+                    <label>วันที่<input type="date" value={countForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
+                    <label>รายการ<input type="text" autoFocus maxLength={300} value={countForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
+                    <label>เลขที่อ้างอิง<input type="text" maxLength={100} value={countForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
+                    <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} placeholder="N/A" value={countForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
+                    <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} placeholder="N/A" value={countForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
+                    <label>คงเหลือ<input type="text" maxLength={100} style={{ width: 110 }} placeholder={countForm.autoBal} value={countForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
+                    <label>หมายเหตุ<input type="text" maxLength={500} placeholder="N/A" value={countForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
+                  </>
+                );
+              })()}
+              <button type="button" className="btn btn-primary" onClick={saveCountForm} disabled={countSaving}>
+                {countSaving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
+              </button>
+              <button type="button" className="btn btn-neutral" onClick={() => setCountForm(null)} disabled={countSaving}>
+                ยกเลิก
+              </button>
+              <p className="description" style={{ width: '100%', margin: 0 }}>ช่องที่เว้นว่าง: รับเข้า/จ่ายออก/หมายเหตุ = N/A, คงเหลือ = ยอดหลังนับ · แก้ไขเพื่อแสดง/พิมพ์เท่านั้น ไม่เปลี่ยนยอดคงเหลือจริง</p>
+            </div>
+          )}
           {!loading && (
             <div style={{ marginTop: 10 }}>
               {extraForm ? (

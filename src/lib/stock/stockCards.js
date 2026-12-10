@@ -70,15 +70,28 @@ export function applyOpening(rows, opening) {
  */
 export const COUNT_NOTE_PREFIX = 'นับสต็อกประจำงวด: ';
 
-/** หมายเหตุที่หน้านับสต็อกประจำงวดบันทึกไว้: "นับสต็อกประจำงวด: <รายการ> (ระบบ X → นับได้ Y)" */
-export function countNote(label, systemText, countedText) {
-  return `${COUNT_NOTE_PREFIX}${label} (ระบบ ${systemText} → นับได้ ${countedText})`;
+/** หมายเหตุที่หน้านับสต็อกประจำงวดบันทึกไว้: "นับสต็อกประจำงวด: <รายการ> (ระบบ X → นับได้ Y · วันที่นับ YYYY-MM-DD)" */
+export function countNote(label, systemText, countedText, countDate) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(countDate || '')) ? ` · วันที่นับ ${countDate}` : '';
+  return `${COUNT_NOTE_PREFIX}${label} (ระบบ ${systemText} → นับได้ ${countedText}${date})`;
+}
+
+/** วันที่นับที่เลือก + เวลาเดิมของรายการ (ใช้แสดงในช่องวันที่เวลา) */
+function withCountDate(createdAt, countDate) {
+  if (!countDate) return createdAt;
+  const orig = new Date(createdAt || Date.now());
+  const d = new Date(`${countDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return createdAt;
+  if (!Number.isNaN(orig.getTime())) d.setHours(orig.getHours(), orig.getMinutes(), orig.getSeconds(), 0);
+  return d.toISOString();
 }
 
 /** แถวที่มาจากหน้านับสต็อกประจำงวด */
+const systemNote = (row) => String(row?.orig_note ?? row?.note ?? '');
+
 export function isCountRow(row) {
   const t = String(row?.transaction_type || '').toLowerCase();
-  return (t === 'adjust' || t === 'adjustment') && String(row?.note || '').startsWith(COUNT_NOTE_PREFIX);
+  return (t === 'adjust' || t === 'adjustment') && systemNote(row).startsWith(COUNT_NOTE_PREFIX);
 }
 
 /**
@@ -87,15 +100,30 @@ export function isCountRow(row) {
  */
 export function markCountRow(row) {
   if (!isCountRow(row)) return row;
-  const body = String(row.note).slice(COUNT_NOTE_PREFIX.length);
+  const body = systemNote(row).slice(COUNT_NOTE_PREFIX.length);
   const cut = body.lastIndexOf(' (ระบบ ');
   const label = (cut >= 0 ? body.slice(0, cut) : body).trim();
-  const m = body.match(/นับได้ ([-\d,.]+)\)\s*$/);
-  const qty = m ? Number(m[1].replace(/,/g, '')) : NaN;
+  const m = body.match(/นับได้ ([-\d,.]+)/);
+  const noteQty = m ? Number(m[1].replace(/,/g, '')) : NaN;
+  const typedBal = parseQty(row.card_balance);
+  const qty = typedBal != null ? typedBal : noteQty;
+  const dm = body.match(/วันที่นับ (\d{4}-\d{2}-\d{2})/);
+  const cardDate = row.card_date ? String(row.card_date).slice(0, 10) : dm?.[1];
+  const blank = (v) => (v == null || String(v).trim() === '' ? null : String(v));
   return {
     ...row,
+    // แสดงวันที่ตามที่เลือกตอนนับ/แก้ไข (ลำดับแถว/ยอดคงเหลือยังเรียงตามเวลาที่บันทึกจริง)
+    created_at: cardDate ? withCountDate(row.created_at, cardDate) : row.created_at,
     count_row: true,
     count_qty: Number.isFinite(qty) ? qty : null,
+    count_date: cardDate || null,
+    count_default_label: label,
+    count_default_ref: row.reference_no || '',
+    reference_no: blank(row.card_ref) ?? row.reference_no,
+    count_in: blank(row.card_qty_in),   // null = N/A
+    count_out: blank(row.card_qty_out), // null = N/A
+    count_bal: blank(row.card_balance), // null = ยอดหลังนับ
+    count_note: blank(row.card_note),   // null = N/A
     list_label: row.list_label || label,
     qtyIn: 0,
     qtyOut: 0,
@@ -206,6 +234,27 @@ export function progressText(p, kind = 'pdf') {
   if (p.stage === 'load' || p.stage === 'prepare') return `กำลังโหลดข้อมูล ${n(p.done)}/${n(p.total)} รายการ...`;
   if (p.stage === 'save') return p.total > 1 ? `กำลังบันทึกไฟล์ที่ ${n(p.done)}/${n(p.total)}...` : 'กำลังบันทึกไฟล์...';
   return `กำลังสร้าง ${kind === 'pdf' ? 'PDF' : 'Excel'} ${n(p.done)}/${n(p.total)} รายการ...`;
+}
+
+/** แก้ไขแถวนับสต็อกในสต็อคการ์ดทุกช่อง (แสดงผลเท่านั้น) — ต้องรัน migration 20261219_stock_card_count_row_edit.sql */
+export async function updateCountRow(transactionId, v) {
+  const t = (x) => String(x ?? '').trim();
+  const { error } = await supabase.rpc('set_stock_card_count_row', {
+    p_id: transactionId,
+    p_row_date: /^\d{4}-\d{2}-\d{2}$/.test(t(v.row_date)) ? t(v.row_date) : null,
+    p_label: t(v.list_label),
+    p_ref: t(v.reference_no),
+    p_qty_in: t(v.qty_in),
+    p_qty_out: t(v.qty_out),
+    p_balance: t(v.balance),
+    p_note: t(v.note),
+  });
+  if (error) {
+    if (/set_stock_card_count_row|card_ref|card_date|card_qty|card_balance/i.test(error.message || '') && /not exist|schema cache|could not find/i.test(error.message || '')) {
+      throw new Error('ฐานข้อมูลยังไม่ได้รัน migration 20261219_stock_card_count_row_edit.sql');
+    }
+    throw error;
+  }
 }
 
 /** แก้ไขข้อความช่อง "รายการ" ของความเคลื่อนไหวสต็อก (admin / หัวหน้าสโตร์) — ส่งค่าว่างเพื่อกลับไปใช้ค่าอัตโนมัติ */

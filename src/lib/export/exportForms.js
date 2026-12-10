@@ -494,10 +494,10 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
       date: shortDate2(r.created_at),
       list: r.list_label || typeLabels[r.transaction_type] || (r.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก'),
       ref: r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `DN ${r.delivery_note_no}`].filter(Boolean).join(' / '),
-      qin: r.qtyIn ? num(r.qtyIn) : null,
-      qout: r.qtyOut ? num(r.qtyOut) : null,
-      bal: num(r.balanceAfter),
-      note: r.count_row ? 'N/A' : r.from_request ? r.note : [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note, names[r.performed_by] ? `โดย ${names[r.performed_by]}` : ''].filter(Boolean).join(' · '),
+      qin: r.count_row ? r.count_in : r.qtyIn ? num(r.qtyIn) : null,
+      qout: r.count_row ? r.count_out : r.qtyOut ? num(r.qtyOut) : null,
+      bal: r.count_row && r.count_bal != null ? r.count_bal : num(r.balanceAfter),
+      note: r.count_row ? r.count_note || 'N/A' : r.from_request ? r.note : [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note, names[r.performed_by] ? `โดย ${names[r.performed_by]}` : ''].filter(Boolean).join(' · '),
     });
   });
   // ช่องที่ไม่มีข้อมูลในแถวรายการ แสดง N/A (แถวว่างที่ยังไม่มีรายการปล่อยว่างไว้)

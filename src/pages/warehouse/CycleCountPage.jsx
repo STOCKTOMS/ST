@@ -19,7 +19,7 @@ const num = (v) => Number(v || 0);
 const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
 const storeKey = (wh) => `toms-cycle-count:${wh}`;
 const LABELS_KEY = 'toms-cycle-count-labels';
-const DEFAULT_LABEL = 'Annual Assessment (Sudarath)';
+const DEFAULT_LABEL = 'Annual Assesment (Sudarath)';
 const DEFAULT_REF = 'Stock List';
 function readLabels() {
   try { return JSON.parse(localStorage.getItem(LABELS_KEY) || 'null') || {}; } catch { return {}; }
@@ -39,6 +39,7 @@ export default function CycleCountPage({ openPage }) {
   // ข้อความที่จะขึ้นในสต็อคการ์ด (ช่อง รายการ / เลขที่อ้างอิง) — จำค่าล่าสุดไว้ในเครื่อง
   const [listLabel, setListLabel] = useState(() => readLabels().label ?? DEFAULT_LABEL);
   const [refNo, setRefNo] = useState(() => readLabels().ref ?? DEFAULT_REF);
+  const [countDate, setCountDate] = useState(() => new Date().toLocaleDateString('en-CA')); // YYYY-MM-DD ตามเวลาเครื่อง
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -126,14 +127,15 @@ export default function CycleCountPage({ openPage }) {
     const ref = refNo.trim();
     if (!counted.length) { setError('ยังไม่ได้กรอกจำนวนที่นับ'); return; }
     if (!label) { setError('กรุณากรอกช่อง "รายการ" ที่จะแสดงในสต็อคการ์ด'); return; }
-    if (!window.confirm(`ยืนยันผลนับ ${counted.length} รายการ (ยอดต่างจากระบบ ${diffs.length} รายการ)\nรายการ: ${label}\nเลขที่อ้างอิง: ${ref || '-'}`)) return;
+    if (!countDate) { setError('กรุณาเลือกวันที่นับ'); return; }
+    if (!window.confirm(`ยืนยันผลนับ ${counted.length} รายการ (ยอดต่างจากระบบ ${diffs.length} รายการ)\nวันที่นับ: ${countDate}\nรายการ: ${label}\nเลขที่อ้างอิง: ${ref || '-'}`)) return;
     setBusy(true); setError(''); setResult(null);
     const ok = []; const fail = [];
     // บันทึกทุกรายการที่นับ (รวมที่ยอดตรง) เพื่อให้ทุกสินค้ามีแถวผลนับในสต็อคการ์ด
     for (const r of counted) {
       const { error: err } = await supabase.rpc('adjust_stock', {
         p_part_id: r.p.id, p_warehouse_id: warehouseId, p_mode: 'adjust', p_quantity: r.qty,
-        p_reference_no: ref || null, p_note: countNote(label, fmt(r.sys), fmt(r.qty)),
+        p_reference_no: ref || null, p_note: countNote(label, fmt(r.sys), fmt(r.qty), countDate),
         p_idempotency_key: r.key, // กดซ้ำ/ส่งซ้ำไม่ทำให้ปรับสองรอบ
       });
       if (err) fail.push({ ...r, message: err.message }); else ok.push(r);
@@ -165,6 +167,7 @@ export default function CycleCountPage({ openPage }) {
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="cc-grid">
         <label>คลัง<select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={loading}><option value="">-- เลือกคลัง --</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+        <label>วันที่นับ<input type="date" value={countDate} onChange={(e) => setCountDate(e.target.value)} /></label>
         <label>รายการ (แสดงในสต็อคการ์ด)<input value={listLabel} maxLength={300} placeholder={DEFAULT_LABEL} onChange={(e) => setListLabel(e.target.value)} /></label>
         <label>เลขที่อ้างอิง<input value={refNo} maxLength={100} placeholder={DEFAULT_REF} onChange={(e) => setRefNo(e.target.value)} /></label>
         <label>ประเภทหลัก (โซนที่นับ)<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">ทุกประเภท</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>

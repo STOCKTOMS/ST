@@ -43,7 +43,8 @@ const requestNoFromNote = (row) => {
 function withCardNote(row) {
   const edited = String(row.card_note || '').trim();
   // หมายเหตุที่แก้ไขเอง: ใช้ข้อความนี้อย่างเดียว (ไม่ต่อ Vendor / ผู้ทำรายการ)
-  return edited ? { ...row, note: edited, vendor_name: null, from_request: true } : row;
+  // orig_note: หมายเหตุเดิมของระบบ (ใช้ระบุแถวนับสต็อก ดู isCountRow ใน stockCards.js)
+  return edited ? { ...row, orig_note: row.note, note: edited, vendor_name: null, from_request: true } : row;
 }
 
 export async function applyRequestRefs(rows) {
