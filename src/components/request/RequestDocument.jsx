@@ -26,6 +26,26 @@ export function personLabel(person, fallbackId) {
 }
 
 /**
+ * ชื่อผู้ลงนามที่ RLS ของตาราง profiles ไม่ให้อ่านตรง ๆ (บางบทบาทอ่านได้แค่ของตัวเอง) → เรียกฟังก์ชัน signer_names
+ * (ต้องรัน migration 20261223_signer_names.sql) ถ้ายังไม่มีฟังก์ชันจะคืน Map ว่างโดยไม่ทำให้หน้าล้ม
+ */
+export const needsName = (person) => !person?.full_name?.trim();
+
+export async function resolveNames(ids) {
+  const list = [...new Set((ids || []).filter(Boolean))];
+  const map = new Map();
+  if (!list.length) return map;
+  try {
+    const { data, error } = await supabase.rpc('signer_names', { p_ids: list });
+    if (error) throw error;
+    (data ?? []).forEach((row) => map.set(row.user_id, row));
+  } catch (error) {
+    console.warn('signer_names failed:', error?.message || error);
+  }
+  return map;
+}
+
+/**
  * หัวหน้าแผนก = ผู้ใช้ในแผนกนั้นที่มีบทบาท department_approver (หรือ approver)
  * ถ้า RLS ไม่อนุญาตให้อ่าน จะคืนค่าว่างโดยไม่ทำให้หน้าล้ม
  */
@@ -113,7 +133,30 @@ export async function loadRequestDocument(requestId) {
   if (!requestResult.data) throw new Error('ไม่พบใบเบิก หรือไม่มีสิทธิ์เข้าถึง');
 
   const items = itemsResult.data ?? [];
-  const actions = actionsResult.data ?? [];
+  let actions = actionsResult.data ?? [];
+
+  // บางบทบาท (เช่น ผู้อนุมัติจ่ายของและรับคืน) อ่านตาราง approval_actions ตรง ๆ ไม่ได้ตามสิทธิ์ RLS → ลายเซ็นผู้อนุมัติหาย
+  // ถ้าไม่พบลายเซ็นผู้อนุมัติ ให้ลองเรียกฟังก์ชัน request_signoffs (ต้องรัน migration 20261224_request_signoffs.sql)
+  if (!actions.some((a) => a.action === 'approved' && a.signature_data)) {
+    try {
+      const { data, error } = await supabase.rpc('request_signoffs', { p_request_id: requestId });
+      if (error) throw error;
+      if (data?.length) {
+        actions = data.map((r) => ({
+          id: r.id,
+          approver_id: r.approver_id,
+          action: r.action,
+          step_no: r.step_no,
+          comment: r.comment,
+          acted_at: r.acted_at,
+          signature_data: r.signature_data,
+          approver: r.approver_id ? { user_id: r.approver_id, full_name: r.full_name, position: r.position } : null,
+        }));
+      }
+    } catch (error) {
+      console.warn('request_signoffs failed:', error?.message || error);
+    }
+  }
 
   // ยอดที่คลังรับคืนแล้ว ต่อรายการ
   const returnedByItem = {};
@@ -134,11 +177,29 @@ export async function loadRequestDocument(requestId) {
     ? []
     : await loadDepartmentApprovers(requestResult.data.department_id);
 
+  // เติมชื่อผู้ลงนามที่ join profiles แล้วอ่านไม่ได้ (ติดสิทธิ์) เพื่อไม่ให้ขึ้นเป็น "ผู้ใช้ xxxx…"
+  const request = requestResult.data;
+  const issues = issuesResult.data ?? [];
+  const wanted = [];
+  if (needsName(request.requester)) wanted.push(request.requester_id);
+  actions.forEach((a) => needsName(a.approver) && wanted.push(a.approver_id));
+  issues.forEach((i) => needsName(i.issuer) && wanted.push(i.issued_by));
+  if (wanted.length) {
+    const names = await resolveNames(wanted);
+    if (needsName(request.requester) && names.get(request.requester_id)) request.requester = names.get(request.requester_id);
+    actions.forEach((a) => {
+      if (needsName(a.approver) && names.get(a.approver_id)) a.approver = names.get(a.approver_id);
+    });
+    issues.forEach((i) => {
+      if (needsName(i.issuer) && names.get(i.issued_by)) i.issuer = names.get(i.issued_by);
+    });
+  }
+
   return {
-    request: requestResult.data,
+    request,
     items,
     actions,
-    issues: issuesResult.data ?? [],
+    issues,
     returnedByItem,
     deptApprovers,
   };

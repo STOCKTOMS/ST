@@ -3,8 +3,12 @@
 -- + เติมย้อนหลังให้ใบเก่า: ลายเซ็นผู้คืน และผู้รับคืน (ช่อง "ผู้จ่ายของ") ของใบที่รับคืนแล้ว
 -- ใช้ trigger จึงไม่ต้องแก้ฟังก์ชันเดิม / ทดสอบบน staging ก่อนรันบน production
 
+-- เผื่อยังไม่ได้รัน 20261122_return_slip_signatures.sql: เพิ่มคอลัมน์ที่ต้องใช้ให้ครบก่อน (รันซ้ำได้ ไม่ทับของเดิม)
 alter table public.stock_return_requests
-  add column if not exists requester_signature_data text;
+  add column if not exists requester_signature_data text,
+  add column if not exists approval_signature_data text,
+  add column if not exists responded_by uuid,
+  add column if not exists responded_signature_data text;
 
 create or replace function public.trg_snapshot_return_requester_signature()
 returns trigger

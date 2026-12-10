@@ -8,7 +8,7 @@
  *   - PDF  : requestFormHtml / stockCardFormHtml (exportPdf.js เอาไปพิมพ์)
  */
 import { supabase } from '../core/supabase.js';
-import { loadRequestDocument, personLabel } from '../../components/request/RequestDocument.jsx';
+import { loadRequestDocument, personLabel, resolveNames, needsName } from '../../components/request/RequestDocument.jsx';
 import { saveWorkbook, safeCell } from './excel.js';
 import { loadStockCards } from '../stock/stockCards.js';
 
@@ -147,6 +147,7 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
   }
   // ลายเซ็นผู้คืน: ใช้สำเนาที่เก็บไว้ที่ใบคืน → สำเนาในใบเบิก (ถ้าผู้คืนคือผู้เบิก) → ลายเซ็นปัจจุบันของผู้ใช้
   // (อ่านลายเซ็นปัจจุบันของคนอื่นอาจติดสิทธิ์ RLS จึงใช้สำเนาก่อนเสมอ)
+  if (needsName(returner) && returnerId) returner = (await resolveNames([returnerId])).get(returnerId) ?? returner;
   const signature =
     (parseImage(header.requester_signature_data) ? header.requester_signature_data : null) ||
     (returnerId && returnerId === request?.requester_id && parseImage(request?.requester_signature_data) ? request.requester_signature_data : null) ||
@@ -160,7 +161,8 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
       supabase.from('profiles').select('user_id, full_name, position').eq('user_id', userId).maybeSingle(),
       snapshot ? Promise.resolve(snapshot) : loadSignature(userId),
     ]);
-    return { id: userId, profile: profileResult.data ?? null, signature: sig };
+    const profile = needsName(profileResult.data) ? (await resolveNames([userId])).get(userId) ?? profileResult.data ?? null : profileResult.data;
+    return { id: userId, profile, signature: sig };
   };
   const [approver, receiver] = await Promise.all([
     personFor(header.approval_by, header.approval_signature_data),
@@ -227,7 +229,8 @@ export async function loadBlankReturnDocument({ slipId }) {
       supabase.from('profiles').select('user_id, full_name, position').eq('user_id', userId).maybeSingle(),
       snapshot ? Promise.resolve(snapshot) : loadSignature(userId),
     ]);
-    return { id: userId, profile: profileResult.data ?? null, signature: sig };
+    const profile = needsName(profileResult.data) ? (await resolveNames([userId])).get(userId) ?? profileResult.data ?? null : profileResult.data;
+    return { id: userId, profile, signature: sig };
   };
   const received = header.status === 'received';
   const [returner, approver, receiver] = await Promise.all([

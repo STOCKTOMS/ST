@@ -3050,7 +3050,7 @@ function MainApp() {
     <PageHeading page="requests" title={PAGE_TITLES.requests} onNavigate={openPage} />
     <StockRequestPage
       focusId={focusId}
-      showReturnHistory={!hideStoreCards}
+      showReturnHistory // ผู้อนุมัติใบเบิกก็ดูประวัติใบคืนของได้ (ข้อมูลที่เห็นขึ้นกับสิทธิ์ RLS)
       currentUserId={user?.id || ''}
       canGrantSpecial={isAdmin || isStoreHead}
     />
