@@ -565,7 +565,7 @@ function drawStockCard(ws, startRow, { part, rows, summary, typeLabels, names },
       const L = chunk[i];
       const last = i === SC_ROWS_PER_PAGE - 1;
       const b = { left: REDB('thin'), right: REDB('thin'), bottom: REDB(last ? 'thin' : 'hair') };
-      const f = L?.recv ? redFont(13, { bold: true }) : blackFont(13); // แถวรับเข้า = สีแดงทั้งแถว
+      const f = L?.recv ? redFont(13) : blackFont(13); // แถวรับเข้า = สีแดงทั้งแถว
       setC(r, 1, L?.date ?? '', { f, h: 'center', border: b });
       setC(r, 2, L?.list ?? '', { f, border: b, shrink: true });
       setC(r, 3, L?.ref ?? '', { f, h: 'center', border: b, shrink: true });
@@ -733,7 +733,7 @@ export function stockCardCss(fontCss = '') {
   tr.h2 td { border: 1px solid #f00; border-top: 0; height: 5mm; }
   tr.d td { border-left: 1px solid #f00; border-right: 1px solid #f00; border-bottom: 1px dotted #f00; height: 7.2mm; font-size: 9.5pt; color: #000; }
   tr.d.last td { border-bottom: 1px solid #f00; }
-  tr.d.recv td { color: #f00; font-weight: 700; }
+  tr.d.recv td { color: #f00; }
   tr.h1 td, tr.h2 td { white-space: nowrap; }
   tr.d td:nth-child(2), tr.d td:nth-child(3) { font-size: 8.5pt; line-height: 1.15; }
   tr.lv td { font-size: 10.5pt; height: 7mm; overflow: visible; text-overflow: clip; white-space: nowrap; } tr.ft td { font-size: 8pt; height: 8mm; white-space: nowrap; }

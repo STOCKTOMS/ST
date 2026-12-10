@@ -756,7 +756,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-bal { font-weight: 700; }
         .sc-table tr.sc-extra td { background: #fffdf2; }
         .sc-table tr.sc-recv td, .sc-table tr.sc-recv td.sc-in, .sc-table tr.sc-recv td.sc-out, .sc-table tr.sc-recv td.sc-bal, .sc-table tr.sc-recv .sc-edit-btn { background: #fef2f2; color: #b91c1c; }
-        .sc-table tr.sc-recv td { font-weight: 600; }
         .sc-label { display: inline-flex; align-items: center; gap: 6px; }
         .sc-edit-btn { all: unset; cursor: pointer; color: var(--primary-dark, #2f5d8f); padding: 2px 4px; border-radius: 6px; line-height: 0; }
         .sc-edit-btn:hover, .sc-edit-btn:focus-visible { background: var(--primary-soft, #edf3f9); }
