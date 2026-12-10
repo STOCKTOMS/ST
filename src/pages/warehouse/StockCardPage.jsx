@@ -343,7 +343,14 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const fullLedger = useMemo(() => buildLedger(scoped.rows, scoped.onHand), [scoped]);
   // แสดงเฉพาะแถวที่มาจากการเบิก/รับคืน (ยอดคำนวณจากทุกรายการแล้ว จึงไม่เพี้ยน)
   const cardLedger = useMemo(() => {
-    const rows = fullLedger.filter(isCardRow).map(markCountRow);
+    // markCountRow เปลี่ยนวันที่ของแถวนับสต็อกเป็นวันที่ที่ตั้งไว้ จึงต้องเรียงใหม่ตามวันที่ที่แสดง (เก่า → ใหม่)
+    // ใช้ index เป็นตัวตัดสินเมื่อวันที่เท่ากัน เพื่อให้ลำดับเดิมคงที่
+    const rows = fullLedger
+      .filter(isCardRow)
+      .map(markCountRow)
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => rowTime(a.r) - rowTime(b.r) || a.i - b.i)
+      .map(({ r }) => r);
     // ถ้าตั้งยอดยกมาเอง ให้คำนวณยอดคงเหลือต่อจากค่านั้น (แสดงผลเท่านั้น ไม่กระทบยอดจริง)
     return openingOverride != null ? applyOpening(rows, openingOverride) : rows;
   }, [fullLedger, openingOverride]);

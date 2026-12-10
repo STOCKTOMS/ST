@@ -260,7 +260,13 @@ export async function loadStockCards(parts, stockMap = {}, onProgress) {
     const onHand = stockMap[part.id] ? num(stockMap[part.id].onHand) : null;
     const reserved = stockMap[part.id] ? num(stockMap[part.id].reserved) : 0;
     // คำนวณยอดจากทุกรายการก่อน แล้วค่อยกรองให้เหลือเฉพาะแถวที่แสดงในการ์ด
-    let ledger = buildLedger(byPart.get(part.id) ?? [], onHand).filter(isCardRow).map(markCountRow);
+    // markCountRow เปลี่ยนวันที่แถวนับสต็อกตามที่ตั้งไว้ → เรียงใหม่ตามวันที่ที่แสดง (เก่า → ใหม่)
+    let ledger = buildLedger(byPart.get(part.id) ?? [], onHand)
+      .filter(isCardRow)
+      .map(markCountRow)
+      .map((r, idx) => ({ r, idx }))
+      .sort((a, b) => rowTime(a.r) - rowTime(b.r) || a.idx - b.idx)
+      .map(({ r }) => r);
     const customOpening = openings.get(part.id);
     if (customOpening != null) ledger = applyOpening(ledger, customOpening);
     const opening = ledger.length ? ledger[0].balanceBefore : customOpening ?? onHand ?? 0;
