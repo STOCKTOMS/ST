@@ -117,7 +117,7 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
     supabase
       .from('stock_requests')
       .select(`
-        id, request_no, requester_id, job_name, job_no, customer_name,
+        id, request_no, requester_id, requester_signature_data, job_name, job_no, customer_name,
         requester:profiles!stock_requests_requester_id_fkey(user_id, full_name, position),
         department:departments!stock_requests_department_id_fkey(name)
       `)
@@ -145,7 +145,12 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
     const { data } = await supabase.from('profiles').select('user_id, full_name, position').eq('user_id', returnerId).maybeSingle();
     if (data) returner = data;
   }
-  const signature = await loadSignature(returnerId);
+  // ลายเซ็นผู้คืน: ใช้สำเนาที่เก็บไว้ที่ใบคืน → สำเนาในใบเบิก (ถ้าผู้คืนคือผู้เบิก) → ลายเซ็นปัจจุบันของผู้ใช้
+  // (อ่านลายเซ็นปัจจุบันของคนอื่นอาจติดสิทธิ์ RLS จึงใช้สำเนาก่อนเสมอ)
+  const signature =
+    (parseImage(header.requester_signature_data) ? header.requester_signature_data : null) ||
+    (returnerId && returnerId === request?.requester_id && parseImage(request?.requester_signature_data) ? request.requester_signature_data : null) ||
+    (await loadSignature(returnerId));
 
   // ผู้อนุมัติใบคืน (approval_by) และผู้รับคืน/คลัง (responded_by): ใช้ลายเซ็นที่บันทึกไว้ตอนทำรายการ
   // ถ้ายังไม่มี (ใบเก่า) ใช้ลายเซ็นปัจจุบันของผู้ใช้นั้นแทน
