@@ -68,6 +68,22 @@ const isStockReturnRow = (row) => String(row.transaction_type || '').toLowerCase
 const isBlankReturnRow = (row) =>
   String(row.transaction_type || '').toLowerCase() === 'receive' && /รับคืนของ|ใบคืนเปล่า/.test(String(row.note || ''));
 
+/** ช่อง "รายการ" ของสต็อคการ์ด: ผู้เบิก / ลูกค้า / เลขที่งาน (ช่องที่ไม่มีข้อมูลแสดง N/A) */
+const requestListLabel = (name, customer, job) =>
+  [name, customer, job].map((v) => String(v || '').trim() || 'N/A').join(' / ');
+
+async function loadProfileNames(userIds) {
+  const names = {};
+  const ids = [...new Set(userIds.filter(Boolean))];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const { data } = await supabase.from('profiles').select('user_id, full_name').in('user_id', ids.slice(i, i + CHUNK));
+    (data ?? []).forEach((p) => {
+      names[p.user_id] = p.full_name;
+    });
+  }
+  return names;
+}
+
 /** แถวรับคืนของ: เลขที่อ้างอิง = เลขใบคืนของ, หมายเหตุ = หมายเหตุของผู้จ่ายของ (response_note ตอนตรวจรับ) */
 async function applyReturnRefs(rows, originals) {
   const numbers = new Set();
@@ -80,20 +96,48 @@ async function applyReturnRefs(rows, originals) {
   });
   const headers = new Map();
   if (numbers.size) {
-    (await selectRowsBy('stock_return_requests', 'id, return_request_no, response_note', 'return_request_no', [...numbers])).forEach((h) =>
+    (await selectRowsBy('stock_return_requests', 'id, return_request_no, response_note, request_id, requester_id', 'return_request_no', [...numbers])).forEach((h) =>
       headers.set(h.return_request_no, h)
     );
   }
+
+  // ช่อง "รายการ" ของแถวรับคืน = ผู้เบิก / ลูกค้า / เลขที่งาน ของใบเบิกต้นทาง
+  const reqIds = [...new Set([...headers.values()].map((h) => h.request_id).filter(Boolean))];
+  const reqById = reqIds.length ? await selectByIds('stock_requests', 'id, requester_id, customer_name, job_no', reqIds) : new Map();
+
+  // ช่อง "รายการ" ของแถวใบคืนเปล่า = ผู้ทำใบคืนเปล่า / ลูกค้า / เลขที่งาน (หาจากเลขที่ใบคืนเปล่า)
+  const slipNos = [...new Set(rows.filter(isBlankReturnRow).map((r) => String(r.reference_no || '').trim()).filter(Boolean))];
+  const slipByNo = new Map();
+  if (slipNos.length) {
+    (await selectRowsBy('blank_return_slips', 'slip_no, created_by, customer_name, job_no', 'slip_no', slipNos)).forEach((sl) => slipByNo.set(sl.slip_no, sl));
+  }
+
+  const profileNames = await loadProfileNames([
+    ...[...headers.values()].map((h) => h.requester_id || reqById.get(h.request_id)?.requester_id),
+    ...[...slipByNo.values()].map((sl) => sl.created_by),
+  ]);
+
   return rows.map((row, i) => {
     if (isBlankReturnRow(row)) {
       // ใบคืนของเปล่า: เลขอ้างอิง = เลขใบคืนเปล่าอยู่แล้ว / ข้อความของระบบไม่ใช่หมายเหตุผู้จ่ายของ
-      return { ...row, orig_note: row.note, note: '', vendor_name: null, from_request: true };
+      const slip = slipByNo.get(String(row.reference_no || '').trim());
+      return {
+        ...row,
+        orig_note: row.note,
+        note: '',
+        vendor_name: null,
+        from_request: true,
+        list_label: String(row.list_label || '').trim() || (slip ? requestListLabel(profileNames[slip.created_by], slip.customer_name, slip.job_no) : row.list_label),
+      };
     }
     if (!isStockReturnRow(row)) return row;
     const header = headers.get(returnNoOf[i]);
+    const req = reqById.get(header?.request_id);
+    const who = profileNames[header?.requester_id || req?.requester_id];
     return {
       ...row,
       orig_note: originals[i].note,
+      list_label: String(row.list_label || '').trim() || (header ? requestListLabel(who, req?.customer_name, req?.job_no) : row.list_label),
       reference_no: header?.return_request_no || returnNoOf[i] || row.reference_no,
       note: String(header?.response_note || '').trim(),
       vendor_name: null,

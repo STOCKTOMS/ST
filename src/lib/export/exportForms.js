@@ -564,7 +564,7 @@ export function stockCardRows({ rows, summary, typeLabels = {}, names = {} }) {
       recv: String(r.transaction_type || '').toLowerCase() === 'receive' || hasQtyIn(r.count_row ? r.count_in : r.qtyIn), // แถวที่ช่องรับเข้ามียอด (ไม่ใช่ N/A): พิมพ์เป็นสีแดงทั้งแถว
       date: shortDate2(r.created_at),
       list: r.list_label || typeLabels[r.transaction_type] || (r.delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก'),
-      ref: r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `DN ${r.delivery_note_no}`].filter(Boolean).join(' / '),
+      ref: r.reference_no || '', // เลขที่ใบเบิก / ใบคืนของ / ใบคืนเปล่า เท่านั้น
       qin: r.count_row ? r.count_in : r.qtyIn ? num(r.qtyIn) : null,
       qout: r.count_row ? r.count_out : r.qtyOut ? num(r.qtyOut) : null,
       bal: r.count_row && r.count_bal != null ? r.count_bal : num(r.balanceAfter),

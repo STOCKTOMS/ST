@@ -90,9 +90,8 @@ export function buildLedger(rows, currentOnHand) {
   });
 }
 
-// อ้างถึง: เลขที่อ้างอิง หรือ PO / ใบส่งของ (จากหน้ารับเข้า)
-const refText = (r) =>
-  r.reference_no || [r.po_no && `PO ${r.po_no}`, r.delivery_note_no && `ใบส่งของ ${r.delivery_note_no}`].filter(Boolean).join(' / ') || 'N/A';
+// เลขที่อ้างอิง: เลขที่ใบเบิก / เลขที่ใบคืนของ / เลขที่ใบคืนเปล่า เท่านั้น (ไม่ใช้ PO / ใบส่งของ)
+const refText = (r) => r.reference_no || 'N/A';
 const noteText_ = (r) =>
   [r.vendor_name && !String(r.note || '').includes(r.vendor_name) && `Vendor: ${r.vendor_name}`, r.note].filter(Boolean).join(' · ') || 'N/A';
 
