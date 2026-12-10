@@ -19,7 +19,7 @@ const num = (v) => Number(v || 0);
 const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
 const storeKey = (wh) => `toms-cycle-count:${wh}`;
 const LABELS_KEY = 'toms-cycle-count-labels';
-const DEFAULT_LABEL = 'Annual Assesment (Sudarath)';
+const DEFAULT_LABEL = 'Annual Assessment (Sudarath)';
 const DEFAULT_REF = 'Stock List';
 function readLabels() {
   try { return JSON.parse(localStorage.getItem(LABELS_KEY) || 'null') || {}; } catch { return {}; }
