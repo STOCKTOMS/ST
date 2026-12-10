@@ -1,10 +1,12 @@
 import { supabase } from '../core/supabase.js';
+import { countPendingBlankReturnReceives } from './blankReturn.js';
 
 /**
  * นับใบคืนของที่ยัง "รอคืนของ" จริง
  * - นับเฉพาะใบคืนของสถานะ pending (รอคลังตรวจรับ)
  * - ไม่นับใบที่ใบเบิกต้นทางคืนเสร็จสิ้นแล้ว (returned) หรือถูกยกเลิก
  *   แม้ใบคืนของนั้นจะคืนเพียงบางส่วนก็ตาม
+ * - รวมใบคืนของเปล่าที่รอคลังตรวจรับด้วย (แสดงในหน้าเดียวกัน)
  */
 export async function countOpenReturnRequests() {
   const { data, error } = await supabase
@@ -14,8 +16,9 @@ export async function countOpenReturnRequests() {
 
   if (error) throw error;
 
+  const blankCount = await countPendingBlankReturnReceives();
   const slips = data ?? [];
-  if (slips.length === 0) return 0;
+  if (slips.length === 0) return blankCount;
 
   const requestIds = [...new Set(slips.map((row) => row.request_id).filter(Boolean))];
   const closedIds = new Set();
@@ -36,7 +39,7 @@ export async function countOpenReturnRequests() {
     });
   }
 
-  return slips.filter((row) => !closedIds.has(row.request_id)).length;
+  return slips.filter((row) => !closedIds.has(row.request_id)).length + blankCount;
 }
 
 // ถ้าฐานข้อมูลยังไม่มีฟังก์ชัน count_rows_by_status จะจำไว้และใช้วิธีเดิมต่อ ไม่ยิงซ้ำทุกครั้ง

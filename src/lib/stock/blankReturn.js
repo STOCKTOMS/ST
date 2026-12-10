@@ -41,6 +41,52 @@ export async function loadPendingBlankReturnApprovals() {
   }));
 }
 
+/**
+ * ใบคืนของเปล่าที่ผู้อนุมัติอนุมัติแล้ว รอ "คลังตรวจรับ" (status = pending) เรียงเก่าสุดขึ้นก่อน
+ * แปลงให้อยู่ในรูปเดียวกับใบคืนของปกติ เพื่อแสดงในหน้า "ตรวจรับคืนเข้าคลัง" ด้วยการ์ดและหน้ารายละเอียดแบบเดียวกัน
+ * - แถวมี _blank: true, return_request_no = เลขที่ใบ, request = null
+ * - ถ้ายังไม่ได้รัน migration จะคืนรายการว่าง ไม่กระทบการรับคืนปกติ
+ */
+export async function loadPendingBlankReturnReceives() {
+  const { data, error } = await supabase
+    .from('blank_return_slips')
+    .select('id, slip_no, reason, job_name, job_no, customer_name, department_id, created_by, created_at, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+  if (error) {
+    console.warn('Load blank return receives failed:', error);
+    return [];
+  }
+  const list = data ?? [];
+  const ids = [...new Set(list.map((row) => row.created_by).filter(Boolean))];
+  const names = {};
+  if (ids.length) {
+    const { data: people } = await supabase.from('profiles').select('user_id, full_name').in('user_id', ids);
+    for (const person of people ?? []) names[person.user_id] = person.full_name;
+  }
+  return list.map((row) => ({
+    ...row,
+    _blank: true,
+    return_request_no: row.slip_no,
+    request_id: null,
+    request: null,
+    requesterName: names[row.created_by] || '',
+  }));
+}
+
+/** จำนวนใบคืนของเปล่าที่รอคลังตรวจรับ (ใช้รวมในตัวเลขแจ้งเตือนของเมนู "ตรวจรับคืนเข้าคลัง") */
+export async function countPendingBlankReturnReceives() {
+  const { count, error } = await supabase
+    .from('blank_return_slips')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) {
+    console.warn('Count blank return receives failed:', error);
+    return 0;
+  }
+  return count ?? 0;
+}
+
 // ชื่อแผนกดึงแยก ไม่ใช้ embed (blank_return_slips.department_id อาจยังไม่มี foreign key ทำให้ embed ล้มทั้ง query)
 async function loadDepartmentNames(rawIds) {
   const ids = [...new Set((rawIds || []).filter(Boolean))];

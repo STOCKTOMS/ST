@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { rememberReturnNo } from '../../lib/core/activityLog.js';
-import BlankReturnReceiveSection from '../../components/request/BlankReturnReceiveSection.jsx';
+import { loadPendingBlankReturnReceives } from '../../lib/stock/blankReturn.js';
 
 function formatDate(value) {
   if (!value) return '—';
@@ -34,6 +34,11 @@ function requesterLabel(request) {
   return name || (request?.requester_id ? `ผู้ใช้ ${String(request.requester_id).slice(0, 8)}…` : '—');
 }
 
+// ผู้ขอคืน: ใบคืนของปกติมาจากใบเบิก, ใบคืนของเปล่าเก็บชื่อผู้สร้างไว้ที่ requesterName
+function requesterOf(header) {
+  return header._blank ? header.requesterName || '—' : requesterLabel(header.request);
+}
+
 export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
   const [returns, setReturns] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +52,8 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
   const [submittingId, setSubmittingId] = useState('');
   const submittingRef = useRef(false);
   const [search, setSearch] = useState('');
+  const [warehouses, setWarehouses] = useState([]); // ใช้เลือกคลังเฉพาะใบคืนของเปล่า
+  const [warehouseId, setWarehouseId] = useState('');
 
   // โหลดใบคืนของที่ผู้ขอเบิกส่งมา และรอคลังตรวจรับ
   const loadReturns = useCallback(async () => {
@@ -78,10 +85,19 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
 
       // ใบเบิกที่คืนเสร็จสิ้นแล้ว (หรือถูกยกเลิก) ไม่ต้องรอตรวจรับใบคืนของที่ค้างอยู่อีก
       const CLOSED_REQUEST_STATUSES = ['returned', 'cancelled', 'rejected'];
+      const regularRows = headers
+        .map((h) => ({ ...h, request: requestMap[h.request_id] || null }))
+        .filter((h) => !CLOSED_REQUEST_STATUSES.includes(h.request?.status));
+
+      // ใบคืนของเปล่า (ไม่อ้างอิงใบเบิก) ที่ผู้อนุมัติอนุมัติแล้ว: แสดงรวมในรายการเดียวกัน เรียงเก่าสุดขึ้นก่อน
+      const blankRows = await loadPendingBlankReturnReceives();
+      if (blankRows.length) {
+        const { data: whData } = await supabase.from('warehouses').select('id, name').order('name');
+        setWarehouses(whData ?? []);
+        setWarehouseId((current) => current || whData?.[0]?.id || '');
+      }
       setReturns(
-        headers
-          .map((h) => ({ ...h, request: requestMap[h.request_id] || null }))
-          .filter((h) => !CLOSED_REQUEST_STATUSES.includes(h.request?.status))
+        [...regularRows, ...blankRows].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
       );
     } catch (error) {
       console.error('Load pending stock return requests error:', error);
@@ -101,7 +117,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
       return;
     }
     setExpandedId(header.id);
-    if (details[header.id]) return;
+    if (header._blank || details[header.id]) return; // ใบคืนของเปล่ามีรายการติดมากับแถวแล้ว
 
     setDetailLoadingId(header.id);
     setPageError('');
@@ -185,7 +201,82 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
     setExpandedId('');
   };
 
+  // ใบคืนของเปล่า: คลังรับคืนตามจำนวนที่แจ้งทั้งใบ (สต็อกเพิ่มเมื่อกดยืนยัน)
+  const receiveBlankReturn = async (header) => {
+    if (submittingRef.current) return;
+    if (!warehouseId) {
+      setPageError('กรุณาเลือกคลังที่รับคืน');
+      return;
+    }
+    const returnNo = returnNoOf(header);
+    const note = (notes[header.id] || '').trim();
+    const summary = (header.items ?? [])
+      .map((it) => `• ${it.part?.part_code || ''} ${it.part?.part_name || ''}: รับคืน ${numberText(it.quantity)} ${it.part?.unit || ''}`)
+      .join('\n');
+    if (
+      !window.confirm(
+        `ยืนยันรับคืนวัสดุตามใบคืนของ ${returnNo} (ใบคืนของเปล่า ไม่อ้างอิงใบเบิก)?\n\n${summary}\n\nระบบจะเพิ่มยอดสต็อกเมื่อกดยืนยันนี้เท่านั้น โปรดยืนยันว่าคลังได้รับวัสดุจริงแล้ว`
+      )
+    ) {
+      return;
+    }
+
+    submittingRef.current = true;
+    setSubmittingId(header.id);
+    setPageError('');
+    setPageMessage('');
+    try {
+      const { error } = await supabase.rpc('receive_blank_return', {
+        p_slip_id: header.id,
+        p_warehouse_id: warehouseId,
+        p_note: note || null,
+      });
+      if (error) throw error;
+      setPageMessage(`รับคืนวัสดุตามใบคืนของ ${returnNo} สำเร็จ (สถานะ: สมบูรณ์)`);
+      setReturns((current) => current.filter((item) => item.id !== header.id));
+      clearAfterDone();
+      await loadReturns();
+    } catch (error) {
+      console.error('Receive blank return error:', error);
+      setPageError(errorText(error));
+    } finally {
+      submittingRef.current = false;
+      setSubmittingId('');
+    }
+  };
+
+  const rejectBlankReturn = async (header) => {
+    if (submittingRef.current) return;
+    const note = (notes[header.id] || '').trim();
+    if (!note) {
+      setPageError('กรุณาระบุเหตุผลที่ไม่อนุมัติรับคืนในช่องหมายเหตุจากคลัง');
+      return;
+    }
+    const returnNo = returnNoOf(header);
+    if (!window.confirm(`ยืนยันไม่อนุมัติรับคืนตามใบคืนของ ${returnNo} หรือไม่?\nสต็อกจะไม่เปลี่ยนแปลง`)) return;
+
+    submittingRef.current = true;
+    setSubmittingId(header.id);
+    setPageError('');
+    setPageMessage('');
+    try {
+      const { error } = await supabase.rpc('reject_blank_return', { p_slip_id: header.id, p_note: note });
+      if (error) throw error;
+      setPageMessage(`บันทึกไม่รับคืนตามใบคืนของ ${returnNo} แล้ว`);
+      setReturns((current) => current.filter((item) => item.id !== header.id));
+      clearAfterDone();
+      await loadReturns();
+    } catch (error) {
+      console.error('Reject blank return error:', error);
+      setPageError(errorText(error));
+    } finally {
+      submittingRef.current = false;
+      setSubmittingId('');
+    }
+  };
+
   const receiveReturn = async (header) => {
+    if (header._blank) return receiveBlankReturn(header);
     if (submittingRef.current) return;
     const detail = details[header.id];
     if (!detail) return;
@@ -319,6 +410,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
   };
 
   const rejectReturn = async (header) => {
+    if (header._blank) return rejectBlankReturn(header);
     if (submittingRef.current) return;
     const note = (notes[header.id] || '').trim();
     if (!note) {
@@ -355,6 +447,9 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
       header.request?.request_no,
       header.request?.job_name,
       header.request?.requester?.full_name,
+      header.requesterName,
+      header.job_name,
+      header.job_no,
       header.reason,
     ]
       .filter(Boolean)
@@ -459,10 +554,16 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                 </span>
               </div>
               <p style={{ color: '#667487', margin: '6px 0 0', fontSize: 13 }}>
-                ผู้ขอคืน {requesterLabel(header.request)} · วันที่ส่ง {formatDate(header.created_at)}
+                ผู้ขอคืน {requesterOf(header)} · วันที่ส่ง {formatDate(header.created_at)}
               </p>
               {header.reason && (
                 <p style={{ color: '#667487', margin: '4px 0 0', fontSize: 13 }}>เหตุผล: {header.reason}</p>
+              )}
+              {header._blank && (
+                <p style={{ color: '#667487', margin: '4px 0 0', fontSize: 13 }}>
+                  ใบคืนของเปล่า (ไม่อ้างอิงใบเบิก)
+                  {header.job_name ? ` · งาน ${header.job_name}` : ''}{header.job_no ? ` (${header.job_no})` : ''}{header.customer_name ? ` · ลูกค้า ${header.customer_name}` : ''}
+                </p>
               )}
             </div>
           </div>
@@ -471,11 +572,42 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
         {messages}
 
         <div style={{ minWidth: 0 }}>
-          {detailLoadingId === header.id || !detail ? (
+          {!header._blank && (detailLoadingId === header.id || !detail) ? (
             <p className="description">กำลังโหลดรายละเอียด...</p>
           ) : (
                     <>
-                      {detail.rows.length === 0 ? (
+                      {header._blank ? (
+                        (header.items ?? []).length === 0 ? (
+                          <p className="description">ไม่พบรายการในใบคืนของนี้</p>
+                        ) : (
+                          <div style={{ display: 'grid', gap: 12 }}>
+                            {header.items.map((it, index) => {
+                              const unit = it.part?.unit || '';
+                              return (
+                                <div key={index} className="return-detail-row">
+                                  <div>
+                                    <strong>{it.part?.part_code || '—'} — {it.part?.part_name || 'ไม่พบชื่อวัสดุ'}</strong>
+                                    <div style={{ marginTop: 5, color: '#667487', fontSize: 13 }}>
+                                      ผู้ขอแจ้งคืน {numberText(it.quantity)} {unit}{it.note ? ` · ${it.note}` : ''}
+                                    </div>
+                                  </div>
+                                  <label style={{ display: 'grid', gap: 6, fontSize: 13, color: '#334155' }}>
+                                    จำนวนที่คลังรับคืนจริง {unit ? `(${unit})` : ''}
+                                    <input
+                                      type="number"
+                                      value={String(it.quantity ?? '')}
+                                      readOnly
+                                      disabled
+                                      title="ใบคืนของเปล่ารับคืนตามจำนวนที่แจ้งทั้งใบ"
+                                      style={{ width: '100%', padding: '9px 10px', border: '1px solid #cbd5e1', borderRadius: 8 }}
+                                    />
+                                  </label>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )
+                      ) : detail.rows.length === 0 ? (
                         <p className="description">ไม่พบรายการในใบคืนของนี้</p>
                       ) : (
                         <div style={{ display: 'grid', gap: 12 }}>
@@ -510,6 +642,19 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                       )}
 
                       <div style={{ display: 'grid', gap: 12, marginTop: 18 }}>
+                        {header._blank && (
+                          <label style={{ display: 'grid', gap: 6, fontSize: 13, color: '#334155', maxWidth: 320 }}>
+                            คลังที่รับคืนเข้า
+                            <select
+                              value={warehouseId}
+                              onChange={(event) => setWarehouseId(event.target.value)}
+                              disabled={busy}
+                              style={{ width: '100%', padding: '9px 10px', border: '1px solid #cbd5e1', borderRadius: 8 }}
+                            >
+                              {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                            </select>
+                          </label>
+                        )}
                         <div className="return-detail-split">
                           <div style={{ fontSize: 13, color: '#334155' }}>
                             <strong>หมายเหตุจากผู้ขอคืน</strong>
@@ -599,8 +744,6 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
         </label>
       </div>
 
-      <BlankReturnReceiveSection refreshKey={refreshKey} />
-
       {messages}
 
       <div className="request-list-count">
@@ -649,15 +792,20 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                         <span className="request-list-status-dot" />
                         รอคลังตรวจรับ
                       </span>
+                      {header._blank && (
+                        <span className="request-list-status" style={{ color: '#475569', background: '#f1f5f9' }}>
+                          ใบคืนของเปล่า
+                        </span>
+                      )}
                       <span className="request-list-inline-meta">
                         <span className="request-list-inline-meta-item">
                           <strong>ใบเบิก:</strong>
-                          {header.request?.request_no || '—'}
+                          {header._blank ? '— (ไม่อ้างอิง)' : header.request?.request_no || '—'}
                         </span>
                         <span className="request-list-inline-meta-separator">·</span>
                         <span className="request-list-inline-meta-item">
                           <strong>ผู้ขอคืน:</strong>
-                          {requesterLabel(header.request)}
+                          {requesterOf(header)}
                         </span>
                         <span className="request-list-inline-meta-separator">·</span>
                         <span className="request-list-inline-meta-item">

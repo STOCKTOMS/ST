@@ -12,7 +12,7 @@
 # รายการแก้ไข TOMS Stock
 
 ## 2026-12-09 — ใบคืนของเปล่า + ปุ่ม/ตัวกรองมาตรฐานเดียวกัน
-- เพิ่มแท็บ "สร้างใบคืนของเปล่า" (คืนของโดยไม่อ้างอิงใบเบิก) ส่งให้คลังตรวจรับโดยตรง — หน้า `BlankReturnPage.jsx`, ส่วนตรวจรับใน `BlankReturnReceiveSection.jsx` (หน้า "ตรวจรับคืนเข้าคลัง")
+- เพิ่มแท็บ "สร้างใบคืนของเปล่า" (คืนของโดยไม่อ้างอิงใบเบิก) ส่งให้คลังตรวจรับโดยตรง — หน้า `BlankReturnPage.jsx`, การตรวจรับแสดงรวมในหน้า "ตรวจรับคืนเข้าคลัง" (`ReturnMaterialPage.jsx`) ด้วยการ์ดและหน้ารายละเอียดแบบเดียวกับใบคืนของ
 - ต้องรัน `supabase/migrations/20261209_blank_return_slips.sql` ก่อนใช้งาน (ตาราง blank_return_slips / blank_return_slip_items + ฟังก์ชัน create/cancel/receive/reject_blank_return; เพิ่มสต็อกผ่าน adjust_stock เดิม)
 - ปุ่ม: ใช้ btn-primary / btn-neutral / btn-danger / btn-success ตามหน้าที่ แทน refresh-button ทั้งหมด
 - ตัวกรอง: เพิ่ม `src/styles/filters.css` รวมหน้าตาช่องกรอก/ดรอปดาวน์/ป้ายชื่อ/กรอบแถบกรอง
