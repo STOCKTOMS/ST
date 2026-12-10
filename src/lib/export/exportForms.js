@@ -46,6 +46,33 @@ async function loadSignature(userId) {
   }
 }
 
+/**
+ * ลายเซ็น/ชื่อผู้ลงนามของใบคืนที่ RLS ไม่ให้บางบทบาทอ่านตรง ๆ (ผู้รับของ/คืนของ, ผู้อนุมัติจ่ายของและรับคืน)
+ * เรียกฟังก์ชันฐานข้อมูล (security definer, ตรวจสิทธิ์ในฟังก์ชัน) — ต้องรัน migration 20261225_return_slip_signoffs.sql
+ * ถ้ายังไม่มีฟังก์ชันจะคืน {} โดยไม่ทำให้การออกเอกสารล้ม
+ */
+async function fetchSignoffs(fn, args) {
+  try {
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) throw error;
+    return Object.fromEntries((data ?? []).map((row) => [row.slot, row]));
+  } catch (error) {
+    console.warn(`${fn} failed:`, error?.message || error);
+    return {};
+  }
+}
+
+/** เติมข้อมูลผู้ลงนามที่ยังขาด (id / ชื่อ / ลายเซ็น) จากผลของฟังก์ชัน โดยไม่ทับของที่มีอยู่แล้ว */
+function fillSigner(current, row) {
+  if (!row) return current;
+  const cur = current || { id: null, profile: null, signature: null };
+  const profile =
+    cur.profile && !needsName(cur.profile)
+      ? cur.profile
+      : { user_id: row.signer_id, full_name: row.full_name, position: row.position };
+  return { id: cur.id || row.signer_id, profile, signature: cur.signature || row.signature_data || null };
+}
+
 /* ====================== โมเดลข้อมูลใบเบิก/ใบคืน ====================== */
 export const FORM_MIN_ROWS = 6; // จำนวนแถวรายการตามแบบฟอร์ม
 
@@ -148,7 +175,7 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
   // ลายเซ็นผู้คืน: ใช้สำเนาที่เก็บไว้ที่ใบคืน → สำเนาในใบเบิก (ถ้าผู้คืนคือผู้เบิก) → ลายเซ็นปัจจุบันของผู้ใช้
   // (อ่านลายเซ็นปัจจุบันของคนอื่นอาจติดสิทธิ์ RLS จึงใช้สำเนาก่อนเสมอ)
   if (needsName(returner) && returnerId) returner = (await resolveNames([returnerId])).get(returnerId) ?? returner;
-  const signature =
+  let signature =
     (parseImage(header.requester_signature_data) ? header.requester_signature_data : null) ||
     (returnerId && returnerId === request?.requester_id && parseImage(request?.requester_signature_data) ? request.requester_signature_data : null) ||
     (await loadSignature(returnerId));
@@ -164,10 +191,27 @@ export async function loadReturnDocument({ returnRequestId, requestId }) {
     const profile = needsName(profileResult.data) ? (await resolveNames([userId])).get(userId) ?? profileResult.data ?? null : profileResult.data;
     return { id: userId, profile, signature: sig };
   };
-  const [approver, receiver] = await Promise.all([
+  let [approver, receiver] = await Promise.all([
     personFor(header.approval_by, header.approval_signature_data),
     header.status === 'received' ? personFor(header.responded_by, header.responded_signature_data) : personFor(null),
   ]);
+
+  // บางบทบาท (ผู้รับของ/คืนของ, ผู้อนุมัติจ่ายของและรับคืน) อ่านลายเซ็นของผู้อื่นตรง ๆ ไม่ได้ตาม RLS
+  // → ถ้ายังขาดลายเซ็น/ชื่อผู้อนุมัติ ให้ดึงผ่านฟังก์ชันฐานข้อมูล (ถ้าใบไม่มี approval_by จะใช้ผู้อนุมัติใบเบิกแทน)
+  const received = header.status === 'received';
+  const missing =
+    !approver.id || !approver.signature || needsName(approver.profile) ||
+    !signature ||
+    (received && (!receiver.id || !receiver.signature || needsName(receiver.profile)));
+  if (missing) {
+    const so = await fetchSignoffs('return_slip_signoffs', { p_return_request_id: header.id });
+    approver = fillSigner(approver, so.approver);
+    if (received) receiver = fillSigner(receiver, so.receiver);
+    signature = signature || so.returner?.signature_data || null;
+    if (so.returner && needsName(returner)) {
+      returner = { user_id: so.returner.signer_id, full_name: so.returner.full_name, position: so.returner.position };
+    }
+  }
   return { header, request, lines, itemById, returner, returnerId, signature, approver, receiver };
 }
 
@@ -233,11 +277,20 @@ export async function loadBlankReturnDocument({ slipId }) {
     return { id: userId, profile, signature: sig };
   };
   const received = header.status === 'received';
-  const [returner, approver, receiver] = await Promise.all([
+  let [returner, approver, receiver] = await Promise.all([
     personFor(header.created_by, null),
     personFor(header.approval_by, header.approval_signature_data),
     received ? personFor(header.responded_by || header.decided_by, header.responded_signature_data) : personFor(null),
   ]);
+
+  // ลายเซ็น/ชื่อที่ RLS ไม่ให้บางบทบาทอ่านตรง ๆ → ดึงผ่านฟังก์ชันฐานข้อมูล (migration 20261225)
+  const missingSigner = (p) => !p.id || !p.signature || needsName(p.profile);
+  if (missingSigner(returner) || missingSigner(approver) || (received && missingSigner(receiver))) {
+    const so = await fetchSignoffs('blank_return_slip_signoffs', { p_slip_id: header.id });
+    returner = fillSigner(returner, so.returner);
+    approver = fillSigner(approver, so.approver);
+    if (received) receiver = fillSigner(receiver, so.receiver);
+  }
   return { header, returner, approver, receiver };
 }
 

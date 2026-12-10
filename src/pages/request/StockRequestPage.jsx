@@ -130,7 +130,7 @@ const RETURN_STAGES = [
   { key: 'closed', label: 'ไม่รับคืน/ยกเลิก', statuses: ['approval_rejected', 'rejected', 'cancelled'] },
 ];
 
-export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false }) {
+export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false, restrictReturnsToMine = false }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
@@ -186,6 +186,32 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       setDetails({});
       setSelectedRequestId('');
 
+      // ผู้อนุมัติล้วน (ไม่ใช่ admin/คลัง) เห็นประวัติใบคืนของเฉพาะที่เกี่ยวข้องกับตัวเอง:
+      // ใบที่ตัวเองเป็นผู้ขอคืน/ผู้อนุมัติ หรือเป็นใบคืนของใบเบิกในแผนกของตัวเอง
+      let myDepartmentId = null;
+      if (restrictReturnsToMine && currentUserId) {
+        const { data: me } = await supabase
+          .from('profiles')
+          .select('department_id')
+          .eq('user_id', currentUserId)
+          .maybeSingle();
+        myDepartmentId = me?.department_id || null;
+      }
+      const departmentByRequest = new Map((data ?? []).map((row) => [row.id, row.department_id]));
+      const isRelatedToMe = (header) => {
+        if (!restrictReturnsToMine) return true;
+        if (!currentUserId) return false;
+        if (
+          header.requester_id === currentUserId ||
+          header.created_by === currentUserId ||
+          header.approval_by === currentUserId
+        ) {
+          return true;
+        }
+        const department = header._blank ? header.department_id : departmentByRequest.get(header.request_id);
+        return Boolean(myDepartmentId) && department === myDepartmentId;
+      };
+
       // ประวัติใบคืนของ (ทุกสถานะ) — ถ้าโหลดไม่สำเร็จจะไม่กระทบประวัติใบเบิก
       const returnResult = await supabase
         .from('stock_return_requests')
@@ -195,11 +221,11 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
         console.error('Load return history error:', returnResult.error);
         setReturnHeaders([]);
       } else {
-        setReturnHeaders(returnResult.data ?? []);
+        setReturnHeaders((returnResult.data ?? []).filter(isRelatedToMe));
       }
       // รวมใบคืนของเปล่า (ไม่อ้างอิงใบเบิก) เข้าประวัติใบคืนของ — โหลดไม่สำเร็จก็ไม่กระทบรายการอื่น
       try {
-        const blankRows = await loadBlankReturnHistory();
+        const blankRows = (await loadBlankReturnHistory()).filter(isRelatedToMe);
         if (blankRows.length) {
           setReturnHeaders((current) =>
             [...current, ...blankRows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
@@ -219,7 +245,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [restrictReturnsToMine, currentUserId]);
 
   useEffect(() => {
     loadRequests();

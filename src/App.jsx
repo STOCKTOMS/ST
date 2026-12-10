@@ -3053,6 +3053,7 @@ function MainApp() {
       showReturnHistory // ผู้อนุมัติใบเบิกก็ดูประวัติใบคืนของได้ (ข้อมูลที่เห็นขึ้นกับสิทธิ์ RLS)
       currentUserId={user?.id || ''}
       canGrantSpecial={isAdmin || isStoreHead}
+      restrictReturnsToMine={hideStoreCards} // ผู้อนุมัติล้วน เห็นเฉพาะใบคืนของที่เกี่ยวข้องกับตัวเอง
     />
   </>
 )}
