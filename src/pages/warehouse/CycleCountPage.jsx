@@ -133,12 +133,26 @@ export default function CycleCountPage({ openPage }) {
     const ok = []; const fail = [];
     // บันทึกทุกรายการที่นับ (รวมที่ยอดตรง) เพื่อให้ทุกสินค้ามีแถวผลนับในสต็อคการ์ด
     for (const r of counted) {
-      const { error: err } = await supabase.rpc('adjust_stock', {
-        p_part_id: r.p.id, p_warehouse_id: warehouseId, p_mode: 'adjust', p_quantity: r.qty,
-        p_reference_no: ref || null, p_note: countNote(label, fmt(r.sys), fmt(r.qty), countDate),
-        p_idempotency_key: r.key, // กดซ้ำ/ส่งซ้ำไม่ทำให้ปรับสองรอบ
+      // ยอดต่าง → ปรับยอดจริงผ่าน adjust_stock · ยอดตรง (รวมระบบ 0 นับได้ 0) → บันทึกแถวผลนับอย่างเดียว
+      const recordOnly = () => supabase.rpc('record_stock_count', {
+        p_part_id: r.p.id, p_warehouse_id: warehouseId,
+        p_reference_no: ref || null, p_note: countNote(label, fmt(r.qty), fmt(r.qty), countDate), p_idempotency_key: r.key,
       });
-      if (err) fail.push({ ...r, message: err.message }); else ok.push(r);
+      let err;
+      if (Math.abs(r.diff) > 1e-9) {
+        ({ error: err } = await supabase.rpc('adjust_stock', {
+          p_part_id: r.p.id, p_warehouse_id: warehouseId, p_mode: 'adjust', p_quantity: r.qty,
+          p_reference_no: ref || null, p_note: countNote(label, fmt(r.sys), fmt(r.qty), countDate),
+          p_idempotency_key: r.key, // กดซ้ำ/ส่งซ้ำไม่ทำให้ปรับสองรอบ
+        }));
+        // ฐานข้อมูลแจ้งว่ายอดเท่าเดิมอยู่แล้ว (ยอดในหน้านี้อาจไม่ตรงกับฐานข้อมูล) → บันทึกเป็นผลนับยอดตรงแทน
+        if (err && /เท่ากับยอดในระบบ/.test(err.message || '')) ({ error: err } = await recordOnly());
+      } else {
+        ({ error: err } = await recordOnly());
+      }
+      const missing = err && /record_stock_count/i.test(err.message || '') && /not exist|schema cache|could not find/i.test(err.message || '');
+      if (err) fail.push({ ...r, message: missing ? 'ยังไม่ได้รัน migration 20261220_record_stock_count.sql' : err.message });
+      else ok.push(r);
     }
     setBusy(false);
     setResult({ ok: ok.length, fail });
