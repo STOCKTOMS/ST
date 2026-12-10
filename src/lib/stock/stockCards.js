@@ -57,7 +57,8 @@ export function applyOpening(rows, opening) {
   let running = num(opening);
   return rows.map((r) => {
     const before = running;
-    running += num(r.delta);
+    // แถวนับสต็อก: ยอดคงเหลือ = จำนวนที่นับได้
+    running = r.count_row && r.count_qty != null ? r.count_qty : running + num(r.delta);
     return { ...r, balanceBefore: before, balanceAfter: running };
   });
 }
@@ -67,8 +68,43 @@ export function applyOpening(rows, opening) {
  * ไม่แสดงการปรับยอด/แก้ไขยอด/รับเข้าทั่วไป และแถวที่ถูกลบออกจากการ์ด (card_hidden)
  * หมายเหตุ: ใบคืนเปล่าถูกบันทึกเป็น receive พร้อมหมายเหตุ "รับคืนของ (ใบคืนเปล่า)"
  */
+export const COUNT_NOTE_PREFIX = 'นับสต็อกประจำงวด: ';
+
+/** หมายเหตุที่หน้านับสต็อกประจำงวดบันทึกไว้: "นับสต็อกประจำงวด: <รายการ> (ระบบ X → นับได้ Y)" */
+export function countNote(label, systemText, countedText) {
+  return `${COUNT_NOTE_PREFIX}${label} (ระบบ ${systemText} → นับได้ ${countedText})`;
+}
+
+/** แถวที่มาจากหน้านับสต็อกประจำงวด */
+export function isCountRow(row) {
+  const t = String(row?.transaction_type || '').toLowerCase();
+  return (t === 'adjust' || t === 'adjustment') && String(row?.note || '').startsWith(COUNT_NOTE_PREFIX);
+}
+
+/**
+ * แปลงแถวนับสต็อกให้แสดงในสต็อคการ์ด: รายการ = ข้อความที่ตั้งไว้ตอนนับ, รับเข้า/จ่ายออก = N/A,
+ * คงเหลือ = ยอดหลังนับ, หมายเหตุ = N/A (ไม่นับรวมในยอดรับเข้า/จ่ายออกรวม)
+ */
+export function markCountRow(row) {
+  if (!isCountRow(row)) return row;
+  const body = String(row.note).slice(COUNT_NOTE_PREFIX.length);
+  const cut = body.lastIndexOf(' (ระบบ ');
+  const label = (cut >= 0 ? body.slice(0, cut) : body).trim();
+  const m = body.match(/นับได้ ([-\d,.]+)\)\s*$/);
+  const qty = m ? Number(m[1].replace(/,/g, '')) : NaN;
+  return {
+    ...row,
+    count_row: true,
+    count_qty: Number.isFinite(qty) ? qty : null,
+    list_label: row.list_label || label,
+    qtyIn: 0,
+    qtyOut: 0,
+  };
+}
+
 export function isCardRow(row) {
   if (row?.card_hidden) return false;
+  if (isCountRow(row)) return true;
   const t = String(row?.transaction_type || '').toLowerCase();
   if (t === 'issue' || t === 'return') return true;
   if (t === 'receive' && /รับคืนของ|ใบคืนเปล่า/.test(String(row?.note || ''))) return true;
@@ -141,7 +177,7 @@ export async function loadStockCards(parts, stockMap = {}, onProgress) {
     const onHand = stockMap[part.id] ? num(stockMap[part.id].onHand) : null;
     const reserved = stockMap[part.id] ? num(stockMap[part.id].reserved) : 0;
     // คำนวณยอดจากทุกรายการก่อน แล้วค่อยกรองให้เหลือเฉพาะแถวที่แสดงในการ์ด
-    let ledger = buildLedger(byPart.get(part.id) ?? [], onHand).filter(isCardRow);
+    let ledger = buildLedger(byPart.get(part.id) ?? [], onHand).filter(isCardRow).map(markCountRow);
     const customOpening = openings.get(part.id);
     if (customOpening != null) ledger = applyOpening(ledger, customOpening);
     const opening = ledger.length ? ledger[0].balanceBefore : customOpening ?? onHand ?? 0;

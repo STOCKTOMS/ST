@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { TYPE_LABELS } from '../../components/stock/PartStockInfo.jsx';
 import { exportStockCardPdf, exportStockRequestPdf, exportAllProductsPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exportForms.js';
-import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
+import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, markCountRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
@@ -326,7 +326,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const fullLedger = useMemo(() => buildLedger(scoped.rows, scoped.onHand), [scoped]);
   // แสดงเฉพาะแถวที่มาจากการเบิก/รับคืน (ยอดคำนวณจากทุกรายการแล้ว จึงไม่เพี้ยน)
   const cardLedger = useMemo(() => {
-    const rows = fullLedger.filter(isCardRow);
+    const rows = fullLedger.filter(isCardRow).map(markCountRow);
     // ถ้าตั้งยอดยกมาเอง ให้คำนวณยอดคงเหลือต่อจากค่านั้น (แสดงผลเท่านั้น ไม่กระทบยอดจริง)
     return openingOverride != null ? applyOpening(rows, openingOverride) : rows;
   }, [fullLedger, openingOverride]);
@@ -1019,8 +1019,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                           </span>
                         ) : (
                           <span className="sc-label">
-                            {noteText_(row)}
-                            {row.id && (
+                            {row.count_row ? 'N/A' : noteText_(row)}
+                            {row.id && !row.count_row && (
                               <button type="button" className="sc-edit-btn" title="แก้ไขหมายเหตุ" aria-label="แก้ไขหมายเหตุ" onClick={() => startNoteEdit(row)}>
                                 <Icon name="edit" size={13} />
                               </button>

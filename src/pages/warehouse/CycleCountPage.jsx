@@ -5,16 +5,25 @@ import { matchesPart } from '../../lib/stock/partSearch.js';
 import { notify } from '../../lib/core/toast.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
+import { countNote } from '../../lib/stock/stockCards.js';
 
 /**
  * นับสต็อกประจำงวด (Cycle count) ผ่านมือถือ
  * 1) เลือกคลัง (และประเภทหลักถ้าต้องการนับเป็นโซน)  2) สแกน/ค้นหาสินค้า -> กรอกจำนวนที่นับได้
- * 3) ดูสรุปส่วนต่าง  4) ยืนยันปรับยอด (เรียก adjust_stock ทีละรายการ ที่มีส่วนต่าง)
+ * 3) ดูสรุปส่วนต่าง  4) ยืนยันผลนับ (เรียก adjust_stock ทุกรายการที่นับ รวมรายการที่ยอดตรง)
+ * ทุกรายการที่ยืนยันจะขึ้นในสต็อคการ์ดเป็นแถว: รายการ = ข้อความที่ตั้งไว้, เลขที่อ้างอิง = ที่ตั้งไว้,
+ *   รับเข้า/จ่ายออก = N/A, คงเหลือ = จำนวนที่นับได้, หมายเหตุ = N/A (ดู markCountRow ใน stockCards.js)
  * ข้อมูลที่นับค้างไว้เก็บในเครื่อง (localStorage) กันเน็ตหลุด/ปิดหน้า
  */
 const num = (v) => Number(v || 0);
 const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
 const storeKey = (wh) => `toms-cycle-count:${wh}`;
+const LABELS_KEY = 'toms-cycle-count-labels';
+const DEFAULT_LABEL = 'Annual Assesment (Sudarath)';
+const DEFAULT_REF = 'Stock List';
+function readLabels() {
+  try { return JSON.parse(localStorage.getItem(LABELS_KEY) || 'null') || {}; } catch { return {}; }
+}
 const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `cc-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 function readDraft(wh) {
@@ -27,9 +36,9 @@ export default function CycleCountPage({ openPage }) {
   const [warehouseId, setWarehouseId] = useState('');
   const [system, setSystem] = useState(new Map()); // part_id -> ยอดในระบบ
   const [counts, setCounts] = useState({}); // part_id -> { qty, key }
-  // ชื่องวด: ค่าเริ่มต้นเป็น "นับสต็อก <วันที่วันนี้ตามเวลาเครื่อง>" อัตโนมัติ — เก็บเฉพาะชื่อที่ผู้ใช้พิมพ์เองเท่านั้น
-  const [customSession, setSession] = useState(null);
-  const session = customSession ?? `นับสต็อก ${new Date().toLocaleDateString('en-CA')}`;
+  // ข้อความที่จะขึ้นในสต็อคการ์ด (ช่อง รายการ / เลขที่อ้างอิง) — จำค่าล่าสุดไว้ในเครื่อง
+  const [listLabel, setListLabel] = useState(() => readLabels().label ?? DEFAULT_LABEL);
+  const [refNo, setRefNo] = useState(() => readLabels().ref ?? DEFAULT_REF);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -70,14 +79,16 @@ export default function CycleCountPage({ openPage }) {
     loadSystem(warehouseId);
     const d = readDraft(warehouseId);
     setCounts(d?.counts || {});
-    // ฉบับเก่าที่เป็นชื่ออัตโนมัติ (นับสต็อก YYYY-MM-DD) ไม่กู้คืน เพื่อให้เป็นวันที่ปัจจุบันเสมอ
-    setSession(d?.session && !/^นับสต็อก \d{4}-\d{2}-\d{2}$/.test(d.session) ? d.session : null);
   }, [warehouseId, loadSystem]);
 
   useEffect(() => {
     if (!warehouseId) return;
-    try { localStorage.setItem(storeKey(warehouseId), JSON.stringify({ counts, session: customSession })); } catch { /* เต็ม/ปิดไว้ ข้ามได้ */ }
-  }, [counts, customSession, warehouseId]);
+    try { localStorage.setItem(storeKey(warehouseId), JSON.stringify({ counts })); } catch { /* เต็ม/ปิดไว้ ข้ามได้ */ }
+  }, [counts, warehouseId]);
+
+  useEffect(() => {
+    try { localStorage.setItem(LABELS_KEY, JSON.stringify({ label: listLabel, ref: refNo })); } catch { /* ข้ามได้ */ }
+  }, [listLabel, refNo]);
 
   const categories = useMemo(() => [...new Set(parts.map(getCategoryCode).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th', { numeric: true })), [parts]);
   const byCode = useMemo(() => new Map(parts.map((p) => [String(p.part_code).toLowerCase(), p])), [parts]);
@@ -111,14 +122,18 @@ export default function CycleCountPage({ openPage }) {
   const diffs = counted.filter((r) => r.diff !== 0);
 
   async function commit() {
-    if (!diffs.length) { setError('ไม่มีรายการที่ยอดต่างจากระบบ'); return; }
-    if (!window.confirm(`ยืนยันปรับยอด ${diffs.length} รายการ จากการนับ "${session}" ?`)) return;
+    const label = listLabel.trim();
+    const ref = refNo.trim();
+    if (!counted.length) { setError('ยังไม่ได้กรอกจำนวนที่นับ'); return; }
+    if (!label) { setError('กรุณากรอกช่อง "รายการ" ที่จะแสดงในสต็อคการ์ด'); return; }
+    if (!window.confirm(`ยืนยันผลนับ ${counted.length} รายการ (ยอดต่างจากระบบ ${diffs.length} รายการ)\nรายการ: ${label}\nเลขที่อ้างอิง: ${ref || '-'}`)) return;
     setBusy(true); setError(''); setResult(null);
     const ok = []; const fail = [];
-    for (const r of diffs) {
+    // บันทึกทุกรายการที่นับ (รวมที่ยอดตรง) เพื่อให้ทุกสินค้ามีแถวผลนับในสต็อคการ์ด
+    for (const r of counted) {
       const { error: err } = await supabase.rpc('adjust_stock', {
         p_part_id: r.p.id, p_warehouse_id: warehouseId, p_mode: 'adjust', p_quantity: r.qty,
-        p_reference_no: session, p_note: `นับสต็อกประจำงวด: ${session} (ระบบ ${fmt(r.sys)} → นับได้ ${fmt(r.qty)})`,
+        p_reference_no: ref || null, p_note: countNote(label, fmt(r.sys), fmt(r.qty)),
         p_idempotency_key: r.key, // กดซ้ำ/ส่งซ้ำไม่ทำให้ปรับสองรอบ
       });
       if (err) fail.push({ ...r, message: err.message }); else ok.push(r);
@@ -128,7 +143,7 @@ export default function CycleCountPage({ openPage }) {
     if (ok.length) {
       setCounts((c) => { const n = { ...c }; ok.forEach((r) => delete n[r.p.id]); return n; });
       loadSystem(warehouseId);
-      notify.success(`ปรับยอดสำเร็จ ${ok.length} รายการ`);
+      notify.success(`บันทึกผลนับสำเร็จ ${ok.length} รายการ`);
     }
   }
 
@@ -146,11 +161,12 @@ export default function CycleCountPage({ openPage }) {
         .cc-item small { color: #667487; } .cc-diff-pos { color: #047857; font-weight: 700; } .cc-diff-neg { color: #b91c1c; font-weight: 700; }
         .cc-sum { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #dbe6f3; padding: 10px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
       `}</style>
-      <div className="parts-heading"><div><h3>นับสต็อกประจำงวด</h3><p className="description">สแกนหรือค้นหาสินค้า กรอกจำนวนที่นับได้จริง แล้วดูส่วนต่างก่อนยืนยันปรับยอด — บันทึกค้างไว้ในเครื่องอัตโนมัติ</p></div></div>
+      <div className="parts-heading"><div><h3>นับสต็อกประจำงวด</h3><p className="description">สแกนหรือค้นหาสินค้า กรอกจำนวนที่นับได้จริง แล้วดูส่วนต่างก่อนยืนยัน — ทุกรายการที่ยืนยันจะขึ้นในสต็อคการ์ดตามช่อง "รายการ" และ "เลขที่อ้างอิง" · บันทึกค้างไว้ในเครื่องอัตโนมัติ</p></div></div>
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="cc-grid">
         <label>คลัง<select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={loading}><option value="">-- เลือกคลัง --</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-        <label>ชื่องวดการนับ<input value={session} onChange={(e) => setSession(e.target.value)} /></label>
+        <label>รายการ (แสดงในสต็อคการ์ด)<input value={listLabel} maxLength={300} placeholder={DEFAULT_LABEL} onChange={(e) => setListLabel(e.target.value)} /></label>
+        <label>เลขที่อ้างอิง<input value={refNo} maxLength={100} placeholder={DEFAULT_REF} onChange={(e) => setRefNo(e.target.value)} /></label>
         <label>ประเภทหลัก (โซนที่นับ)<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">ทุกประเภท</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label>ค้นหา / สแกน<div style={{ display: 'flex', gap: 6 }}><input style={{ flex: 1, minWidth: 0 }} type="search" value={search} onChange={(e) => setSearch(e.target.value)} /><ScanButton continuous onDetected={onScan} label="" /></div></label>
       </div>
@@ -169,7 +185,7 @@ export default function CycleCountPage({ openPage }) {
           <div className="cc-sum">
             <span>นับแล้ว <b>{counted.length}</b> · ต่างจากระบบ <b>{diffs.length}</b> รายการ</span>
             <button type="button" className="refresh-button" onClick={exportSummary} disabled={!counted.length}>ส่งออกสรุป Excel</button>
-            <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || !diffs.length}>{busy ? 'กำลังบันทึก...' : `ยืนยันปรับยอด (${diffs.length})`}</button>
+            <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || !counted.length}>{busy ? 'กำลังบันทึก...' : `ยืนยันผลนับ (${counted.length})`}</button>
             <button type="button" className="refresh-button" onClick={() => openPage?.('stock-adjust')}>ไปหน้ารับเข้า/ปรับยอด</button>
           </div>
           {diffs.length > 0 && (
