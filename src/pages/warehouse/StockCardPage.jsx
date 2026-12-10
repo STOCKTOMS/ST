@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import Icon from '../../components/common/Icon.jsx';
@@ -132,6 +132,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [maxInput, setMaxInput] = useState('');
   const [levelSaving, setLevelSaving] = useState(false);
   const [levelMsg, setLevelMsg] = useState('');
+  const minInputRef = useRef(null);
   const [extraRows, setExtraRows] = useState([]);
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
@@ -683,6 +684,10 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         #root .sc-level-row input:hover { border-color: #cbd5e1; background: #f8fafc; }
         #root .sc-level-row input:focus { outline: none; border-color: #14b8a6; background: #fff; }
         #root .sc-level-row input::placeholder { color: #94a3b8; font-weight: 600; }
+        #root .sc-level-head { display: flex !important; align-items: center; justify-content: space-between; gap: 6px; }
+        #root .sc-level-pencil { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid #e1e8f1; border-radius: 7px; background: #fff; color: #0f766e; cursor: pointer; }
+        #root .sc-level-pencil:hover { background: #f0fdfa; border-color: #14b8a6; }
+        #root .sc-level-pencil:disabled { opacity: .5; cursor: default; }
         #root .sc-level-actions { display: flex; gap: 6px; margin-top: 6px; }
         #root .sc-level-actions button { font-size: 12px; padding: 3px 10px; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155; }
         #root .sc-level-actions .sc-level-save { background: #0f766e; border-color: #0f766e; color: #fff; }
@@ -833,9 +838,19 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(shown.totalOut)}</strong></div>
             <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(shown.closing)}</strong></div>
             <div className="sc-card sc-level">
-              <span>Min / Max Level</span>
+              <span className="sc-level-head">
+                Min / Max Level
+                <button
+                  type="button" className="sc-level-pencil" title="แก้ไข Min / Max" aria-label="แก้ไข Min / Max"
+                  onClick={() => { const el = minInputRef.current; if (el) { el.focus(); el.select(); } }}
+                  disabled={levelSaving}
+                >
+                  <Icon name="edit" size={14} />
+                </button>
+              </span>
               <div className="sc-level-row">
                 <input
+                  ref={minInputRef}
                   type="number" min="0" step="any" inputMode="decimal"
                   value={minInput} placeholder="N/A" aria-label="Min Level"
                   onChange={(e) => { setMinInput(e.target.value); setLevelMsg(''); }}
