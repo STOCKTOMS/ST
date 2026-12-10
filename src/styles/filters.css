@@ -14,7 +14,7 @@
 #root :is(
   .search-input, .request-list-input,
   .rp-filters :is(input, select),
-  .sc-filters :is(input[type="date"], input[type="number"], select),
+  .sc-filters :is(input:not([type="checkbox"]):not([type="radio"]), select),
   .fc-controls :is(input, select),
   .cc-grid :is(input:not([type="checkbox"]), select),
   .notif-history-filters :is(input, select)
@@ -35,7 +35,7 @@
 #root :is(
   .search-input, .request-list-input,
   .rp-filters :is(input, select),
-  .sc-filters :is(input[type="date"], input[type="number"], select),
+  .sc-filters :is(input:not([type="checkbox"]):not([type="radio"]), select),
   .fc-controls :is(input, select),
   .cc-grid :is(input:not([type="checkbox"]), select),
   .notif-history-filters :is(input, select)
@@ -45,7 +45,7 @@
 #root :is(
   .search-input, .request-list-input,
   .rp-filters :is(input, select),
-  .sc-filters :is(input[type="date"], input[type="number"], select),
+  .sc-filters :is(input:not([type="checkbox"]):not([type="radio"]), select),
   .fc-controls :is(input, select),
   .cc-grid :is(input:not([type="checkbox"]), select),
   .notif-history-filters :is(input, select)

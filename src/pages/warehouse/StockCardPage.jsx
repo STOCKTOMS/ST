@@ -707,6 +707,12 @@ export default function StockCardPage({ openPage, focusId = '' }) {
       <style>{`
         .sc-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 14px 0; }
         .sc-filters input[type="date"], .sc-filters input[type="number"], .sc-filters select { min-width: 170px; }
+        #root .sc-filters.sc-form { gap: 14px 16px; padding: 18px 20px; }
+        #root .sc-filters.sc-form label { flex: 1 1 150px; min-width: 0; font-size: 13px; gap: 7px; }
+        #root .sc-filters.sc-form label.sc-f-date { flex: 0 1 200px; }
+        #root .sc-filters.sc-form label.sc-f-wide { flex: 2 1 260px; }
+        #root .sc-filters.sc-form label input { width: 100%; min-height: 48px; padding: 10px 14px; font-size: 16px; }
+        #root .sc-filters.sc-form .btn { min-height: 48px; padding: 0 22px; font-size: 15px; }
         #root .sc-filters.sc-compact { padding: 6px 10px; gap: 8px; margin: 8px 0; border-radius: 10px; }
         #root .sc-filters.sc-compact label { gap: 2px; font-size: 11px; }
         #root .sc-filters.sc-compact :is(input[type="number"], select) { min-width: 0; width: 90px; min-height: 30px; padding: 3px 8px; font-size: 13px; border-radius: 8px; }
@@ -887,7 +893,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             <div className="sc-card"><span>ยอดยกมา</span><strong>{fmtQty(view.opening)}</strong></div>
             <div className="sc-card in"><span>รับเข้ารวม</span><strong>+{fmtQty(shown.totalIn)}</strong></div>
             <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(shown.totalOut)}</strong></div>
-            <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(shown.closing)}</strong></div>
+            <div className="sc-card"><span>คงเหลือ</span><strong>{fmtQty(shown.closing)}</strong></div>
             <div className="sc-card sc-level">
               <span className="sc-level-head">
                 Min / Max Level
@@ -1109,20 +1115,20 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             </table>
           </div>
           {!loading && countForm && (
-            <div id="sc-count-form" className="sc-filters" style={{ marginTop: 10, borderColor: '#14b8a6' }}>
+            <div id="sc-count-form" className="sc-filters sc-form" style={{ marginTop: 10, borderColor: '#14b8a6' }}>
               {(() => {
                 const set = (k) => (e) => setCountForm({ ...countForm, [k]: e.target.value });
                 const onKey = (e) => { if (e.key === 'Enter') saveCountForm(); if (e.key === 'Escape') setCountForm(null); };
                 return (
                   <>
                     <strong style={{ width: '100%', fontSize: 13 }}>แก้ไขแถวนับสต็อก</strong>
-                    <label>วันที่<input type="date" value={countForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
-                    <label>รายการ<input type="text" autoFocus maxLength={300} value={countForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
+                    <label className="sc-f-date">วันที่<input type="date" value={countForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
+                    <label className="sc-f-wide">รายการ<input type="text" autoFocus maxLength={300} value={countForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
                     <label>เลขที่อ้างอิง<input type="text" maxLength={100} value={countForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
-                    <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} placeholder="N/A" value={countForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
-                    <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} placeholder="N/A" value={countForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
-                    <label>คงเหลือ<input type="text" maxLength={100} style={{ width: 110 }} placeholder={countForm.autoBal} value={countForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
-                    <label>หมายเหตุ<input type="text" maxLength={500} placeholder="N/A" value={countForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
+                    <label>รับเข้า<input type="text" maxLength={100} placeholder="N/A" value={countForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
+                    <label>จ่ายออก<input type="text" maxLength={100} placeholder="N/A" value={countForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
+                    <label>คงเหลือ<input type="text" maxLength={100} placeholder={countForm.autoBal} value={countForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
+                    <label className="sc-f-wide">หมายเหตุ<input type="text" maxLength={500} placeholder="N/A" value={countForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
                   </>
                 );
               })()}
@@ -1138,19 +1144,19 @@ export default function StockCardPage({ openPage, focusId = '' }) {
           {!loading && (
             <div style={{ marginTop: 10 }}>
               {extraForm ? (
-                <div className="sc-filters">
+                <div className="sc-filters sc-form">
                   {(() => {
                     const set = (k) => (e) => setExtraForm({ ...extraForm, [k]: e.target.value });
                     const onKey = (e) => { if (e.key === 'Enter') saveExtra(); if (e.key === 'Escape') setExtraForm(null); };
                     return (
                       <>
-                        <label>วันที่ (ไม่บังคับ)<input type="date" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
-                        <label>รายการ<input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
+                        <label className="sc-f-date">วันที่ (ไม่บังคับ)<input type="date" value={extraForm.row_date} onChange={set('row_date')} onKeyDown={onKey} /></label>
+                        <label className="sc-f-wide">รายการ<input type="text" autoFocus maxLength={300} value={extraForm.list_label} onChange={set('list_label')} onKeyDown={onKey} /></label>
                         <label>อ้างอิง<input type="text" maxLength={100} value={extraForm.reference_no} onChange={set('reference_no')} onKeyDown={onKey} /></label>
-                        <label>รับเข้า<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
-                        <label>จ่ายออก<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
-                        <label>คงเหลือ (ว่าง = คำนวณเอง)<input type="text" maxLength={100} style={{ width: 110 }} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
-                        <label>หมายเหตุ<input type="text" maxLength={500} value={extraForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
+                        <label>รับเข้า<input type="text" maxLength={100} value={extraForm.qty_in} onChange={set('qty_in')} onKeyDown={onKey} /></label>
+                        <label>จ่ายออก<input type="text" maxLength={100} value={extraForm.qty_out} onChange={set('qty_out')} onKeyDown={onKey} /></label>
+                        <label>คงเหลือ (ว่าง = คำนวณเอง)<input type="text" maxLength={100} value={extraForm.balance} onChange={set('balance')} onKeyDown={onKey} /></label>
+                        <label className="sc-f-wide">หมายเหตุ<input type="text" maxLength={500} value={extraForm.note} onChange={set('note')} onKeyDown={onKey} /></label>
                       </>
                     );
                   })()}
