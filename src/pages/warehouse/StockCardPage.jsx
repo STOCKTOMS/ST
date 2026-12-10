@@ -176,6 +176,21 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
   const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
 
+  const levelBase = useMemo(() => ({
+    min: part?.min_stock != null && Number(part.min_stock) > 0 ? String(part.min_stock) : '',
+    max: part?.max_stock != null && part.max_stock !== '' ? String(part.max_stock) : '',
+  }), [part]);
+  const levelDirty = minInput !== levelBase.min || maxInput !== levelBase.max;
+  function resetLevels() {
+    setMinInput(levelBase.min);
+    setMaxInput(levelBase.max);
+    setLevelMsg('');
+  }
+  function levelKeyDown(e) {
+    if (e.key === 'Enter') { e.preventDefault(); if (levelDirty) saveLevels(); }
+    else if (e.key === 'Escape') { e.preventDefault(); resetLevels(); }
+  }
+
   useEffect(() => {
     setMinInput(part?.min_stock != null && Number(part.min_stock) > 0 ? String(part.min_stock) : '');
     setMaxInput(part?.max_stock != null && part.max_stock !== '' ? String(part.max_stock) : '');
@@ -661,6 +676,17 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         .sc-card { border: 1px solid #e1e8f1; border-radius: 12px; padding: 12px 14px; background: #fff; }
         .sc-card span { display: block; font-size: 12px; color: #667487; }
         .sc-card strong { font-size: 22px; }
+        #root .sc-level-row { display: flex; align-items: center; gap: 4px; }
+        #root .sc-level-row b { font-size: 22px; font-weight: 700; color: #1f2a37; }
+        #root .sc-level-row input { width: 0; flex: 1 1 0; min-width: 0; min-height: 0; font-size: 22px; font-weight: 700; color: #1f2a37; border: 1px solid transparent; border-radius: 8px; background: transparent; padding: 0 4px; margin: 0; box-shadow: none; -moz-appearance: textfield; }
+        #root .sc-level-row input::-webkit-outer-spin-button, #root .sc-level-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        #root .sc-level-row input:hover { border-color: #cbd5e1; background: #f8fafc; }
+        #root .sc-level-row input:focus { outline: none; border-color: #14b8a6; background: #fff; }
+        #root .sc-level-row input::placeholder { color: #94a3b8; font-weight: 600; }
+        #root .sc-level-actions { display: flex; gap: 6px; margin-top: 6px; }
+        #root .sc-level-actions button { font-size: 12px; padding: 3px 10px; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+        #root .sc-level-actions .sc-level-save { background: #0f766e; border-color: #0f766e; color: #fff; }
+        #root .sc-level-actions button:disabled { opacity: .6; cursor: default; }
         .sc-card.in strong { color: #15803d; }
         .sc-card.out strong { color: #b91c1c; }
         .sc-card.low { border-color: #fca5a5; background: #fef2f2; }
@@ -787,19 +813,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
             </div>
           </div>
 
+          {showWarehouseFilter && (
           <div className="sc-filters sc-compact">
-            <label>
-              Min Level
-              <input type="number" min="0" step="any" inputMode="decimal" value={minInput} onChange={(e) => setMinInput(e.target.value)} placeholder="ขั้นต่ำ" />
-            </label>
-            <label>
-              Max Level
-              <input type="number" min="0" step="any" inputMode="decimal" value={maxInput} onChange={(e) => setMaxInput(e.target.value)} placeholder="สูงสุด" />
-            </label>
-            <button type="button" className="refresh-button sc-clear" onClick={saveLevels} disabled={levelSaving}>
-              {levelSaving ? 'กำลังบันทึก...' : 'บันทึก Min / Max'}
-            </button>
-            {showWarehouseFilter && (
               <label>
                 คลัง
                 <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
@@ -809,16 +824,45 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   ))}
                 </select>
               </label>
-            )}
-            {levelMsg && <span style={{ alignSelf: 'center', fontSize: 12, color: levelMsg.startsWith('บันทึกไม่สำเร็จ') ? '#b91c1c' : '#15803d' }}>{levelMsg}</span>}
           </div>
+          )}
 
           <div className="sc-cards">
             <div className="sc-card"><span>ยอดยกมา</span><strong>{fmtQty(view.opening)}</strong></div>
             <div className="sc-card in"><span>รับเข้ารวม</span><strong>+{fmtQty(shown.totalIn)}</strong></div>
             <div className="sc-card out"><span>จ่ายออกรวม</span><strong>-{fmtQty(shown.totalOut)}</strong></div>
             <div className="sc-card"><span>คงเหลือ (ปลายช่วง)</span><strong>{fmtQty(shown.closing)}</strong></div>
-            <div className="sc-card"><span>Min / Max Level</span><strong>{part.min_stock > 0 ? fmtQty(part.min_stock) : 'N/A'} / {part.max_stock != null && part.max_stock !== '' ? fmtQty(part.max_stock) : 'N/A'}</strong></div>
+            <div className="sc-card sc-level">
+              <span>Min / Max Level</span>
+              <div className="sc-level-row">
+                <input
+                  type="number" min="0" step="any" inputMode="decimal"
+                  value={minInput} placeholder="N/A" aria-label="Min Level"
+                  onChange={(e) => { setMinInput(e.target.value); setLevelMsg(''); }}
+                  onKeyDown={levelKeyDown}
+                  disabled={levelSaving}
+                />
+                <b>/</b>
+                <input
+                  type="number" min="0" step="any" inputMode="decimal"
+                  value={maxInput} placeholder="N/A" aria-label="Max Level"
+                  onChange={(e) => { setMaxInput(e.target.value); setLevelMsg(''); }}
+                  onKeyDown={levelKeyDown}
+                  disabled={levelSaving}
+                />
+              </div>
+              {levelDirty && (
+                <div className="sc-level-actions">
+                  <button type="button" className="sc-level-save" onClick={saveLevels} disabled={levelSaving}>
+                    {levelSaving ? 'กำลังบันทึก...' : 'บันทึก'}
+                  </button>
+                  <button type="button" className="sc-level-cancel" onClick={resetLevels} disabled={levelSaving}>ยกเลิก</button>
+                </div>
+              )}
+              {levelMsg && !levelDirty && (
+                <small style={{ display: 'block', marginTop: 4, fontSize: 11, color: levelMsg.startsWith('บันทึกไม่สำเร็จ') ? '#b91c1c' : '#15803d' }}>{levelMsg}</small>
+              )}
+            </div>
           </div>
 
           <div className="sc-history">
@@ -840,9 +884,6 @@ export default function StockCardPage({ openPage, focusId = '' }) {
               <tbody>
                 {loading && (
                   <tr><td colSpan="7" className="empty-state">กำลังโหลดสต็อคการ์ด...</td></tr>
-                )}
-                {!loading && !error && view.rows.length === 0 && (
-                  <tr><td colSpan="7" className="empty-state">ไม่มีความเคลื่อนไหวในช่วงที่เลือก</td></tr>
                 )}
                 {!loading && (
                   <tr className="sc-open">
