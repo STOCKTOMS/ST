@@ -705,10 +705,10 @@ export function requestFormHtml(m, fontCss = '') {
   td.small { font-size: 8pt; }
   td.xx { position: relative; padding: 0; } td.xx svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
   tr.sp td { height: 2.5mm; } tr.it td { height: 6mm; font-size: 9.5pt; } tr.hd td { height: 5.5mm; font-size: 9pt; }
-  tr.sg td { height: 13mm; vertical-align: bottom; } td.lab { font-size: 9pt; vertical-align: bottom; }
+  tr.sg td { height: 13mm; vertical-align: bottom; } td.lab { font-size: 9pt; vertical-align: bottom; white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.1; }
   td.sgn { border-bottom: 1px solid #000; font-size: 9pt; padding-bottom: 0; }
   td.sgn img { display: block; margin: 0 auto 0.5mm; max-height: 9mm; max-width: 100%; }
-  tr.sn td { height: 5mm; font-size: 8.5pt; }
+  tr.sn td { height: 5mm; font-size: 8.5pt; vertical-align: top; white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.15; }
   tr.ft td { height: 6mm; font-size: 9pt; }
   </style></head><body>${requestBlockHtml(m, nRows)}</body></html>`;
 }

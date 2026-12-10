@@ -295,7 +295,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         setExtraRows([]);
       }
       setPending(pendingList);
-      setRawRows(await applyRequestRefs(rows));
+      setRawRows(await applyRequestRefs(rows, { stockCard: true }));
       setBalances(balanceResult.error ? [] : balanceResult.data ?? []);
       setWarehouses(warehouseResult.error ? [] : warehouseResult.data ?? []);
       setNames(nameMap);

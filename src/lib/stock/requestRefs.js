@@ -44,14 +44,65 @@ function withCardNote(row) {
   const edited = String(row.card_note || '').trim();
   // หมายเหตุที่แก้ไขเอง: ใช้ข้อความนี้อย่างเดียว (ไม่ต่อ Vendor / ผู้ทำรายการ)
   // orig_note: หมายเหตุเดิมของระบบ (ใช้ระบุแถวนับสต็อก ดู isCountRow ใน stockCards.js)
-  return edited ? { ...row, orig_note: row.note, note: edited, vendor_name: null, from_request: true } : row;
+  return edited ? { ...row, orig_note: row.orig_note ?? row.note, note: edited, vendor_name: null, from_request: true } : row;
 }
 
-export async function applyRequestRefs(rows) {
-  return (await applyRequestRefsBase(rows)).map(withCardNote);
+/**
+ * @param opts.stockCard  true = โหมดสต็อคการ์ด (หน้าสต็อคการ์ด / ส่งออก PDF-Excel)
+ *   - หมายเหตุ = เฉพาะที่ผู้จ่ายของกรอก (ตอนจ่ายวัสดุ หรือตอนตรวจรับคืนของ) ไม่ใส่รายละเอียดเพิ่มเติมของผู้เบิก/เหตุผลของผู้คืน
+ *   - แถวรับคืนของ: เลขที่อ้างอิง = เลขที่ใบคืนของ (ไม่ใช่เลขใบเบิก)
+ *   ที่อื่น (ประวัติความเคลื่อนไหวสินค้า / รายงาน Excel) ใช้ค่าเดิม
+ */
+export async function applyRequestRefs(rows, { stockCard = false } = {}) {
+  if (!stockCard) return (await applyRequestRefsBase(rows)).map(withCardNote);
+  // เก็บเลขที่ใบคืนของจากข้อมูลเดิมก่อน (applyRequestRefsBase จะเขียนทับหมายเหตุ/เลขอ้างอิง)
+  const originals = rows.map((r) => ({ note: r.note, ref: r.reference_no }));
+  const base = await applyRequestRefsBase(rows, true);
+  const linked = await applyReturnRefs(base, originals);
+  return linked.map(withCardNote);
 }
 
-async function applyRequestRefsBase(rows) {
+// เลขที่ใบคืนของที่ระบบเขียนไว้ในหมายเหตุตอนรับคืน: "ตามใบคืนของ <return_request_no>: เหตุผล"
+const RETURN_NO_IN_NOTE = /ใบคืนของ\s*([A-Za-z0-9][A-Za-z0-9\-_/.]*)/;
+const isStockReturnRow = (row) => String(row.transaction_type || '').toLowerCase() === 'return';
+const isBlankReturnRow = (row) =>
+  String(row.transaction_type || '').toLowerCase() === 'receive' && /รับคืนของ|ใบคืนเปล่า/.test(String(row.note || ''));
+
+/** แถวรับคืนของ: เลขที่อ้างอิง = เลขใบคืนของ, หมายเหตุ = หมายเหตุของผู้จ่ายของ (response_note ตอนตรวจรับ) */
+async function applyReturnRefs(rows, originals) {
+  const numbers = new Set();
+  const returnNoOf = rows.map((row, i) => {
+    if (!isStockReturnRow(row)) return '';
+    const m = String(originals[i].note || '').match(RETURN_NO_IN_NOTE);
+    const no = m ? m[1] : String(originals[i].ref || '').trim();
+    if (no) numbers.add(no);
+    return no;
+  });
+  const headers = new Map();
+  if (numbers.size) {
+    (await selectRowsBy('stock_return_requests', 'id, return_request_no, response_note', 'return_request_no', [...numbers])).forEach((h) =>
+      headers.set(h.return_request_no, h)
+    );
+  }
+  return rows.map((row, i) => {
+    if (isBlankReturnRow(row)) {
+      // ใบคืนของเปล่า: เลขอ้างอิง = เลขใบคืนเปล่าอยู่แล้ว / ข้อความของระบบไม่ใช่หมายเหตุผู้จ่ายของ
+      return { ...row, orig_note: row.note, note: '', vendor_name: null, from_request: true };
+    }
+    if (!isStockReturnRow(row)) return row;
+    const header = headers.get(returnNoOf[i]);
+    return {
+      ...row,
+      orig_note: originals[i].note,
+      reference_no: header?.return_request_no || returnNoOf[i] || row.reference_no,
+      note: String(header?.response_note || '').trim(),
+      vendor_name: null,
+      from_request: true,
+    };
+  });
+}
+
+async function applyRequestRefsBase(rows, stockCard = false) {
   if (!rows.length) return rows;
 
   // 1) หาใบเบิกของแต่ละแถว — ทางหลัก: request_item_id, ทางสำรอง: issue_id (stock_issues.request_id), เลขที่ใบเบิกในหมายเหตุ
@@ -116,7 +167,7 @@ async function applyRequestRefsBase(rows) {
     return {
       ...row,
       reference_no: request.request_no,
-      note: [extraDetail(item?.description), String(issues.get(row.issue_id)?.note || '').trim()].filter(Boolean).join(' · '),
+      note: [stockCard ? '' : extraDetail(item?.description), String(issues.get(row.issue_id)?.note || '').trim()].filter(Boolean).join(' · '),
       list_label: String(row.list_label || '').trim() || listLabel,
       from_request: true,
     };

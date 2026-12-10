@@ -135,7 +135,7 @@ export function isCardRow(row) {
   if (isCountRow(row)) return true;
   const t = String(row?.transaction_type || '').toLowerCase();
   if (t === 'issue' || t === 'return') return true;
-  if (t === 'receive' && /รับคืนของ|ใบคืนเปล่า/.test(String(row?.note || ''))) return true;
+  if (t === 'receive' && /รับคืนของ|ใบคืนเปล่า/.test(systemNote(row))) return true;
   return false;
 }
 
@@ -246,7 +246,7 @@ export async function loadStockCards(parts, stockMap = {}, onProgress) {
   const counts = await loadCountRecords(parts.map((p) => p.id));
   counts.forEach((rows, partId) => byPart.set(partId, [...(byPart.get(partId) ?? []), ...rows]));
   const names = await loadNames(byPart);
-  const linked = await applyRequestRefs([...byPart.values()].flat());
+  const linked = await applyRequestRefs([...byPart.values()].flat(), { stockCard: true });
   byPart.clear();
   linked.forEach((row) => {
     if (!byPart.has(row.part_id)) byPart.set(row.part_id, []);
