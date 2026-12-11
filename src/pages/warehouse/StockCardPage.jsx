@@ -115,8 +115,9 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [search, setSearch] = useState('');
   const [partId, setPartId] = useState(focusId || '');
 
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // ช่วงวันที่: ปัจจุบันยังไม่มีช่องกรองบนหน้าจอ คงเป็นค่าว่าง (ไม่กรอง) ไว้ให้ส่วนคำนวณ/ส่งออกใช้
+  const [dateFrom] = useState('');
+  const [dateTo] = useState('');
   const [warehouseId, setWarehouseId] = useState('all');
 
   const [rawRows, setRawRows] = useState([]);

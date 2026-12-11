@@ -954,9 +954,9 @@ export default function DashboardPage({
                             key={`${request._kind}-${request.id}`}
                             onClick={() =>
                               isReturnRow
-                                ? canStore
+                                ? canStore && request.status === 'pending'
                                   ? openPage('store-return', request.id)
-                                  : openPage('requests', request.request_id)
+                                  : openPage('requests', request.request_id || undefined)
                                 : goRequest(request.id)
                             }
                           >

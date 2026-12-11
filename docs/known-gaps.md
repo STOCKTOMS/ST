@@ -12,9 +12,10 @@
 - migration `20261109_receive_details_minmax.sql` (`record_receive_details`) ควรเพิ่ม `REVOKE ALL ON FUNCTION ... FROM PUBLIC, anon;` ก่อน `GRANT EXECUTE ... TO authenticated;`
 
 ## 2. ยังไม่ได้ตรวจ
-- `npm ci && npm run check` (lint + build) **ยังไม่ได้รัน** เพราะสภาพแวดล้อมที่ตรวจไม่มีเครือข่ายสำหรับติดตั้งแพ็กเกจ
-  สิ่งที่ตรวจแล้วคือ bundle ทั้งโปรเจกต์ด้วย esbuild ผ่าน (import ครบ, syntax ถูก) แต่ยังไม่ได้ผ่าน ESLint และ Vite จริง
-  **รัน `npm ci && npm run check` ก่อน deploy ทุกครั้ง**
+- ตรวจล่าสุด 10 ธ.ค. 2026: `npm install --legacy-peer-deps` + `npm run check` (lint + build) + `npm test` (25 tests) **ผ่านทั้งหมด**
+  ใน sandbox ที่ตรวจ `npm install` ปกติล้มเหลว (`Cannot read properties of null (reading 'edgesOut')`) ต้องใช้ `--legacy-peer-deps` ถ้าเครื่องคุณติดแบบเดียวกัน ให้ใช้ flag นี้
+  ยังไม่ได้แนบ `package-lock.json` เพราะ lockfile ที่สร้างด้วย `--legacy-peer-deps` ไม่ sync กับ `npm ci` ปกติ ให้สร้างเองในเครื่องคุณด้วย `npm install` แล้ว commit
+  **รัน `npm run check` ก่อน deploy ทุกครั้ง**
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
 
 ## 3. ความปลอดภัย

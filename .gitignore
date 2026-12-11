@@ -9,6 +9,8 @@ dist
 .dev.vars
 .wrangler
 .DS_Store
+Thumbs.db
+desktop.ini
 *.log
 
 # สำรองฐานข้อมูล / ข้อมูลพนักงานจริง: ห้ามขึ้น git
