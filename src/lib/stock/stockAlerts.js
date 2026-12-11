@@ -24,8 +24,24 @@ function loadAllBalances() {
   );
 }
 
-/** คืน { outCount, lowCount, top } — top = สินค้าที่หมดสต็อก เรียงตามรหัสสินค้า */
-export async function loadStockAlerts(topN = 5) {
+// Dashboard กับป้ายเมนูข้างเรียกพร้อมกันตอนเข้าระบบ → ใช้ผลชุดเดียวกัน ไม่โหลด stock_balances ซ้ำ
+const SHARE_MS = 5000; // ผลที่เพิ่งโหลดเสร็จใช้ซ้ำได้ไม่เกินช่วงนี้ (กดรีเฟรชหลังจากนั้นจะได้ข้อมูลใหม่)
+let sharedRows = null; // { at, rows }
+let sharedInflight = null;
+let sharedGeneration = 0;
+
+/** ล้างผลที่แชร์ไว้ (เรียกเมื่อออกจากระบบ หรือหลังแก้ยอดสต็อกถ้าต้องการให้เห็นทันที) */
+export function invalidateStockAlertsCache() {
+  sharedRows = null;
+  sharedInflight = null;
+  sharedGeneration += 1;
+}
+
+supabase?.auth?.onAuthStateChange?.((event) => {
+  if (event === 'SIGNED_OUT') invalidateStockAlertsCache();
+});
+
+async function computeAlertRows() {
   const [parts, balances] = await Promise.all([loadAllActiveParts(), loadAllBalances()]);
 
   const onHandByPart = new Map();
@@ -33,7 +49,7 @@ export async function loadStockAlerts(topN = 5) {
     onHandByPart.set(b.part_id, (onHandByPart.get(b.part_id) || 0) + num(b.quantity_on_hand));
   });
 
-  const rows = parts
+  return parts
     .map((p) => {
       const onHand = onHandByPart.get(p.id) || 0;
       const min = num(p.min_stock);
@@ -50,7 +66,28 @@ export async function loadStockAlerts(topN = 5) {
     })
     .filter((r) => r.status !== 'ok')
     .sort((a, b) => String(a.part_code).localeCompare(String(b.part_code), 'th', { numeric: true }));
+}
 
+function sharedAlertRows() {
+  if (sharedRows && Date.now() - sharedRows.at < SHARE_MS) return Promise.resolve(sharedRows.rows);
+  if (sharedInflight) return sharedInflight;
+  const generation = sharedGeneration;
+  const promise = computeAlertRows()
+    .then((rows) => {
+      if (generation === sharedGeneration) sharedRows = { at: Date.now(), rows };
+      return rows;
+    })
+    .finally(() => {
+      if (sharedInflight === promise) sharedInflight = null;
+    });
+  sharedInflight = promise;
+  return promise;
+}
+
+/** คืน { outCount, lowCount, top } — top = สินค้าที่หมดสต็อก เรียงตามรหัสสินค้า */
+export async function loadStockAlerts(topN = 5) {
+  const rows = await sharedAlertRows();
   const outCount = rows.filter((r) => r.status === 'out').length;
-  return { outCount, lowCount: rows.length - outCount, top: rows.slice(0, topN) };
+  // คัดลอกแต่ละแถวที่ส่งออก กันผู้เรียกแก้ค่าแล้วกระทบอีกที่
+  return { outCount, lowCount: rows.length - outCount, top: rows.slice(0, topN).map((r) => ({ ...r })) };
 }
