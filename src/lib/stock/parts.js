@@ -1,4 +1,5 @@
 import { supabase } from '../core/supabase.js';
+import { fetchAllRows } from '../core/fetchAll.js';
 
 const DATA_BATCH_SIZE = 1000;
 const BASE_COLUMNS = 'id, part_code, part_name, unit, min_stock, "ประเภทหลัก"';
@@ -8,33 +9,70 @@ const isMissingMaxColumn = (err) =>
   err && (err.code === '42703' || /max_stock/i.test(err.message || '')) && /column|max_stock/i.test(err.message || '');
 
 async function fetchParts(columns) {
-  const all = [];
-  for (let from = 0; ; from += DATA_BATCH_SIZE) {
-    const { data, error } = await supabase
-      .from('parts')
-      .select(columns)
-      .eq('is_active', true)
-      .order('part_code', { ascending: true })
-      .range(from, from + DATA_BATCH_SIZE - 1);
-    if (error) throw error;
-    const batch = data ?? [];
-    all.push(...batch);
-    if (batch.length < DATA_BATCH_SIZE) break;
-  }
-  return all;
+  return fetchAllRows(
+    (from, to, withCount) =>
+      supabase
+        .from('parts')
+        .select(columns, withCount ? { count: 'exact' } : undefined)
+        .eq('is_active', true)
+        .order('part_code', { ascending: true })
+        .order('id', { ascending: true }) // กันลำดับสลับเมื่อรหัสซ้ำ ระหว่างดึงหลายหน้าพร้อมกัน
+        .range(from, to),
+    { pageSize: DATA_BATCH_SIZE }
+  );
 }
 
-/**
- * โหลดรายการสินค้าที่เปิดใช้งานทั้งหมดจาก Supabase
- * รองรับข้อมูลมากกว่า 1,000 รายการด้วยการแบ่งโหลดเป็นชุด
- */
-export async function loadAllActiveParts() {
+async function fetchActiveParts() {
   try {
     return await fetchParts(`${BASE_COLUMNS}, max_stock`);
   } catch (err) {
     if (!isMissingMaxColumn(err)) throw err;
     return fetchParts(BASE_COLUMNS);
   }
+}
+
+/* ---------- แคชรายการสินค้า: โหลดครั้งเดียว ใช้ร่วมกันทุกหน้า ---------- */
+const PARTS_TTL_MS = 60_000; // เกินเวลานี้จะโหลดใหม่ (กันข้อมูลเก่าเมื่อมีคนอื่นแก้ Min/Max หรือเพิ่มสินค้า)
+let partsCache = null; // { at: เวลาที่โหลดเสร็จ, list }
+let partsInflight = null; // Promise ที่กำลังโหลดอยู่ — หลายหน้าเรียกพร้อมกันจะรอตัวเดียวกัน
+let partsGeneration = 0; // เพิ่มทุกครั้งที่ล้างแคช เพื่อทิ้งผลของการโหลดที่เริ่มก่อนล้าง
+
+/** ล้างแคชสินค้า (เรียกหลังเพิ่ม/แก้ไขสินค้า หรือเมื่อออกจากระบบ) */
+export function invalidatePartsCache() {
+  partsCache = null;
+  partsInflight = null;
+  partsGeneration += 1;
+}
+
+// ออกจากระบบ → ล้างแคช (ผู้ใช้คนถัดไปอาจมีสิทธิ์ RLS ต่างกัน) — ข้ามเมื่อไม่มี supabase.auth (เช่นในเทสต์)
+supabase?.auth?.onAuthStateChange?.((event) => {
+  if (event === 'SIGNED_OUT') invalidatePartsCache();
+});
+
+/**
+ * รายการสินค้าที่เปิดใช้งานทั้งหมด (ใช้ร่วมกันทุกหน้า)
+ * - โหลดครั้งแรกจาก Supabase แล้วเก็บไว้ ครั้งต่อไปคืนจากแคชทันที (ไม่เกิน 60 วินาที)
+ * - เรียกพร้อมกันหลายที่ → ยิงฐานข้อมูลครั้งเดียว
+ * - { force: true } บังคับโหลดใหม่
+ * คืนอาร์เรย์ใหม่ทุกครั้ง (แก้ไข/เรียงอาร์เรย์ที่ได้ไม่กระทบหน้าอื่น) แต่ตัวสินค้าแต่ละชิ้นใช้ร่วมกัน — ห้ามแก้ค่าในตัวสินค้าตรง ๆ
+ */
+export async function loadAllActiveParts({ force = false } = {}) {
+  if (!force && partsCache && Date.now() - partsCache.at < PARTS_TTL_MS) {
+    return [...partsCache.list];
+  }
+  if (!force && partsInflight) return [...(await partsInflight)];
+
+  const generation = partsGeneration;
+  const promise = fetchActiveParts()
+    .then((list) => {
+      if (generation === partsGeneration) partsCache = { at: Date.now(), list };
+      return list;
+    })
+    .finally(() => {
+      if (partsInflight === promise) partsInflight = null;
+    });
+  partsInflight = promise;
+  return [...(await promise)];
 }
 
 /** หมวดหมู่/ประเภทหลัก = 5 ตัวแรกของรหัสสินค้า (เหมือนสูตร =LEFT(รหัส,5) ในไฟล์ stock.xlsx) เช่น CS-BE0010001 -> CS-BE */
@@ -59,21 +97,20 @@ const toNumOrNull = (v) => {
 
 /** ยอดคงเหลือ/จองรวมทุกคลัง ของสินค้าทุกรายการ -> { [part_id]: { onHand, reserved } } */
 export async function loadStockByPart() {
+  const rows = await fetchAllRows(
+    (from, to, withCount) =>
+      supabase
+        .from('stock_balances')
+        .select('part_id, quantity_on_hand, quantity_reserved', withCount ? { count: 'exact' } : undefined)
+        .range(from, to),
+    { pageSize: DATA_BATCH_SIZE }
+  );
   const map = {};
-  for (let from = 0; ; from += DATA_BATCH_SIZE) {
-    const { data, error } = await supabase
-      .from('stock_balances')
-      .select('part_id, quantity_on_hand, quantity_reserved')
-      .range(from, from + DATA_BATCH_SIZE - 1);
-    if (error) throw error;
-    const batch = data ?? [];
-    for (const row of batch) {
-      const cur = map[row.part_id] || { onHand: 0, reserved: 0 };
-      cur.onHand += Number(row.quantity_on_hand || 0);
-      cur.reserved += Number(row.quantity_reserved || 0);
-      map[row.part_id] = cur;
-    }
-    if (batch.length < DATA_BATCH_SIZE) break;
+  for (const row of rows) {
+    const cur = map[row.part_id] || { onHand: 0, reserved: 0 };
+    cur.onHand += Number(row.quantity_on_hand || 0);
+    cur.reserved += Number(row.quantity_reserved || 0);
+    map[row.part_id] = cur;
   }
   return map;
 }
@@ -90,6 +127,7 @@ export async function updatePartLevels(partId, min, max) {
     if (isMissingMaxColumn(error)) throw new Error('ฐานข้อมูลยังไม่มีคอลัมน์ max_stock — กรุณารัน migration 20261109_receive_details_minmax.sql ก่อน');
     throw error;
   }
+  invalidatePartsCache();
   return { min_stock: minV ?? 0, max_stock: maxV };
 }
 
@@ -119,5 +157,6 @@ export async function createPart({ code, name, unit, min, max }) {
     res = await supabase.from('parts').insert(row).select(`${BASE_COLUMNS}`).single();
   }
   if (res.error) throw res.error;
+  invalidatePartsCache();
   return { ...res.data, max_stock: maxV };
 }

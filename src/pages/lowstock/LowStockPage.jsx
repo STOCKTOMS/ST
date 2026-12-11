@@ -3,6 +3,7 @@ import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import Icon from '../../components/common/Icon.jsx';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
+import { fetchAllRows } from '../../lib/core/fetchAll.js';
 import { matchesPart } from '../../lib/stock/partSearch.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { exportLowStockPdf } from '../../lib/export/exportPdfLazy.js';
@@ -18,18 +19,15 @@ const MAX_ROWS = 50000;
 const num = (v) => Number(v || 0);
 const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
 
-async function loadAllBalances() {
-  const rows = [];
-  for (let from = 0; from < MAX_ROWS; from += BATCH) {
-    const { data, error } = await supabase
-      .from('stock_balances')
-      .select('part_id, quantity_on_hand, quantity_reserved')
-      .range(from, from + BATCH - 1);
-    if (error) throw error;
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < BATCH) break;
-  }
-  return rows;
+function loadAllBalances() {
+  return fetchAllRows(
+    (from, to, withCount) =>
+      supabase
+        .from('stock_balances')
+        .select('part_id, quantity_on_hand, quantity_reserved', withCount ? { count: 'exact' } : undefined)
+        .range(from, to),
+    { pageSize: BATCH, maxRows: MAX_ROWS }
+  );
 }
 
 function buildLowStockRows(rows) {

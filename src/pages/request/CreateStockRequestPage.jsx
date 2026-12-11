@@ -3,32 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
 import { thaiPartName, matchesPart } from '../../lib/stock/partSearch.js';
+import { loadAllActiveParts, loadStockByPart } from '../../lib/stock/parts.js';
 
-const DATA_BATCH_SIZE = 1000;
 const CATEGORY_COLUMN = 'ประเภทหลัก';
 const NO_CATEGORY = 'ไม่ระบุประเภท';
 
 function errorText(error) {
   return error?.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่';
-}
-
-async function loadAllActiveParts() {
-  const all = [];
-  let from = 0;
-  while (true) {
-    const { data, error } = await supabase
-      .from('parts')
-      .select(`id, part_code, part_name, unit, min_stock, "${CATEGORY_COLUMN}"`)
-      .eq('is_active', true)
-      .order('part_code', { ascending: true })
-      .range(from, from + DATA_BATCH_SIZE - 1);
-    if (error) throw error;
-    const batch = data ?? [];
-    all.push(...batch);
-    if (batch.length < DATA_BATCH_SIZE) break;
-    from += DATA_BATCH_SIZE;
-  }
-  return all;
 }
 
 function categoryOf(part) {
@@ -125,21 +106,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             .order('name', { ascending: true })
             .limit(1),
           loadAllActiveParts(),
-          (async () => {
-            const map = {};
-            for (let from = 0; ; from += DATA_BATCH_SIZE) {
-              const { data, error } = await supabase.from('stock_balances').select('part_id, quantity_on_hand, quantity_reserved').range(from, from + DATA_BATCH_SIZE - 1);
-              if (error) throw error;
-              for (const row of data || []) {
-                const cur = map[row.part_id] || { onHand: 0, reserved: 0 };
-                cur.onHand += Number(row.quantity_on_hand || 0);
-                cur.reserved += Number(row.quantity_reserved || 0);
-                map[row.part_id] = cur;
-              }
-              if ((data || []).length < DATA_BATCH_SIZE) break;
-            }
-            return map;
-          })(),
+          loadStockByPart(),
           supabase
             .from('employee_department_access')
             .select('department_id, departments(id, name, is_active)')
