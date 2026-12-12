@@ -947,7 +947,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
           <div className="sc-history">
           <h4>ประวัติ</h4>
           <h4 style={{ fontSize: 14, margin: '10px 0 8px' }}>ความเคลื่อนไหวสต็อก (เก่าสุด → ใหม่สุด)</h4>
-          <div className="table-wrap">
+          <div className="table-wrap table-wrap-sticky">
             <table className="parts-table sc-table">
               <thead>
                 <tr>

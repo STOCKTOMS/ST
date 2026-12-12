@@ -235,7 +235,7 @@ export default function LowStockPage({ openPage }) {
       ) : visible.length === 0 ? (
         <p className="empty-state">{rows.length === 0 && !error ? 'ไม่มีสินค้าที่หมดสต็อก 🎉' : 'ไม่พบสินค้าตามเงื่อนไข'}</p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap-sticky">
           <table className="parts-table ls-table">
             <thead>
               <tr>

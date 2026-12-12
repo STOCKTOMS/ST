@@ -1,0 +1,58 @@
+/* =====================================================
+   TOMS STOCK - ใช้งานง่ายขึ้น (โหลดหลังไฟล์อื่น)
+   1) กรอบโฟกัสกลางสำหรับคีย์บอร์ด/ปุ่ม
+   2) อุปกรณ์สัมผัส: ปุ่มใหญ่ขึ้น ตัวอักษรอ่านง่ายขึ้น
+   3) ตารางรายการยาว: หัวตารางติดบนขณะเลื่อน (เฉพาะจอคอม)
+   ย้อนกลับ: ลบไฟล์นี้และบรรทัด import ใน App.jsx
+===================================================== */
+
+/* 1) กรอบโฟกัสกลาง — :where() ทำให้ความเฉพาะเจาะจงต่ำ
+      กฎโฟกัสเดิมของเมนูข้าง/การ์ดเมนูยังชนะเหมือนเดิม */
+:where(button, a[href], summary, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--primary, #3f72a8);
+  outline-offset: 2px;
+}
+
+/* 2) มือถือ/แท็บเล็ต (หน้าจอสัมผัส) — จอคอมไม่เปลี่ยน
+      html:root = ความเฉพาะเจาะจงสูงกว่า :root ใน index.css ไม่ว่าลำดับโหลดไฟล์จะเป็นอย่างไร */
+@media (pointer: coarse) {
+  html:root {
+    --btn-h-sm: 40px;
+    --btn-h-md: 44px;
+    --btn-h-lg: 48px;
+    --fs-sm: 14px;
+    --fs-md: 15px;
+  }
+
+  .sidebar-item,
+  .sidebar-subitem {
+    min-height: 44px;
+  }
+}
+
+/* 3) หัวตารางติดบน — ใช้กับตารางที่ใส่คลาส table-wrap-sticky
+      (ตารางต้องเป็นตัวเลื่อนเองในแนวตั้ง sticky จึงทำงาน; มือถือใช้การเลื่อนทั้งหน้าตามเดิม) */
+@media (min-width: 761px) {
+  .table-wrap.table-wrap-sticky {
+    max-height: max(360px, calc(100vh - 230px));
+    overflow: auto;
+  }
+
+  .table-wrap-sticky .parts-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: 0 1px 0 var(--border, #e3e8ee);
+  }
+}
+
+@media print {
+  .table-wrap.table-wrap-sticky {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .table-wrap-sticky .parts-table thead th {
+    position: static;
+  }
+}

@@ -5,6 +5,7 @@ import './styles/app.css';
 import './styles/buttons.css';
 import './styles/filters.css';
 import './styles/typography.css';
+import './styles/usability.css';
 import Icon from './components/common/Icon.jsx';
 import DashboardPage from './pages/dashboard/DashboardPage.jsx';
 import { LoginPage } from './pages/auth/LoginForm.jsx';
@@ -2460,7 +2461,7 @@ function MainApp() {
                   </p>
                 ) : (
                   <>
-                    <div className="table-wrap">
+                    <div className="table-wrap table-wrap-sticky">
                       <table className="parts-table">
                         <thead>
                           <tr>

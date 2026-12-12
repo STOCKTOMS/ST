@@ -294,7 +294,7 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
       ) : visibleItems.length === 0 ? (
         <p className="empty-state">ยังไม่มีประวัติการแจ้งเตือน</p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap-sticky">
           <table className="parts-table">
             <thead>
               <tr>

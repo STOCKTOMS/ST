@@ -164,7 +164,7 @@ export default function ForecastPage({ openPage }) {
       </div>
 
       {loading ? <p className="empty-state">กำลังคำนวณ...</p> : visible.length === 0 ? <p className="empty-state">ไม่มีสินค้าที่ถึงจุดสั่งซื้อ</p> : (
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap-sticky">
           <table className="parts-table">
             <thead><tr><th /><th>รหัส</th><th>ชื่อสินค้า</th><th className="num">พร้อมเบิก</th><th className="num">ใช้/วัน</th><th>พยากรณ์</th><th className="num">จุดสั่งซื้อ</th><th className="num">ควรสั่ง</th><th /></tr></thead>
             <tbody>
