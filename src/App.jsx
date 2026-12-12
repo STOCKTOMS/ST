@@ -1863,101 +1863,6 @@ function MainApp() {
           หน้าหลัก
         </button>
 
-        <div className="sidebar-section-label">งานเบิก–คืน</div>
-
-        <button data-group="request"
-          type="button"
-          className={`sidebar-item ${
-            activePage === 'request-create' ? 'active' : ''
-          }`}
-          onClick={() => openPage('request-create')}
-        >
-          <span className="sidebar-icon"><Icon name="plus" size={18} /></span>
-          สร้างใบเบิกและคืนของ
-        </button>
-
-        <button data-group="request"
-          type="button"
-          className={`sidebar-item ${
-            activePage === 'requests' ? 'active' : ''
-          }`}
-          onClick={() => openPage('requests')}
-        >
-          <span className="sidebar-icon"><Icon name="file-text" size={18} /></span>
-          ใบเบิกทั้งหมด
-        </button>
-
-        <button data-group="request"
-          type="button"
-          className={`sidebar-item ${
-            activePage === 'my-drafts' ? 'active' : ''
-          }`}
-          onClick={() => openPage('my-drafts')}
-        >
-          <span className="sidebar-icon"><Icon name="edit" size={18} /></span>
-          ฉบับร่างของฉัน
-        </button>
-
-        <div className="sidebar-section-label">คลังสินค้า</div>
-
-        <button data-group="warehouse"
-          type="button"
-          className={`sidebar-item ${
-            activePage === 'parts' ? 'active' : ''
-          }`}
-          onClick={() => openPage('parts')}
-        >
-          <span className="sidebar-icon"><Icon name="package" size={18} /></span>
-          รายการสินค้า
-        </button>
-
-        {(isAdmin || isStoreHead) && (
-          <button data-group="warehouse"
-            type="button"
-            className={`sidebar-item ${
-              activePage === 'stock-card' ? 'active' : ''
-            }`}
-            onClick={() => openPage('stock-card')}
-          >
-            <span className="sidebar-icon"><Icon name="book-open" size={18} /></span>
-            สต็อคการ์ด
-          </button>
-        )}
-
-        {(isAdmin || isStoreHead) && (
-          <button data-group="lowstock"
-            type="button"
-            className={`sidebar-item ${activePage === 'low-stock' ? 'active' : ''}`}
-            onClick={() => openPage('low-stock')}
-          >
-            <span className="sidebar-icon"><Icon name="alert-triangle" size={18} /></span>
-            <span className="sidebar-item-label">สินค้าใกล้หมด</span>
-            <SidebarBadge count={sidebarBadges.lowStock} label="สินค้าใกล้หมดหรือหมด" />
-          </button>
-        )}
-
-        {(isAdmin || isStoreHead) && (
-          <button data-group="warehouse"
-            type="button"
-            className={`sidebar-item ${activePage === 'stock-adjust' ? 'active' : ''}`}
-            onClick={() => openPage('stock-adjust')}
-          >
-            <span className="sidebar-icon"><Icon name="inbox" size={18} /></span>
-            รับเข้า / ปรับยอดสต็อก
-          </button>
-        )}
-
-        {(isAdmin || isStoreHead) && (
-          <button data-group="warehouse"
-            type="button"
-            className={`sidebar-item ${activePage === 'cycle-count' ? 'active' : ''}`}
-            onClick={() => openPage('cycle-count')}
-          >
-            <span className="sidebar-icon"><Icon name="check-circle" size={18} /></span>
-            นับสต็อกประจำงวด
-          </button>
-        )}
-
         {(isAdmin || isApprover || isStoreHead || hasSpecialApproval) && (
           <>
             <div className="sidebar-section-label">อนุมัติและจ่ายของ</div>
@@ -2042,6 +1947,101 @@ function MainApp() {
               </div>
             )}
           </>
+        )}
+
+        <div className="sidebar-section-label">งานเบิก–คืน</div>
+
+        <button data-group="request"
+          type="button"
+          className={`sidebar-item ${
+            activePage === 'request-create' ? 'active' : ''
+          }`}
+          onClick={() => openPage('request-create')}
+        >
+          <span className="sidebar-icon"><Icon name="plus" size={18} /></span>
+          สร้างใบเบิกและคืนของ
+        </button>
+
+        <button data-group="request"
+          type="button"
+          className={`sidebar-item ${
+            activePage === 'requests' ? 'active' : ''
+          }`}
+          onClick={() => openPage('requests')}
+        >
+          <span className="sidebar-icon"><Icon name="file-text" size={18} /></span>
+          ใบเบิกทั้งหมด
+        </button>
+
+        <button data-group="request"
+          type="button"
+          className={`sidebar-item ${
+            activePage === 'my-drafts' ? 'active' : ''
+          }`}
+          onClick={() => openPage('my-drafts')}
+        >
+          <span className="sidebar-icon"><Icon name="edit" size={18} /></span>
+          ฉบับร่างของฉัน
+        </button>
+
+        <div className="sidebar-section-label">คลังสินค้า</div>
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="lowstock"
+            type="button"
+            className={`sidebar-item ${activePage === 'low-stock' ? 'active' : ''}`}
+            onClick={() => openPage('low-stock')}
+          >
+            <span className="sidebar-icon"><Icon name="alert-triangle" size={18} /></span>
+            <span className="sidebar-item-label">สินค้าใกล้หมด</span>
+            <SidebarBadge count={sidebarBadges.lowStock} label="สินค้าใกล้หมดหรือหมด" />
+          </button>
+        )}
+
+        <button data-group="warehouse"
+          type="button"
+          className={`sidebar-item ${
+            activePage === 'parts' ? 'active' : ''
+          }`}
+          onClick={() => openPage('parts')}
+        >
+          <span className="sidebar-icon"><Icon name="package" size={18} /></span>
+          รายการสินค้า
+        </button>
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="warehouse"
+            type="button"
+            className={`sidebar-item ${
+              activePage === 'stock-card' ? 'active' : ''
+            }`}
+            onClick={() => openPage('stock-card')}
+          >
+            <span className="sidebar-icon"><Icon name="book-open" size={18} /></span>
+            สต็อคการ์ด
+          </button>
+        )}
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="warehouse"
+            type="button"
+            className={`sidebar-item ${activePage === 'stock-adjust' ? 'active' : ''}`}
+            onClick={() => openPage('stock-adjust')}
+          >
+            <span className="sidebar-icon"><Icon name="inbox" size={18} /></span>
+            รับเข้า / ปรับยอดสต็อก
+          </button>
+        )}
+
+        {(isAdmin || isStoreHead) && (
+          <button data-group="warehouse"
+            type="button"
+            className={`sidebar-item ${activePage === 'cycle-count' ? 'active' : ''}`}
+            onClick={() => openPage('cycle-count')}
+          >
+            <span className="sidebar-icon"><Icon name="check-circle" size={18} /></span>
+            นับสต็อกประจำงวด
+          </button>
         )}
 
         {(isAdmin || isStoreHead) && (
