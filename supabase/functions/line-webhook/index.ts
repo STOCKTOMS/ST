@@ -1,13 +1,26 @@
-// Edge Function: line-webhook (เวอร์ชันฟรี ไม่ใช้ AI)
+// Edge Function: line-webhook
 // 1) ผูกบัญชี LINE ด้วยรหัส 6 หลัก (เหมือนเดิม)
-// 2) ผู้ที่ผูกบัญชีแล้วพิมพ์คำสั่งสั้นๆ เพื่อเช็กสต็อก/สถานะใบเบิกได้
+// 2) ผู้ที่ผูกบัญชีแล้วพิมพ์คำสั่งสั้นๆ เพื่อเช็กสต็อก/สถานะใบเบิกได้ (ฟรี ไม่ใช้ AI)
 // 3) กดปุ่ม อนุมัติ / ไม่อนุมัติ ในการ์ดใบเบิก (ต้องรัน 20261109_line_approve.sql และใช้ line-push ฉบับใหม่)
-// Secrets ที่ใช้: LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN (ไม่ต้องใช้ ANTHROPIC_API_KEY)
+// 4) (ไม่บังคับ) ผู้ช่วย AI: ข้อความที่ไม่ตรงคำสั่งสำเร็จรูปจะส่งให้ AI ตอบเป็นประโยค — ตอบผ่าน Reply API (ฟรี ไม่นับโควตา Push)
+//    เปิดเมื่อตั้ง ANTHROPIC_API_KEY (ต้องรัน 20261226_line_ai_usage.sql ด้วย) ปิดได้ด้วย LINE_AI_ENABLED=false
+//    AI อ่านข้อมูลอย่างเดียว ไม่อนุมัติ/ปรับยอด/แก้ข้อมูลใดๆ — ดู ai.ts และ docs/setup/line-ai.md
+// Secrets ที่ใช้: LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN
+//   ไม่บังคับ (AI): ANTHROPIC_API_KEY, LINE_AI_MODEL (ค่าเริ่มต้น claude-haiku-5-5), LINE_AI_DAILY_LIMIT (ค่าเริ่มต้น 20 ครั้ง/คน/วัน)
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
+import { askAi, buildToolSet } from './ai.ts';
+
+// Supabase Edge Runtime: ให้งานเบื้องหลังทำต่อหลังตอบ 200 ให้ LINE แล้ว
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
 const CHANNEL_SECRET = Deno.env.get('LINE_CHANNEL_SECRET') ?? '';
 const ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? '';
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+const AI_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
+const AI_MODEL = Deno.env.get('LINE_AI_MODEL') ?? 'claude-haiku-5-5';
+const AI_DAILY_LIMIT = Number(Deno.env.get('LINE_AI_DAILY_LIMIT') ?? 20);
+const AI_ENABLED = !!AI_KEY && Deno.env.get('LINE_AI_ENABLED') !== 'false';
 
 const STAFF = ['admin', 'store_head'];
 const APPROVER = ['admin', 'approver', 'department_approver'];
@@ -39,7 +52,7 @@ const HELP = `📖 คำสั่งที่ใช้ได้ (พิมพ�
 • ใกล้หมด  (สินค้าต่ำกว่าจุดขั้นต่ำ)
 • เบิกผิดปกติ  (เบิกสูงผิดปกติ 7 วันล่าสุด)
 
-💡 กดปุ่มลัดใต้ข้อความนี้ได้เลย ไม่ต้องพิมพ์เอง`;
+💡 กดปุ่มลัดใต้ข้อความนี้ได้เลย ไม่ต้องพิมพ์เอง${AI_ENABLED ? '\n\n💬 หรือพิมพ์ถามเป็นประโยคได้ เช่น “ปะเก็นปั๊มเหลือกี่ชิ้น”' : ''}`;
 
 // ---------- คำสั่ง ----------
 async function stockAnswer(key: string): Promise<string> {
@@ -115,7 +128,8 @@ async function anomalies(): Promise<string> {
     .map((r) => `• ${r.part_code} ${r.part_name}: ${fmt(n(r.recent_qty))}${r.ratio ? ` (${r.ratio} เท่าของปกติ)` : ' (ไม่เคยเบิกมาก่อน)'}`).join('\n');
 }
 
-async function command(userId: string, roles: string[], text: string): Promise<string> {
+// คืน null เมื่อไม่ตรงคำสั่งสำเร็จรูป (ให้ผู้เรียกเลือกส่งต่อ AI หรือบอกว่าไม่เข้าใจ)
+async function command(userId: string, roles: string[], text: string): Promise<string | null> {
   const isStaff = roles.some((r) => STAFF.includes(r));
   const isApprover = roles.some((r) => APPROVER.includes(r));
   const t = text.replace(/\s+/g, ' ').trim();
@@ -135,7 +149,7 @@ async function command(userId: string, roles: string[], text: string): Promise<s
   const m2 = t.match(/^(.+?)\s*(?:เหลือเท่าไหร่|เหลือเท่าไร|เหลือกี่|คงเหลือเท่าไหร่|คงเหลือ|เหลือ)\s*(?:ครับ|ค่ะ|คะ|นะ|หน่อย)?\s*\??$/);
   if (m2) return await stockAnswer(m2[1]);
 
-  return 'ไม่เข้าใจคำสั่ง\n\n' + HELP;
+  return null;
 }
 
 // ---------- LINE ----------
@@ -379,6 +393,72 @@ async function handlePostback(event: Record<string, any>, lineUserId: string) {
   await reply(token, `ไม่อนุมัติใบ ${r.request_no}\nพิมพ์เหตุผลที่ไม่อนุมัติส่งมาในแชตนี้ภายใน 10 นาที\n(หรือพิมพ์ “ยกเลิก” เพื่อยกเลิก)`);
 }
 
+// ---------- ผู้ช่วย AI (ตอบด้วย Reply API) ----------
+// จำกัดจำนวนครั้งต่อคนต่อวัน (ตาราง line_ai_usage) ถ้ายังไม่รัน migration จะนับในหน่วยความจำแทน
+const AI_WINDOW_MS = 24 * 3600000;
+const aiMem = new Map<string, number[]>();
+
+async function aiTryConsume(userId: string): Promise<boolean> {
+  const since = new Date(Date.now() - AI_WINDOW_MS).toISOString();
+  try {
+    const { count, error } = await admin.from('line_ai_usage')
+      .select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', since);
+    if (!error) {
+      if ((count ?? 0) >= AI_DAILY_LIMIT) return false;
+      const ins = await admin.from('line_ai_usage').insert({ user_id: userId });
+      if (ins.error) console.error('ai usage insert', ins.error.message);
+      if (Math.random() < 0.02) await admin.from('line_ai_usage').delete().lt('created_at', since);
+      return true;
+    }
+    console.error('ai usage query', error.message);
+  } catch (e) { console.error('ai usage', e); }
+  // ถอยไปใช้ตัวนับในหน่วยความจำ (best-effort)
+  const now = Date.now();
+  const hits = (aiMem.get(userId) ?? []).filter((t) => now - t < AI_WINDOW_MS);
+  if (hits.length >= AI_DAILY_LIMIT) { aiMem.set(userId, hits); return false; }
+  hits.push(now);
+  aiMem.set(userId, hits);
+  return true;
+}
+
+// แสดงจุดไข่ปลา "กำลังพิมพ์" ในแชตส่วนตัวระหว่างรอ AI (ไม่นับโควตาข้อความ; ล้มเหลวก็ข้ามได้)
+async function showLoading(lineUserId: string) {
+  try {
+    await fetch('https://api.line.me/v2/bot/chat/loading/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ACCESS_TOKEN}` },
+      body: JSON.stringify({ chatId: lineUserId, loadingSeconds: 30 }),
+    });
+  } catch { /* ignore */ }
+}
+
+async function answerWithAi(replyToken: string, lineUserId: string, userId: string, roles: string[], text: string, isGroup: boolean) {
+  try {
+    if (!(await aiTryConsume(userId))) {
+      await reply(replyToken, `วันนี้ถามบอทแบบประโยคครบ ${AI_DAILY_LIMIT} ครั้งแล้ว ยังใช้คำสั่งสำเร็จรูปได้ตามปกติ\n\n` + HELP, undefined, menuFor(roles));
+      return;
+    }
+    if (!isGroup) void showLoading(lineUserId);
+    const isStaff = roles.some((r) => STAFF.includes(r));
+    const isApprover = roles.some((r) => [...APPROVER, 'final_approver'].includes(r));
+    const tools = buildToolSet({
+      isStaff, isApprover, inGroup: isGroup,
+      impl: {
+        searchStock: (kw) => stockAnswer(kw),
+        myRequests: (no) => requestStatus(userId, isStaff || isApprover, no),
+        lowStock: () => lowStock(),
+        unusualIssues: () => anomalies(),
+        pendingApprovals: () => pendingApprovals(),
+      },
+    });
+    const answer = await askAi({ apiKey: AI_KEY, model: AI_MODEL, question: text, tools });
+    await reply(replyToken, answer, undefined, menuFor(roles));
+  } catch (e) {
+    console.error('ai error', e);
+    await reply(replyToken, 'ตอนนี้ผู้ช่วย AI ตอบไม่ได้ ลองใช้คำสั่งสำเร็จรูปแทนนะครับ\n\n' + HELP, undefined, menuFor(roles));
+  }
+}
+
 Deno.serve(async (req) => {
   const raw = await req.text();
   if (!(await verifySignature(raw, req.headers.get('x-line-signature')))) return new Response('invalid signature', { status: 401 });
@@ -461,7 +541,19 @@ Deno.serve(async (req) => {
         continue;
       }
       const answer = await command(link.user_id, roles, text);
-      await reply(event.replyToken, answer, undefined, menuFor(roles));
+      if (answer !== null) {
+        await reply(event.replyToken, answer, undefined, menuFor(roles));
+        continue;
+      }
+      if (!AI_ENABLED) {
+        await reply(event.replyToken, 'ไม่เข้าใจคำสั่ง\n\n' + HELP, undefined, menuFor(roles));
+        continue;
+      }
+      // ส่งให้ AI ตอบ: ตอบ 200 ให้ LINE ก่อน แล้วให้งานทำต่อเบื้องหลัง (ไม่ให้ webhook ค้างรอ AI)
+      const job = answerWithAi(event.replyToken, lineUserId, link.user_id, roles, text, isGroup)
+        .catch((e) => console.error('ai job', e));
+      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job);
+      else await job;
     } catch (e) {
       console.error('command error', e);
       await reply(event.replyToken, 'ขออภัย ระบบขัดข้อง ลองใหม่อีกครั้งนะครับ');
