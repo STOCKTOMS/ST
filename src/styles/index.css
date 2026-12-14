@@ -1,8 +1,17 @@
 /* =====================================================
    TOMS STOCK - ค่ากลางของทั้งระบบ (ฟอนต์ + โทนสี)
    แก้ที่นี่ที่เดียว หน้าอื่นจะเปลี่ยนตาม
-   (ฟอนต์โหลดผ่าน <link> ใน index.html)
+   (ฟอนต์ฝังในเว็บเอง: public/fonts/NotoSansThai-var.woff2 ไม่พึ่ง Google Fonts)
 ===================================================== */
+/* Noto Sans Thai (ตัวแปรน้ำหนัก 300-700, เฉพาะอักษรไทย + ละติน) ขนาดราว 40 KB */
+@font-face {
+  font-family: 'Noto Sans Thai';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/NotoSansThai-var.woff2') format('woff2');
+}
+
 :root {
   /* ฟอนต์เดียวทั้งระบบ: Noto Sans Thai อ่านง่าย ตัวอักษรไทยชัด */
   --font-sans: 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif;

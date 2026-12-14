@@ -6,7 +6,7 @@ import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { fetchAllRows } from '../../lib/core/fetchAll.js';
 import { matchesPart } from '../../lib/stock/partSearch.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
-import { exportLowStockPdf } from '../../lib/export/exportPdfLazy.js';
+import { prefetchPdfExport, exportLowStockPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 
 /**
@@ -39,6 +39,9 @@ function buildLowStockRows(rows) {
 }
 
 export default function LowStockPage({ openPage }) {
+  useEffect(() => {
+    prefetchPdfExport(); // โหลดตัวส่งออก PDF ล่วงหน้าตอนว่าง ให้กดครั้งแรกไม่ต้องรอ
+  }, []);
   const [parts, setParts] = useState([]);
   const [balances, setBalances] = useState([]);
   const [loading, setLoading] = useState(true);

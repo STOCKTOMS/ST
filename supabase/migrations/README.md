@@ -7,3 +7,5 @@
 ก่อนแก้ Schema, RLS, Trigger, RPC หรือ Function ที่พึ่งพา Database ให้ดึง schema จาก Supabase project ที่ใช้งานจริง (`supabase db dump --schema public > supabase/schema.sql`) มาเก็บก่อน ห้ามสร้าง migration จากการคาดเดาชื่อตารางหรือ policy
 
 หลังเพิ่ม migration แล้วให้ตรวจสอบบน Development/Staging และสำรองข้อมูลก่อนนำไปรัน Production
+
+**เพิ่ม 14 ธ.ค. 2026:** `20261227_stock_alert_summary.sql` (ฟังก์ชัน `get_stock_alert_summary` นับสินค้าหมดสต็อกฝั่งฐานข้อมูล) ไม่บังคับ — ถ้ายังไม่รัน หน้าเว็บใช้วิธีเดิม แต่การรันจะทำให้ Dashboard และป้ายเมนูโหลดเร็วขึ้นมาก ใช้เฉพาะคอลัมน์ที่โค้ดหน้าเว็บอ้างถึงอยู่แล้ว (`parts`: id, part_code, part_name, unit, min_stock, is_active, "ประเภทหลัก"; `stock_balances`: part_id, quantity_on_hand) ทดสอบบน Staging ก่อนรันจริง

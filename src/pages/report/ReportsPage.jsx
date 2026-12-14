@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import Icon from '../../components/common/Icon.jsx';
 import { STATUS_LABELS } from '../../lib/core/constants.js';
-import { exportReportPdf } from '../../lib/export/exportPdfLazy.js';
+import { prefetchPdfExport, exportReportPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 
 /**
@@ -46,6 +46,9 @@ function buildReportRows(rows) {
 }
 
 export default function ReportsPage() {
+  useEffect(() => {
+    prefetchPdfExport(); // โหลดตัวส่งออก PDF ล่วงหน้าตอนว่าง ให้กดครั้งแรกไม่ต้องรอ
+  }, []);
   const today = useMemo(() => new Date(), []);
   const [dateFrom, setDateFrom] = useState(ymd(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [dateTo, setDateTo] = useState(ymd(today));

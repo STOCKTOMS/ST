@@ -1,4 +1,5 @@
 import { supabase } from '../core/supabase.js';
+import { fetchAllRows } from '../core/fetchAll.js';
 
 // สถานะใบคืนของเปล่า: รอผู้อนุมัติ -> รอคลังตรวจรับ -> รับคืน/คลังไม่รับ (ผู้อนุมัติไม่อนุมัติแล้วจบที่ approval_rejected)
 // ดู supabase/migrations/20261210_blank_return_approval.sql
@@ -103,15 +104,26 @@ async function loadDepartmentNames(rawIds) {
  * ถ้ายังไม่ได้รัน migration จะคืนรายการว่าง ไม่กระทบประวัติอื่น
  */
 export async function loadBlankReturnHistory() {
-  const { data, error } = await supabase
-    .from('blank_return_slips')
-    .select('*, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))')
-    .order('created_at', { ascending: false });
-  if (error) {
+  let list;
+  try {
+    // ดึงทีละหน้า (Supabase ตอบสูงสุด 1,000 แถวต่อครั้ง) เพื่อไม่ให้ใบเก่าหายเงียบ ๆ
+    list = await fetchAllRows(
+      (from, to, withCount) =>
+        supabase
+          .from('blank_return_slips')
+          .select(
+            '*, items:blank_return_slip_items(quantity, note, part:parts(part_code, part_name, unit))',
+            withCount ? { count: 'exact' } : undefined
+          )
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 }
+    );
+  } catch (error) {
     console.warn('Load blank return history failed:', error);
     return [];
   }
-  const list = data ?? [];
   const ids = [...new Set(list.map((row) => row.created_by).filter(Boolean))];
   const names = {};
   if (ids.length) {

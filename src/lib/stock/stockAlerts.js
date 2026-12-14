@@ -29,9 +29,11 @@ const SHARE_MS = 5000; // ผลที่เพิ่งโหลดเสร็
 let sharedRows = null; // { at, rows }
 let sharedInflight = null;
 let sharedGeneration = 0;
+let rpcUnavailable = false; // true = ฐานข้อมูลยังไม่มี get_stock_alert_summary (ดูด้านล่าง)
 
 /** ล้างผลที่แชร์ไว้ (เรียกเมื่อออกจากระบบ หรือหลังแก้ยอดสต็อกถ้าต้องการให้เห็นทันที) */
 export function invalidateStockAlertsCache() {
+  rpcUnavailable = false;
   sharedRows = null;
   sharedInflight = null;
   sharedGeneration += 1;
@@ -84,8 +86,41 @@ function sharedAlertRows() {
   return promise;
 }
 
+// ให้ฐานข้อมูลนับเอง (migration 20261227_stock_alert_summary.sql) — ได้แค่ตัวเลขกับ top N ไม่ต้องดึงยอดสต็อกทุกแถวมาที่เบราว์เซอร์
+// ถ้ายังไม่ได้รัน migration หรือเรียกไม่สำเร็จ จะถอยกลับไปใช้วิธีเดิม (ผลลัพธ์เหมือนกัน)
+async function loadViaRpc(topN) {
+  if (rpcUnavailable || typeof supabase?.rpc !== 'function') return null;
+  try {
+    const { data, error } = await supabase.rpc('get_stock_alert_summary', { p_top: topN });
+    if (error) {
+      // ไม่มีฟังก์ชันในฐานข้อมูล → ไม่ลองอีกจนกว่าจะโหลดหน้าใหม่
+      if (error.code === 'PGRST202' || error.code === '42883' || /get_stock_alert_summary/i.test(error.message || '')) {
+        rpcUnavailable = true;
+      }
+      return null;
+    }
+    if (!data || typeof data.out_count !== 'number') return null;
+    const top = (Array.isArray(data.top) ? data.top : []).map((r) => ({
+      id: r.id,
+      part_code: r.part_code,
+      part_name: r.part_name,
+      unit: r.unit,
+      category: getCategoryCode({ part_code: r.part_code, 'ประเภทหลัก': r.main_type }),
+      onHand: num(r.on_hand),
+      min: num(r.min_stock),
+      status: 'out',
+    }));
+    return { outCount: data.out_count, lowCount: 0, top };
+  } catch {
+    return null;
+  }
+}
+
 /** คืน { outCount, lowCount, top } — top = สินค้าที่หมดสต็อก เรียงตามรหัสสินค้า */
 export async function loadStockAlerts(topN = 5) {
+  const viaRpc = await loadViaRpc(topN);
+  if (viaRpc) return viaRpc;
+
   const rows = await sharedAlertRows();
   const outCount = rows.filter((r) => r.status === 'out').length;
   // คัดลอกแต่ละแถวที่ส่งออก กันผู้เรียกแก้ค่าแล้วกระทบอีกที่

@@ -3,7 +3,8 @@ import Icon from '../../components/common/Icon.jsx';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
-import { exportStockRequestPdf, exportReturnRequestPdf, exportBlankReturnPdf } from '../../lib/export/exportPdfLazy.js';
+import { fetchAllRows } from '../../lib/core/fetchAll.js';
+import { prefetchPdfExport, exportStockRequestPdf, exportReturnRequestPdf, exportBlankReturnPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportStockRequestXlsx, exportReturnRequestXlsx, exportBlankReturnXlsx } from '../../lib/export/exportForms.js';
 import { loadBlankReturnHistory } from '../../lib/stock/blankReturn.js';
 import { RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
@@ -130,7 +131,12 @@ const RETURN_STAGES = [
   { key: 'closed', label: 'ไม่รับคืน/ยกเลิก', statuses: ['approval_rejected', 'rejected', 'cancelled'] },
 ];
 
+const LIST_PAGE_SIZE = 50;
+
 export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false, restrictReturnsToMine = false }) {
+  useEffect(() => {
+    prefetchPdfExport(); // โหลดตัวส่งออก PDF ล่วงหน้าตอนว่าง ให้กดครั้งแรกไม่ต้องรอ
+  }, []);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
@@ -162,6 +168,9 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   const [returnLoadingId, setReturnLoadingId] = useState('');
   const [exportingReturnPdf, setExportingReturnPdf] = useState(false);
   const dismissedFocusRef = useRef('');
+  // แสดงรายการทีละส่วน (ข้อมูลมากไม่ทำให้หน้าค้าง) กด "แสดงเพิ่ม" เพื่อดูต่อ
+  const [visibleRequests, setVisibleRequests] = useState(LIST_PAGE_SIZE);
+  const [visibleReturns, setVisibleReturns] = useState(LIST_PAGE_SIZE);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -169,18 +178,26 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     setPageNotice('');
 
     try {
-      const { data, error } = await supabase
-        .from('stock_requests')
-        .select(`
+      // Supabase ตอบกลับสูงสุด 1,000 แถวต่อครั้ง จึงดึงทีละหน้าแล้วรวมกัน (ไม่ให้ใบเก่าหายเงียบ ๆ)
+      const data = await fetchAllRows(
+        (from, to, withCount) =>
+          supabase
+            .from('stock_requests')
+            .select(
+              `
           id, request_no, requester_id, department_id,
           status, submitted_at, approved_at, completed_at,
           created_at, updated_at,
           requester:profiles!stock_requests_requester_id_fkey(user_id, full_name, position, department_id),
           department:departments!stock_requests_department_id_fkey(name)
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
+        `,
+              withCount ? { count: 'exact' } : undefined
+            )
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        { pageSize: 1000 }
+      );
 
       setRequests(data ?? []);
       setDetails({});
@@ -213,15 +230,21 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       };
 
       // ประวัติใบคืนของ (ทุกสถานะ) — ถ้าโหลดไม่สำเร็จจะไม่กระทบประวัติใบเบิก
-      const returnResult = await supabase
-        .from('stock_return_requests')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (returnResult.error) {
-        console.error('Load return history error:', returnResult.error);
+      try {
+        const returnRows = await fetchAllRows(
+          (from, to, withCount) =>
+            supabase
+              .from('stock_return_requests')
+              .select('*', withCount ? { count: 'exact' } : undefined)
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to),
+          { pageSize: 1000 }
+        );
+        setReturnHeaders(returnRows.filter(isRelatedToMe));
+      } catch (returnError) {
+        console.error('Load return history error:', returnError);
         setReturnHeaders([]);
-      } else {
-        setReturnHeaders((returnResult.data ?? []).filter(isRelatedToMe));
       }
       // รวมใบคืนของเปล่า (ไม่อ้างอิงใบเบิก) เข้าประวัติใบคืนของ — โหลดไม่สำเร็จก็ไม่กระทบรายการอื่น
       try {
@@ -342,6 +365,17 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
         .includes(term);
     });
   }, [returnHeaders, requestById, search, returnStageFilter, returnStatusFilter]);
+
+  // เปลี่ยนคำค้น/ตัวกรอง → กลับไปแสดงชุดแรก
+  useEffect(() => {
+    setVisibleRequests(LIST_PAGE_SIZE);
+  }, [search, statusFilter, stageFilter]);
+  useEffect(() => {
+    setVisibleReturns(LIST_PAGE_SIZE);
+  }, [search, returnStageFilter, returnStatusFilter]);
+
+  const shownRequests = useMemo(() => filteredRequests.slice(0, visibleRequests), [filteredRequests, visibleRequests]);
+  const shownReturns = useMemo(() => filteredReturns.slice(0, visibleReturns), [filteredReturns, visibleReturns]);
 
   const toggleReturn = async (header) => {
     setExpandedReturnId(header.id);
@@ -1812,7 +1846,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
         </div>
       ) : (
         <div className="request-list-cards">
-          {filteredRequests.map((request) => {
+          {shownRequests.map((request) => {
             const statusColors =
               STATUS_COLORS[request.status] || ['#f1f5f9', '#475569'];
 
@@ -1898,6 +1932,16 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
               </article>
             );
           })}
+          {filteredRequests.length > shownRequests.length && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ justifySelf: 'center', margin: '12px 0' }}
+              onClick={() => setVisibleRequests((n) => n + LIST_PAGE_SIZE)}
+            >
+              แสดงเพิ่ม ({(filteredRequests.length - shownRequests.length).toLocaleString('th-TH')} ใบที่เหลือ)
+            </button>
+          )}
         </div>
       )}
         </>
@@ -1921,7 +1965,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
         </div>
       ) : (
         <div className="request-list-cards">
-          {filteredReturns.map((header) => {
+          {shownReturns.map((header) => {
             const request = requestById[header.request_id];
             const colors = RETURN_STATUS_COLORS[header.status] || ['#f1f5f9', '#475569'];
 
@@ -1976,6 +2020,16 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
               </div>
             );
           })}
+          {filteredReturns.length > shownReturns.length && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ justifySelf: 'center', margin: '12px 0' }}
+              onClick={() => setVisibleReturns((n) => n + LIST_PAGE_SIZE)}
+            >
+              แสดงเพิ่ม ({(filteredReturns.length - shownReturns.length).toLocaleString('th-TH')} ใบที่เหลือ)
+            </button>
+          )}
         </div>
       )}
         </>

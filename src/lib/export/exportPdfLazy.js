@@ -2,6 +2,19 @@
 // และบันทึกประวัติแจ้งเตือน "ส่งออก PDF" หลังทำสำเร็จ (ผ่าน notifyActivity)
 import { notifyActivity } from '../core/activityLog.js';
 
+// โหลดไลบรารีส่งออก PDF ล่วงหน้าตอนเบราว์เซอร์ว่าง (หน้าที่มีปุ่มส่งออกเรียกใช้) เพื่อให้กดครั้งแรกไม่ต้องรอ
+// ข้ามเมื่อผู้ใช้เปิดโหมดประหยัดข้อมูล หรือเน็ตช้า (ไม่เปลืองเน็ตมือถือ)
+let prefetched = false;
+export function prefetchPdfExport() {
+  if (prefetched || typeof window === 'undefined') return;
+  const conn = navigator.connection;
+  if (conn?.saveData || ['slow-2g', '2g', '3g'].includes(conn?.effectiveType)) return;
+  prefetched = true;
+  const go = () => import('./exportPdf.js').catch(() => { prefetched = false; });
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(go, { timeout: 8000 });
+  else setTimeout(go, 3000);
+}
+
 const run = async (name, describe, args) => {
   const result = await (await import('./exportPdf.js'))[name](...args);
   notifyActivity(`${describe(args)} สำเร็จ`, 'info');

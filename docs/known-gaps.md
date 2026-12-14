@@ -13,12 +13,12 @@
 
 ## 2. ยังไม่ได้ตรวจ
 - ตรวจล่าสุด 10 ธ.ค. 2026: `npm install --legacy-peer-deps` + `npm run check` (lint + build) + `npm test` (25 tests) **ผ่านทั้งหมด**
-  ใน sandbox ที่ตรวจ `npm install` ปกติล้มเหลว (`Cannot read properties of null (reading 'edgesOut')`) ต้องใช้ `--legacy-peer-deps` ถ้าเครื่องคุณติดแบบเดียวกัน ให้ใช้ flag นี้
-  ยังไม่ได้แนบ `package-lock.json` เพราะ lockfile ที่สร้างด้วย `--legacy-peer-deps` ไม่ sync กับ `npm ci` ปกติ ให้สร้างเองในเครื่องคุณด้วย `npm install` แล้ว commit
+  14 ธ.ค. 2026: เพิ่ม `package-lock.json` และ `.npmrc` (`legacy-peer-deps=true`) แล้ว `npm install` / `npm ci` ใช้ได้ปกติ ตรวจ `npm ci` บนโฟลเดอร์ว่างผ่าน ถ้าเปลี่ยน dependency ให้รัน `npm install` แล้ว commit lockfile ใหม่
   **รัน `npm run check` ก่อน deploy ทุกครั้ง**
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
 
 ## 3. ความปลอดภัย
+- `npm audit --omit=dev` พบช่องโหว่ระดับ high 2 รายการ มาจาก `exceljs` → `unzipper` (Zip Slip ตอนแตกไฟล์ zip) ระบบนี้ใช้ exceljs เขียนไฟล์ .xlsx เท่านั้น ไม่ได้อ่าน/แตก zip จากผู้ใช้ จึงเสี่ยงต่ำ แต่ขั้นตอน `npm audit` ใน CI จะไม่ผ่านจนกว่า exceljs จะออกรุ่นแก้ (หรือปรับ CI ให้ยอมรับรายการนี้)
 - `login-with-username` เปิดโดยไม่ตรวจ JWT (จำเป็นเพราะยังไม่ได้ Login) และตั้ง CORS เป็น `*` **จำกัดจำนวนครั้งที่ลองรหัสผิดแล้ว (7 ธ.ค. 2026)** ต้องรัน `20261113_security_hardening.sql` ก่อน ไม่งั้นระบบจะปล่อยผ่านโดยไม่จำกัด
   ข้อแลกเปลี่ยน: ผู้ไม่หวังดีที่ลองผิดต่อเนื่องอาจทำให้ username นั้นถูกล็อก 15 นาทีได้
 - Edge Functions ล็อก import เป็น `npm:@supabase/supabase-js@2.118.0` แล้ว ตรวจให้ตรงกับ `package.json` และอัปเดตเมื่ออัปเกรด

@@ -83,6 +83,8 @@ function describe(method, url) {
   }
   if (path.includes('/auth/v1/')) return { kind: 'auth', ok: null, fail: 'การยืนยันตัวตนไม่สำเร็จ' };
   if (path.includes('/functions/v1/')) return { kind: 'function', ok: 'ดำเนินการสำเร็จ', fail: 'ดำเนินการไม่สำเร็จ' };
+  // ฟังก์ชันอ่านข้อมูลที่มีโค้ดสำรอง (ยังไม่ได้รัน migration ก็ใช้งานได้) ไม่ต้องขึ้นแจ้งเตือนเมื่อเรียกไม่สำเร็จ
+  if (path.includes('/rest/v1/rpc/get_stock_alert_summary')) return null;
   if (path.includes('/rest/v1/rpc/')) return { kind: 'rpc', ok: null, fail: 'ดำเนินการไม่สำเร็จ' };
   if (path.includes('/rest/v1/')) {
     if (method === 'POST') return { kind: 'insert', ok: 'บันทึกข้อมูลสำเร็จ', fail: 'บันทึกข้อมูลไม่สำเร็จ' };

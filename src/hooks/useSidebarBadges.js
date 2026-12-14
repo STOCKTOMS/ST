@@ -8,6 +8,7 @@ import {
 import { loadPendingBlankReturnApprovals } from '../lib/stock/blankReturn.js';
 import { loadStockAlerts } from '../lib/stock/stockAlerts.js';
 
+const STOCK_REFRESH_MS = 180000; // 3 นาที
 const EMPTY = { lowStock: 0, approval: 0, returnApproval: 0, issue: 0, returns: 0 };
 
 /**
@@ -36,7 +37,9 @@ export default function useSidebarBadges({
       return undefined;
     }
     let active = true;
+    let lastLoadAt = 0;
     const load = async () => {
+      lastLoadAt = Date.now();
       try {
         const { outCount, lowCount } = await loadStockAlerts(0);
         if (active) setBadges((b) => ({ ...b, lowStock: outCount + lowCount }));
@@ -45,10 +48,18 @@ export default function useSidebarBadges({
       }
     };
     load();
-    const timer = setInterval(load, 180000);
+    // แท็บถูกซ่อน/ย่ออยู่ไม่ต้องโหลด (ประหยัดแบตและโควตาฐานข้อมูล) กลับมาเปิดแล้วค่อยโหลดถ้าข้อมูลเก่าเกิน 3 นาที
+    const timer = setInterval(() => {
+      if (!document.hidden) load();
+    }, STOCK_REFRESH_MS);
+    const onVisible = () => {
+      if (!document.hidden && Date.now() - lastLoadAt >= STOCK_REFRESH_MS) load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [userId, canStore, reloadKey]);
 
