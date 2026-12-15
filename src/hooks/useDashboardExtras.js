@@ -4,6 +4,7 @@ import { APPROVAL_STATUSES, ISSUE_STATUSES } from '../lib/core/constants.js';
 import { lastModifiedTime, loadPendingReturnApprovals } from '../lib/stock/dashboardData.js';
 import { loadPendingBlankReturnApprovals } from '../lib/stock/blankReturn.js';
 import { loadStockAlerts } from '../lib/stock/stockAlerts.js';
+import { loadRunoutSoon, RUNOUT_DEFAULTS } from '../lib/stock/runoutSoon.js';
 
 /** ใบที่ค้างเกินจำนวนวันนี้ถือว่า "ค้างนาน" (ตัวอย่าง ปรับตามจังหวะงานจริงได้) */
 export const STALE_DAYS = 2;
@@ -21,6 +22,8 @@ export function ageInDays(row) {
  * - queue: งานค้างนานสุด (เก่าสุดขึ้นก่อน) ตามสถานะที่บทบาทนั้นต้องทำ
  * - overdueApproval: จำนวนใบรออนุมัติที่ค้างเกิน STALE_DAYS วัน
  * - stock: สินค้าหมด/ใกล้หมด (เฉพาะ admin / store_head)
+ * - runout: สินค้าที่ยังมีของแต่คาดว่าจะหมดภายใน RUNOUT_DEFAULTS.horizonDays วัน (เฉพาะ admin / store_head)
+ *   โหลดแยกและไม่บล็อกการ์ดอื่น เพราะต้องอ่านประวัติการเบิกย้อนหลัง
  * ทุก query อยู่ภายใต้ RLS ของบัญชีนั้นเหมือนตัวเลขเดิม
  */
 export default function useDashboardExtras({
@@ -38,8 +41,37 @@ export default function useDashboardExtras({
   const [overdueApproval, setOverdueApproval] = useState(0);
   const [returnApprovalCount, setReturnApprovalCount] = useState(0);
   const [stock, setStock] = useState({ outCount: 0, lowCount: 0, top: [] });
+  const [runout, setRunout] = useState({ total: 0, critical: 0, items: [] });
+  const [runoutLoading, setRunoutLoading] = useState(canSeeStock);
+  const [runoutError, setRunoutError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // พยากรณ์สินค้าใกล้หมด: โหลดแยกจากข้อมูลหลัก ถ้าล้มเหลวการ์ดอื่นยังใช้งานได้ตามปกติ
+  useEffect(() => {
+    if (!canSeeStock) {
+      setRunout({ total: 0, critical: 0, items: [] });
+      setRunoutLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setRunoutLoading(true);
+    setRunoutError(false);
+    loadRunoutSoon()
+      .then((value) => {
+        if (active) setRunout(value);
+      })
+      .catch((err) => {
+        console.error('Dashboard runout forecast error:', err);
+        if (active) setRunoutError(true);
+      })
+      .finally(() => {
+        if (active) setRunoutLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canSeeStock, refreshToken]);
 
   useEffect(() => {
     let active = true;
@@ -146,5 +178,16 @@ export default function useDashboardExtras({
     refreshToken,
   ]);
 
-  return { queue, overdueApproval, returnApprovalCount, stock, loading, error };
+  return {
+    queue,
+    overdueApproval,
+    returnApprovalCount,
+    stock,
+    runout,
+    runoutLoading,
+    runoutError,
+    horizonDays: RUNOUT_DEFAULTS.horizonDays,
+    loading,
+    error,
+  };
 }

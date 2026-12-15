@@ -1,6 +1,7 @@
 // คำนวณอัตราการใช้และพยากรณ์วันหมด จากประวัติ stock_transactions
 // หมายเหตุ: ปรับ EXCLUDE_TYPES ให้ตรงกับค่า transaction_type จริงในฐานข้อมูล
 import { supabase } from '../core/supabase.js';
+import { fetchAllRows } from '../core/fetchAll.js';
 
 const EXCLUDE_TYPES = ['adjust', 'adjustment', 'return', 'receive', 'opening']; // ไม่นับเป็น "การใช้"
 const BATCH = 1000;
@@ -8,19 +9,18 @@ const MAX_ROWS = 100000;
 
 export async function loadUsageSince(days = 90) {
   const since = new Date(Date.now() - days * 86400000).toISOString();
-  const rows = [];
-  for (let from = 0; from < MAX_ROWS; from += BATCH) {
-    const { data, error } = await supabase
-      .from('stock_transactions')
-      .select('part_id, quantity_delta, transaction_type, created_at')
-      .gte('created_at', since)
-      .lt('quantity_delta', 0)
-      .order('created_at', { ascending: true })
-      .range(from, from + BATCH - 1);
-    if (error) throw error;
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < BATCH) break;
-  }
+  // ดึงหน้าแรกพร้อมนับจำนวนรวม แล้วดึงหน้าที่เหลือพร้อมกัน (เดิมไล่ทีละหน้า ช้าเมื่อมีหลายหมื่นแถว)
+  const rows = await fetchAllRows(
+    (from, to, withCount) =>
+      supabase
+        .from('stock_transactions')
+        .select('part_id, quantity_delta, transaction_type, created_at', withCount ? { count: 'exact' } : undefined)
+        .gte('created_at', since)
+        .lt('quantity_delta', 0)
+        .order('created_at', { ascending: true })
+        .range(from, to),
+    { pageSize: BATCH, maxRows: MAX_ROWS }
+  );
   return rows.filter((r) => !EXCLUDE_TYPES.includes(String(r.transaction_type || '').toLowerCase()));
 }
 

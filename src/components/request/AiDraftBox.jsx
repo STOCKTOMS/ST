@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
+import { candidatesFor } from '../../lib/stock/aiDraft.js';
 
 /**
  * พิมพ์เป็นภาษาคนแล้วให้ระบบกรอกฉบับร่างให้ (เรียก Edge Function ai-parse-request)
+ * Edge Function ai-parse-request สกัดรายการจากข้อความ { job_name, items: [{ query, quantity, unit }] }
+ * ฝั่งเว็บจับคู่ query กับสินค้าจริงเอง (parts) ด้วยการค้นหาเดียวกับช่องค้นหาในหน้าเบิก รองรับชื่อพ้อง
  * onApply({ jobName, items: [{ part, quantity }] }) -> ให้หน้าสร้างใบเบิกนำไปเติมฟอร์ม
  * ผู้ใช้เลือกสินค้าที่ตรงที่สุดและตรวจจำนวนเองก่อนกด "ใช้รายการนี้" เสมอ
  */
-export default function AiDraftBox({ onApply }) {
+export default function AiDraftBox({ onApply, parts = [] }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,16 +23,21 @@ export default function AiDraftBox({ onApply }) {
       const { data, error: err } = await supabase.functions.invoke('ai-parse-request', { body: { text } });
       if (err) throw err;
       if (data?.error) throw new Error(data.error);
-      setResult(data);
-      setPicks(Object.fromEntries((data.items ?? []).map((it, i) => [i, it.candidates?.[0]?.id || ''])));
-      setQtys(Object.fromEntries((data.items ?? []).map((it, i) => [i, it.quantity ?? ''])));
+      const items = (data.items ?? []).map((it) => ({
+        ...it,
+        candidates: Array.isArray(it.candidates) ? it.candidates : candidatesFor(parts, it.query),
+      }));
+      if (!items.length) throw new Error('ไม่พบรายการวัสดุในข้อความ ลองระบุชื่อและจำนวนให้ชัดขึ้น');
+      setResult({ ...data, items });
+      setPicks(Object.fromEntries(items.map((it, i) => [i, it.candidates[0]?.id || ''])));
+      setQtys(Object.fromEntries(items.map((it, i) => [i, it.quantity ?? ''])));
     } catch (e) { setError(`วิเคราะห์ข้อความไม่สำเร็จ: ${e?.message || e}`); } finally { setBusy(false); }
   }
 
   function apply() {
     const items = (result.items ?? []).map((it, i) => ({ part: it.candidates.find((c) => c.id === picks[i]), quantity: Number(qtys[i]) })).filter((x) => x.part && x.quantity > 0);
     if (!items.length) { setError('ยังไม่มีรายการที่เลือกสินค้าและจำนวนครบ'); return; }
-    onApply?.({ jobName: result.job_name || '', items });
+    onApply?.({ jobName: result.job_name || '', items: items.map((x) => ({ ...x, quantity: Math.round(x.quantity * 100) / 100 })) });
     setResult(null); setText('');
   }
 
@@ -48,7 +56,7 @@ export default function AiDraftBox({ onApply }) {
                 <small>“{it.query}”</small>
                 <select value={picks[i]} onChange={(e) => setPicks((p) => ({ ...p, [i]: e.target.value }))} style={{ width: '100%', minHeight: 40 }}>
                   <option value="">{it.candidates.length ? '-- ไม่ใช้รายการนี้ --' : 'ไม่พบสินค้าที่ตรงกัน'}</option>
-                  {it.candidates.map((c) => <option key={c.id} value={c.id}>{c.part_code} - {c.part_name}</option>)}
+                  {it.candidates.map((c) => <option key={c.id} value={c.id}>{c.part_code} - {c.part_name}{c.unit ? ` (${c.unit})` : ''}</option>)}
                 </select>
               </div>
               <input type="number" min="0" step="any" value={qtys[i]} onChange={(e) => setQtys((q) => ({ ...q, [i]: e.target.value }))} placeholder="จำนวน" style={{ minHeight: 40 }} />

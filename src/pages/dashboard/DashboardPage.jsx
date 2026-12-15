@@ -387,6 +387,15 @@ export default function DashboardPage({
       note: 'คงเหลือ 0 ต้องสั่งซื้อด่วน',
       go: () => openPage('low-stock'),
     },
+    canStore && {
+      key: 'stock-runout',
+      icon: 'package',
+      tone: 'amber',
+      title: `จะหมดใน ${extras.horizonDays} วัน`,
+      value: extras.runoutError ? '–' : show(extras.runoutLoading, extras.runout.total),
+      note: extras.runoutError ? 'โหลดพยากรณ์ไม่สำเร็จ' : 'ตามอัตราการเบิกจริง ควรสั่งไว้ก่อน',
+      go: () => openPage('forecast'),
+    },
   ].filter(Boolean);
 
   const queueTitle = isRequesterOnly ? 'ใบของฉันที่ยังรอดำเนินการ' : 'งานค้างนานสุด';
@@ -802,8 +811,9 @@ export default function DashboardPage({
             )}
           </section>
 
-          {/* สินค้าต้องสั่งซื้อ 5 อันดับ (เฉพาะ admin / หัวหน้าคลัง) */}
+          {/* คอลัมน์ขวา (เฉพาะ admin / หัวหน้าคลัง): สินค้าหมดแล้ว + สินค้าที่คาดว่าจะหมด วางซ้อนกันเพื่อไม่ให้ตารางเว้นช่องว่าง */}
           {canStore && (
+            <div style={{ display: 'grid', gap: 24, minWidth: 0, alignContent: 'start' }}>
             <section className="dashboard-widget dash-widget">
               <div className="dash-head">
                 <div>
@@ -844,6 +854,60 @@ export default function DashboardPage({
                 </div>
               )}
             </section>
+
+            {/* สินค้าที่คาดว่าจะหมดเร็ว ๆ นี้ (เตือนล่วงหน้าก่อนของหมดจริง) */}
+            <section className="dashboard-widget dash-widget">
+              <div className="dash-head">
+                <div>
+                  <h3>คาดว่าจะหมดเร็ว ๆ นี้</h3>
+                  <small>
+                    ภายใน {extras.horizonDays} วัน ตามอัตราการเบิกย้อนหลัง
+                    {extras.runout.critical > 0 ? ` · วิกฤต ${extras.runout.critical} รายการ (หมดก่อนของใหม่มาถึง)` : ''}
+                  </small>
+                </div>
+                <button type="button" className="refresh-button" onClick={() => openPage('forecast')}>
+                  ดูพยากรณ์ทั้งหมด
+                </button>
+              </div>
+
+              {extras.runoutLoading ? (
+                <p className="empty-state">กำลังวิเคราะห์การเบิก...</p>
+              ) : extras.runoutError ? (
+                <p className="empty-state">โหลดพยากรณ์ไม่สำเร็จ ลองกดรีเฟรชอีกครั้ง</p>
+              ) : extras.runout.items.length === 0 ? (
+                <p className="empty-state">ยังไม่พบสินค้าที่คาดว่าจะหมดภายใน {extras.horizonDays} วัน</p>
+              ) : (
+                <div className="dash-rows">
+                  {extras.runout.items.map((item) => {
+                    const pct = Math.round((item.left / extras.horizonDays) * 100);
+                    return (
+                      <button
+                        type="button"
+                        className="dash-row dash-stock-row"
+                        key={item.id}
+                        onClick={() => openPage('stock-card', item.id)}
+                        title={`ใช้เฉลี่ยวันละ ${fmt(item.avgDaily)} ${item.unit || ''} · แนะนำสั่งเพิ่ม ${fmt(item.qty)} ${item.unit || ''}`}
+                      >
+                        <span className="name">
+                          {item.part_name}
+                          <small>
+                            {item.part_code} · แนะนำสั่ง {fmt(item.qty)} {item.unit || ''}
+                          </small>
+                        </span>
+                        <span className="dash-meter" aria-hidden="true">
+                          <i className={item.severity === 'critical' ? 'out' : 'low'} style={{ width: `${Math.max(pct, 3)}%` }} />
+                        </span>
+                        <span className="dash-qty">
+                          {item.left === 0 ? 'หมดวันนี้' : `อีก ${item.left} วัน`}
+                          {item.severity === 'critical' ? ' ⚠️' : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+            </div>
           )}
         </div>
 

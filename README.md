@@ -18,7 +18,7 @@
 | `src/lib/<หมวด>/` | logic ที่ไม่ใช่ UI (core, stock, export, notify, theme) |
 | `src/hooks/` | React hooks |
 | `src/styles/` | CSS ทั้งหมด: ตัวแปรกลาง, layout, ปุ่ม, ตัวอักษร |
-| `supabase/functions/` | Edge Functions (7 ตัว) |
+| `supabase/functions/` | Edge Functions (8 ตัว) |
 | `docs/` | เอกสารทั้งหมด (ดู `docs/README.md`) |
 
 ## เอกสาร
@@ -28,8 +28,8 @@
 
 ## ข้อควรทราบก่อน deploy
 
-- ไม่มี Supabase migrations/RLS/RPC ในแพ็กเกจนี้ ต้องดึงจาก Supabase project จริง
-- ไม่มี `package-lock.json` ให้รัน `npm install` แล้ว commit ไฟล์ที่ได้ จากนั้น CI (`.github/workflows/ci.yml`) จะใช้ `npm ci` ได้ (ขั้นตอนนี้ต้องทำเองเพราะต้องต่อเครือข่าย)
+- migrations ในแพ็กเกจนี้มีเพียงบางส่วน ไม่มีตารางพื้นฐาน/RLS/RPC ส่วนใหญ่ ให้ส่งออกจาก Supabase project จริงด้วย `npm run db:schema`
+- มี `package-lock.json` และ `.npmrc` แล้ว ใช้ `npm ci` ได้ ถ้าเปลี่ยน dependency ให้รัน `npm install` แล้ว commit lockfile ใหม่
 - `npm test` ใช้ vitest (เพิ่มเป็น devDependency แล้ว) ตรวจเวอร์ชันที่ติดตั้งว่าใช้ร่วมกับ Vite 8 ได้
 - ยังไม่ได้ยืนยัน `npm run lint` และ `npm run build` หลังจัดโครงสร้างใหม่ ให้รันทั้งสองคำสั่งและทดสอบ Login, เบิก, อนุมัติ, จ่าย, คืน, LINE บน Preview ก่อน deploy production
 - ก่อน deploy Edge Functions ให้รัน migration `20261114_line_link_failures.sql` และตั้ง secret `ALLOWED_ORIGIN` (ไม่บังคับ)

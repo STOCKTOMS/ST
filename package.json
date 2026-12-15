@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "check": "npm run lint && npm run build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:schema": "bash scripts/export-schema.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
