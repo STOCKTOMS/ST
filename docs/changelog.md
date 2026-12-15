@@ -1,3 +1,12 @@
+## 2026-12-15 — แก้ช่องโหว่ audit / CSP / สิทธิ์ฟังก์ชัน (REV.16)
+- **`npm audit`:** เพิ่ม `overrides` `exceljs → unzipper ^0.12.5` ปิดช่องโหว่ระดับ high (Zip Slip) เหลือระดับ moderate ที่ไม่กระทบ CI (`--audit-level=high` ผ่านแล้ว) อัปเดต `package-lock.json` ทดสอบเขียน/อ่านไฟล์ .xlsx แล้ว
+- **CSP (`public/_headers`):** บังคับใช้ชุดย่อย `object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` ชุดเต็มยังเป็น Report-Only
+- **PDF (`exportPdf.js`):** เอา `@import` Google Fonts ออก (ฟอนต์ Noto Sans Thai แบบ variable ฝังในเว็บอยู่แล้ว) ไม่มีคำขอไปโดเมนภายนอก และไม่ชน CSP เมื่อบังคับเต็ม
+- **ฐานข้อมูล:** เพิ่ม `20261229_revoke_record_receive_details.sql` (ปิดช่องที่ค้างใน known-gaps)
+- **เทสต์:** เพิ่ม `noExternalAssets.test.js` (รวม 107 tests) กันการเอา Google Fonts กลับมา และตรวจว่า CSP ชุดบังคับยังอยู่
+- ตรวจแล้วไม่พบปัญหา: ตัวสร้าง HTML สำหรับ PDF (`exportPdf.js`, `exportForms.js`) escape ค่าที่ผู้ใช้พิมพ์ครบทุกจุดที่ตรวจ, `<img>` ทุกตัวมี `alt`
+- ยังไม่ได้ทำ (ต้องใช้ระบบจริง): ส่งออก schema/RLS, ตรวจสิทธิ์ฝั่งฐานข้อมูล, ตั้ง `ALLOWED_ORIGIN`, เทสต์ E2E, แยกไฟล์ใหญ่
+
 ## 2026-12-15 — เปิดแอปเร็วขึ้น + ค้นหาสินค้าลื่นขึ้น + ลดคิวรีซ้ำ (REV.15)
 - **เปิดแอปครั้งแรก (`main.jsx`, `lib/core/envGuard.js`):** `App` ถูก import ตรง ไม่ใช้ `import('./App.jsx')` แบบ dynamic แล้ว เดิมเบราว์เซอร์ต้องโหลด `index` ให้เสร็จก่อนจึงเริ่มโหลด `App`/`supabase`/CSS หลัก (โหลดเป็นทอด ๆ) ตอนนี้โหลดพร้อมกันได้ ส่วนข้อความแจ้งเมื่อยังไม่ได้ตั้งค่า Supabase ย้ายไป `envGuard.js` (แสดงลง `#root` ก่อน `supabase.js` จะ throw)
 - **ค้นหาในหน้ารายการสินค้า (`App.jsx`):** ใช้ `useDeferredValue` + `useMemo` แทน effect ที่เซ็ต state 4–5 ตัวทุกตัวอักษร ช่องพิมพ์ตอบสนองทันที การกรองรายการทำทีหลัง ผลลัพธ์/การแบ่งหน้าเหมือนเดิม

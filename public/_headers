@@ -4,6 +4,8 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
+  # CSP ชุดย่อยที่บังคับใช้แล้ว (ไม่กระทบการทำงานของหน้าเว็บ: ไม่มี plugin/iframe/base tag ใดถูกใช้)
+  Content-Security-Policy: object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   # CSP เริ่มแบบ Report-Only: ไม่บล็อกอะไร แต่ Console ของเบราว์เซอร์จะฟ้องว่ามีอะไรที่จะถูกบล็อก
   # ทดสอบทุกหน้า (Login, เบิก, PDF, Excel, สแกนบาร์โค้ด, ลายเซ็น, LINE) แล้วไม่มี violation
   # จึงเปลี่ยนชื่อ header เป็น Content-Security-Policy เพื่อบังคับใช้จริง

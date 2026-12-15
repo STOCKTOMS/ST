@@ -47,7 +47,6 @@ function pageHtml({ title, docNo, docLabel, subtitle, fields = [], bodyHtml = ''
 
 /* ---------- แบบคลาสสิกเป็นทางการ: ใช้กับ PDF ทุกเมนู (ใบเบิก/ใบคืน/สต็อคการ์ด/สินค้าใกล้หมด/รายงาน) ---------- */
 const CLASSIC_STYLE = () => `
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
   @font-face { font-family: 'Noto Sans Thai'; font-weight: 100 900; font-style: normal; font-display: block;
     src: url('${typeof window !== 'undefined' ? window.location.origin : ''}/fonts/NotoSansThai.ttf') format('truetype'); }
   @page { size: A4; margin: 12mm 12mm 16mm; @bottom-right { content: "หน้า " counter(page) " / " counter(pages); font-size: 9px; color: #64748b; } }

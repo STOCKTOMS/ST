@@ -1,6 +1,6 @@
 # สิ่งที่ยังขาด / ควรทำต่อ
 
-อัปเดต 7 ธ.ค. 2026 รายการที่แก้แล้วดู [changelog.md](changelog.md)
+อัปเดต 15 ธ.ค. 2026 รายการที่แก้แล้วดู [changelog.md](changelog.md)
 
 ## 1. ต้องหามาใส่ใน repo (ไม่อยู่ในชุดไฟล์ที่ได้รับ)
 ถ้าฐานข้อมูลหรือฟังก์ชันบน Supabase เสียหาย จะสร้างกลับจาก repo นี้ไม่ได้ จนกว่าจะส่งออกมาเก็บ
@@ -9,24 +9,25 @@
 - **Edge Functions:** `push-send`, `approval-reminder`, `weekly-summary`, `_shared/stock-query.ts` ยังไม่อยู่ใน repo (`supabase functions download <ชื่อ>`)
   ใน repo มี 8 ตัว: `login-with-username`, `invite-employee`, `admin-manage-user`, `admin-delete-user`, `line-push`, `line-digest`, `line-webhook`, `ai-parse-request` (เพิ่ม REV.14 ต้อง deploy และตั้ง `ANTHROPIC_API_KEY` ดู [setup/ai-draft.md](setup/ai-draft.md))
   ส่งออก schema ได้ด้วย `npm run db:schema` (ต้องมี `SUPABASE_DB_URL`) แล้ว commit `supabase/schema.sql`
-- migration `20261109_receive_details_minmax.sql` (`record_receive_details`) ควรเพิ่ม `REVOKE ALL ON FUNCTION ... FROM PUBLIC, anon;` ก่อน `GRANT EXECUTE ... TO authenticated;`
+- ~~migration `20261109_receive_details_minmax.sql` (`record_receive_details`) ควรเพิ่ม REVOKE~~ แก้แล้ว 15 ธ.ค. 2026 ด้วย `20261229_revoke_record_receive_details.sql` (รันใน Supabase SQL Editor ครั้งเดียว รันซ้ำได้ ข้ามเองถ้าไม่มีฟังก์ชันนี้)
+- **สิทธิ์ฝั่งเบราว์เซอร์ไม่ใช่การป้องกัน:** `App.jsx` ซ่อนเมนูตาม role (admin / store_head / approver) เท่านั้น ต้องตรวจจากไฟล์ schema ที่ส่งออกว่า RLS และ RPC สำคัญ (อนุมัติ, จ่ายของ, ปรับสต็อก, ลายเซ็น, จัดการผู้ใช้) ตรวจ role ด้วย `auth.uid()` ฝั่งฐานข้อมูลเองทุกตัว
 
 ## 2. ยังไม่ได้ตรวจ
-- ตรวจล่าสุด 10 ธ.ค. 2026: `npm install --legacy-peer-deps` + `npm run check` (lint + build) + `npm test` (25 tests) **ผ่านทั้งหมด**
+- ตรวจล่าสุด 15 ธ.ค. 2026: `npm install` + `npm run lint` + `npm test` (107 tests) + `npm run build` + `npm audit --omit=dev --audit-level=high` **ผ่านทั้งหมด**
   14 ธ.ค. 2026: เพิ่ม `package-lock.json` และ `.npmrc` (`legacy-peer-deps=true`) แล้ว `npm install` / `npm ci` ใช้ได้ปกติ ตรวจ `npm ci` บนโฟลเดอร์ว่างผ่าน ถ้าเปลี่ยน dependency ให้รัน `npm install` แล้ว commit lockfile ใหม่
   **รัน `npm run check` ก่อน deploy ทุกครั้ง**
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
 
 ## 3. ความปลอดภัย
 - `AiDraftBox` พร้อม Edge Function `ai-parse-request` และตัวช่วย `aiDraft.js` เตรียมไว้แล้ว (REV.14) แต่ถอดออกจากหน้าสร้างใบเบิก ไม่แสดงบนหน้าเว็บ ถ้าจะเปิดใช้ ให้ deploy ฟังก์ชัน ทดสอบเรียก Anthropic API จริง แล้ว import `AiDraftBox` กับ `mergeDraftItems` กลับเข้า `CreateStockRequestPage.jsx`
-- `npm audit --omit=dev` พบช่องโหว่ระดับ high 2 รายการ มาจาก `exceljs` → `unzipper` (Zip Slip ตอนแตกไฟล์ zip) ระบบนี้ใช้ exceljs เขียนไฟล์ .xlsx เท่านั้น ไม่ได้อ่าน/แตก zip จากผู้ใช้ จึงเสี่ยงต่ำ แต่ขั้นตอน `npm audit` ใน CI จะไม่ผ่านจนกว่า exceljs จะออกรุ่นแก้ (หรือปรับ CI ให้ยอมรับรายการนี้)
+- `npm audit`: ช่องโหว่ระดับ high จาก `exceljs` → `unzipper` **แก้แล้ว 15 ธ.ค. 2026** ด้วย `overrides` ให้ใช้ `unzipper ^0.12.5` (ทดสอบเขียน/อ่านไฟล์ .xlsx ผ่าน) CI (`--audit-level=high`) จึงผ่าน เหลือระดับ moderate 5 รายการ (`glob` ในโซ่ `archiver`) เป็นช่องโหว่ของ CLI ที่ระบบนี้ไม่เรียกใช้ รอ exceljs ออกรุ่นใหม่ ตรวจซ้ำเป็นระยะ
 - `login-with-username` เปิดโดยไม่ตรวจ JWT (จำเป็นเพราะยังไม่ได้ Login) และตั้ง CORS เป็น `*` **จำกัดจำนวนครั้งที่ลองรหัสผิดแล้ว (7 ธ.ค. 2026)** ต้องรัน `20261113_security_hardening.sql` ก่อน ไม่งั้นระบบจะปล่อยผ่านโดยไม่จำกัด
   ข้อแลกเปลี่ยน: ผู้ไม่หวังดีที่ลองผิดต่อเนื่องอาจทำให้ username นั้นถูกล็อก 15 นาทีได้
 - Edge Functions ล็อก import เป็น `npm:@supabase/supabase-js@2.118.0` แล้ว ตรวจให้ตรงกับ `package.json` และอัปเดตเมื่ออัปเกรด
 - `must_change_password` บังคับฝั่งหน้าเว็บเท่านั้น (ผู้ใช้ที่ไม่ผ่านหน้าเว็บ เช่น เรียก API ตรงด้วย token ของตัวเอง ยังใช้งานได้ก่อนเปลี่ยนรหัส) ถ้าต้องบังคับที่ฝั่งฐานข้อมูล ต้องเพิ่มเงื่อนไขใน RLS/RPC ซึ่งต้องดู schema จริงก่อน
 - ตัวนับรหัสผูกบัญชี LINE ใน `line-webhook` **ย้ายไปเก็บในตาราง `line_link_failures` แล้ว (7 ธ.ค. 2026)** ต้องรัน `20261114_line_link_failures.sql` ก่อน ไม่งั้นจะถอยไปใช้ตัวนับในหน่วยความจำ
 - CORS ของ Edge Functions (`login-with-username`, `admin-manage-user`, `admin-delete-user`, `invite-employee`) จำกัดโดเมนได้ด้วย secret `ALLOWED_ORIGIN` (ค่าเดียว เช่น `https://toms-stock.xxx.workers.dev`) ถ้าไม่ตั้งจะเป็น `*` เหมือนเดิม
-- `public/_headers` เพิ่ม security headers แล้ว ส่วน CSP เป็นแบบ Report-Only ให้ทดสอบทุกหน้าแล้วเปลี่ยนเป็น `Content-Security-Policy` เพื่อบังคับใช้
+- `public/_headers` เพิ่ม security headers แล้ว CSP ชุดย่อย (`object-src`, `base-uri`, `form-action`, `frame-ancestors`) **บังคับใช้แล้ว** ส่วนชุดเต็ม (`default-src 'self'` ฯลฯ) ยังเป็น Report-Only ตรวจโค้ดแล้วไม่มี inline script/eval และเอา `@import` Google Fonts ใน PDF ออกแล้ว (ฟอนต์ใช้ `/fonts/` ในเว็บเอง) แต่ต้องเปิดดู Console ทุกหน้าบนเบราว์เซอร์จริงก่อนเปลี่ยนเป็นบังคับเต็ม
 - ไม่พบ key หรือ secret ฝังในไฟล์ใดของ repo แต่ถ้าเคยส่งไฟล์ `.env` จริงให้ผู้อื่น ให้ตรวจว่า key ที่ใช้เป็น publishable key เท่านั้น
 - ชื่อพนักงานจริงอยู่ใน `private/` (ไม่ขึ้น git) อย่าย้ายกลับมา
 
@@ -36,7 +37,7 @@
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:
-- แยกไฟล์ใหญ่: `App.jsx` (~3,200 บรรทัด), `App.css` (~3,900), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
+- แยกไฟล์ใหญ่: `App.jsx` (~3,380 บรรทัด), `App.css` (~3,900), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
 - จัดกลุ่มเมนูใน `App.jsx`: ภาพรวม / งานเบิก–คืน / คลังสินค้า / อนุมัติและจ่ายของ / รายงานและส่งออก / ตั้งค่าระบบ
 - ล้าง `employee_code` ที่ยังค้างใน `App.jsx`, `pages/AdminUsers.jsx`, `pages/ChainOfCommandPage.jsx` (ตัวนำเข้า CSV ยังใช้เป็นรหัสภายในทางเทคนิค ต้องแก้พร้อม Edge Function `invite-employee` และ migration)
 

@@ -10,4 +10,6 @@
 
 **เพิ่ม 14 ธ.ค. 2026:** `20261227_stock_alert_summary.sql` (ฟังก์ชัน `get_stock_alert_summary` นับสินค้าหมดสต็อกฝั่งฐานข้อมูล) ไม่บังคับ — ถ้ายังไม่รัน หน้าเว็บใช้วิธีเดิม แต่การรันจะทำให้ Dashboard และป้ายเมนูโหลดเร็วขึ้นมาก ใช้เฉพาะคอลัมน์ที่โค้ดหน้าเว็บอ้างถึงอยู่แล้ว (`parts`: id, part_code, part_name, unit, min_stock, is_active, "ประเภทหลัก"; `stock_balances`: part_id, quantity_on_hand) ทดสอบบน Staging ก่อนรันจริง
 
+**เพิ่ม 15 ธ.ค. 2026:** `20261229_revoke_record_receive_details.sql` (ถอนสิทธิ์ `anon`/`PUBLIC` ของ `record_receive_details` ทุก overload แล้วให้เฉพาะ `authenticated` ไม่เดาชื่อตาราง ข้ามเองถ้าไม่มีฟังก์ชัน รันซ้ำได้) ควรรัน
+
 **เพิ่ม 15 ธ.ค. 2026:** `20261228_performance_indexes.sql` (ดัชนีเร่งคิวรีของ `stock_balances`, `stock_transactions`, `stock_requests`, `stock_return_requests`, `parts`, `user_notifications`) ไม่บังคับ ไม่เปลี่ยนข้อมูลหรือพฤติกรรมของระบบ — สคริปต์ตรวจก่อนว่าตารางและคอลัมน์มีอยู่จริงจึงสร้าง ถ้าไม่มีจะข้ามพร้อมข้อความ NOTICE และใช้ `create index if not exists` จึงรันซ้ำได้ ดูใน Supabase > Advisors > Performance ก่อนว่ามีดัชนีเหล่านี้อยู่แล้วหรือไม่ และรันนอกเวลาทำงานถ้าตารางใหญ่
