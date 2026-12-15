@@ -1,5 +1,4 @@
 import { getCategoryCode } from './parts.js';
-import { PART_SEARCH_ALIASES } from './partSearchAliases.js';
 
 // คำแปลชื่อเรียกภาษาไทยที่ใช้แสดงประกอบชื่อสินค้าเมื่อชื่อเป็นภาษาอังกฤษ
 // เพิ่มคำได้โดยคงรูปแบบ key เป็นคำภาษาอังกฤษตัวพิมพ์เล็ก
@@ -38,12 +37,42 @@ export function thaiPartName(partName) {
   return translated.join(' / ');
 }
 
-const haystackCache = new WeakMap();
+// ตารางชื่อพ้อง (partSearchAliases.js ~53 KB) โหลดแยกหลังหน้าแรกแสดงแล้ว เพื่อให้เปิดแอปเร็วขึ้น
+// ก่อนโหลดเสร็จ ค้นหาได้ตามปกติ (รหัส/ชื่อ/ชื่อไทย/ประเภท) พอโหลดเสร็จจะรวมชื่อพ้องให้อัตโนมัติ
+let aliases = {};
+let aliasVersion = 0;
+let aliasPromise = null;
+const aliasListeners = new Set();
+
+export function loadPartSearchAliases() {
+  if (!aliasPromise) {
+    aliasPromise = import('./partSearchAliases.js')
+      .then((mod) => {
+        aliases = mod.PART_SEARCH_ALIASES || {};
+        haystackCache = new WeakMap(); // ล้างข้อความค้นที่เคยคำนวณไว้ (ยังไม่มีชื่อพ้อง)
+        aliasVersion += 1;
+        aliasListeners.forEach((listener) => listener());
+      })
+      .catch(() => {
+        aliasPromise = null; // โหลดไม่สำเร็จ → ลองใหม่ได้ครั้งหน้า ค้นหาแบบไม่มีชื่อพ้องไปก่อน
+      });
+  }
+  return aliasPromise;
+}
+
+/** ใช้กับ useSyncExternalStore เพื่อให้หน้าจอคำนวณผลค้นหาใหม่เมื่อชื่อพ้องโหลดเสร็จ */
+export function subscribePartSearch(listener) {
+  aliasListeners.add(listener);
+  return () => aliasListeners.delete(listener);
+}
+export const getPartSearchVersion = () => aliasVersion;
+
+let haystackCache = new WeakMap();
 function haystack(part) {
   if (!part || typeof part !== 'object') return '';
   let value = haystackCache.get(part);
   if (value === undefined) {
-    const alias = PART_SEARCH_ALIASES[String(part.part_code ?? '').trim()] ?? '';
+    const alias = aliases[String(part.part_code ?? '').trim()] ?? '';
     value = normalize([
       part.part_code,
       part.part_name,

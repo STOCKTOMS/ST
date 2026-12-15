@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
-import { exportRowsToXlsx, readXlsxRows } from '../../lib/export/excel.js';
+import { exportRowsToXlsx, readXlsxRows, prefetchExcelLib } from '../../lib/export/excel.js';
 import { notify } from '../../lib/core/toast.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
@@ -26,6 +26,10 @@ export default function ExcelPage({ canReset = false }) {
   const [warehouses, setWarehouses] = useState(null);
   const [whId, setWhId] = useState('');
   const [resetWh, setResetWh] = useState('');
+
+  useEffect(() => {
+    prefetchExcelLib(); // โหลดไลบรารี Excel ล่วงหน้าตอนว่าง ให้กดครั้งแรกไม่ต้องรอ
+  }, []);
 
   useEffect(() => {
     if (!canReset || warehouses) return;

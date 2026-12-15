@@ -67,3 +67,16 @@ export async function readXlsxRows(file) {
   });
   return rows;
 }
+
+// โหลดไลบรารี Excel ล่วงหน้าตอนเบราว์เซอร์ว่าง (หน้าที่มีปุ่มส่งออก/นำเข้า Excel เรียกใช้) กดครั้งแรกจะไม่ต้องรอ
+// ข้ามเมื่อเปิดโหมดประหยัดข้อมูลหรือเน็ตช้า
+let excelPrefetched = false;
+export function prefetchExcelLib() {
+  if (excelPrefetched || typeof window === 'undefined') return;
+  const conn = navigator.connection;
+  if (conn?.saveData || ['slow-2g', '2g', '3g'].includes(conn?.effectiveType)) return;
+  excelPrefetched = true;
+  const go = () => import('exceljs').catch(() => { excelPrefetched = false; });
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(go, { timeout: 8000 });
+  else setTimeout(go, 3000);
+}

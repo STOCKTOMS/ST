@@ -63,3 +63,18 @@ describe('matchParts', () => {
     expect(matchParts(null, 'bolt')).toEqual([]);
   });
 });
+
+describe('loadPartSearchAliases', () => {
+  it('โหลดชื่อพ้องแบบแยกไฟล์ แล้วแจ้งผู้ฟังและเพิ่มเลขเวอร์ชัน', async () => {
+    const { loadPartSearchAliases, subscribePartSearch, getPartSearchVersion } = await import('./partSearch.js');
+    const before = getPartSearchVersion();
+    let notified = 0;
+    const off = subscribePartSearch(() => { notified += 1; });
+    await loadPartSearchAliases();
+    await loadPartSearchAliases(); // เรียกซ้ำไม่โหลดซ้ำ
+    off();
+    expect(getPartSearchVersion()).toBe(before + 1);
+    expect(notified).toBe(1);
+    expect(matchesPart(parts[0], 'bearing')).toBe(true); // ค้นหาปกติยังใช้ได้
+  });
+});

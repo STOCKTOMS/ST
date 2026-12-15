@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { supabase } from './lib/core/supabase.js';
 import SetPassword from './pages/auth/SetPassword.jsx';
 import './styles/app.css';
@@ -12,7 +12,7 @@ import { LoginPage } from './pages/auth/LoginForm.jsx';
 import useDashboardCounts from './hooks/useDashboardCounts.js';
 import useSidebarBadges from './hooks/useSidebarBadges.js';
 import { loadAllActiveParts, getCategoryCode } from './lib/stock/parts.js';
-import { matchesPart } from './lib/stock/partSearch.js';
+import { matchesPart, loadPartSearchAliases, subscribePartSearch, getPartSearchVersion } from './lib/stock/partSearch.js';
 import PartSearchBox from './components/stock/PartSearchBox.jsx';
 import { usePartStock } from './components/stock/PartStockInfo.jsx';
 import { installActivityTracking, setActivityListener } from './lib/core/activityLog.js';
@@ -320,13 +320,10 @@ function MainApp() {
   const [returnFocus, setReturnFocus] = useState(null);
 
   // รายการสินค้า
-  const [parts, setParts] = useState([]);
   const [allActiveParts, setAllActiveParts] = useState([]);
   const [partsLoading, setPartsLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
-  const { stockMap, stockError } = usePartStock(parts);
 
     // ประเภทหลักและตัวเลือกสินค้า
   const [categories, setCategories] = useState([]);
@@ -958,104 +955,78 @@ function MainApp() {
   }, [user, selectedCategory, allActiveParts, selectedPartId]);
 
   // --------------------------------------------------
-  // 5. โหลดและกรองรายการสินค้าในหน้ารายการสินค้า
+  // 5. กรองรายการสินค้าในหน้ารายการสินค้า
+  //    ใช้ useMemo คำนวณจากรายการที่โหลดไว้แล้ว (ไม่ผ่าน effect + state หลายตัว) และใช้ useDeferredValue
+  //    ให้ช่องพิมพ์ตอบสนองทันที ส่วนการกรองรายการหลายพันชิ้นทำทีหลังเมื่อว่าง
   // --------------------------------------------------
+  // ชื่อพ้องโหลดแยกหลังเปิดแอป: พอโหลดเสร็จให้คำนวณผลค้นหาใหม่
+  const aliasVersion = useSyncExternalStore(subscribePartSearch, getPartSearchVersion);
   useEffect(() => {
-    if (!user || activePage !== 'parts') {
+    loadPartSearchAliases();
+  }, []);
+
+  const deferredSearch = useDeferredValue(search);
+
+  // เผื่อกรณีรายการสินค้ายังไม่ถูกโหลด (ปกติโหลดพร้อมประเภทหลักในข้อ 4 แล้ว)
+  useEffect(() => {
+    if (!user || activePage !== 'parts' || allActiveParts.length > 0) {
       setPartsLoading(false);
-      return;
+      return undefined;
     }
 
     let active = true;
-
-    async function loadParts() {
-      setPartsLoading(true);
-      setError('');
-
-      try {
-        let data = allActiveParts;
-
-        if (data.length === 0) {
-          data = await loadAllActiveParts();
-
-          if (!active) return;
-
-          setAllActiveParts(data);
-        }
-
-        let filtered = data;
-
-        if (selectedCategory) {
-          const categoryCode = String(selectedCategory).trim();
-
-          filtered = filtered.filter(
-            (part) => getCategoryCode(part) === categoryCode
-          );
-        }
-
-        if (selectedPartId) {
-          filtered = filtered.filter(
-            (part) => part.id === selectedPartId
-          );
-        }
-
-        // ค้นหาแบบเดียวกับเมนูสร้างใบเบิก: พิมพ์หลายคำได้ ค้นได้ทั้งรหัส/ชื่อ/ชื่อไทย/ประเภทหลัก
-        if (search.trim()) {
-          filtered = filtered.filter((part) => matchesPart(part, search));
-        }
-
+    setPartsLoading(true);
+    setError('');
+    loadAllActiveParts()
+      .then((data) => {
+        if (active) setAllActiveParts(data);
+      })
+      .catch((err) => {
         if (!active) return;
-
-        setTotalCount(filtered.length);
-
-        const maxPage = Math.max(
-          0,
-          Math.ceil(filtered.length / PAGE_SIZE) - 1
-        );
-
-        const safePage = Math.min(page, maxPage);
-
-        if (safePage !== page) {
-          setPage(safePage);
-        }
-
-        setParts(
-          filtered.slice(
-            safePage * PAGE_SIZE,
-            (safePage + 1) * PAGE_SIZE
-          )
-        );
-      } catch (err) {
-        if (!active) return;
-
         console.error('Load parts error:', err);
-        setError(
-          `โหลดรายการสินค้าไม่สำเร็จ: ${
-            err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS'
-          }`
-        );
-        setParts([]);
-        setTotalCount(0);
-      } finally {
+        setError(`โหลดรายการสินค้าไม่สำเร็จ: ${err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS'}`);
+      })
+      .finally(() => {
         if (active) setPartsLoading(false);
-      }
-    }
-
-    loadParts();
+      });
 
     return () => {
       active = false;
     };
-  }, [
-    user,
-    activePage,
-    search,
-    page,
-    reloadKey,
-    selectedCategory,
-    selectedPartId,
-    allActiveParts,
-  ]);
+  }, [user, activePage, reloadKey, allActiveParts.length]);
+
+  const filteredParts = useMemo(() => {
+    let filtered = allActiveParts;
+    if (selectedCategory) {
+      const categoryCode = String(selectedCategory).trim();
+      filtered = filtered.filter((part) => getCategoryCode(part) === categoryCode);
+    }
+    if (selectedPartId) {
+      filtered = filtered.filter((part) => part.id === selectedPartId);
+    }
+    // ค้นหาแบบเดียวกับเมนูสร้างใบเบิก: พิมพ์หลายคำได้ ค้นได้ทั้งรหัส/ชื่อ/ชื่อไทย/ประเภทหลัก
+    if (deferredSearch.trim()) {
+      filtered = filtered.filter((part) => matchesPart(part, deferredSearch));
+    }
+    return filtered;
+    // aliasVersion: ผลค้นหาต้องคำนวณใหม่เมื่อชื่อพ้องโหลดเสร็จ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allActiveParts, selectedCategory, selectedPartId, deferredSearch, aliasVersion]);
+
+  const totalCount = filteredParts.length;
+  const maxPartsPage = Math.max(0, Math.ceil(totalCount / PAGE_SIZE) - 1);
+  const safePartsPage = Math.min(page, maxPartsPage);
+  const parts = useMemo(
+    () => filteredParts.slice(safePartsPage * PAGE_SIZE, (safePartsPage + 1) * PAGE_SIZE),
+    [filteredParts, safePartsPage]
+  );
+
+  useEffect(() => {
+    if (safePartsPage !== page) setPage(safePartsPage);
+  }, [safePartsPage, page]);
+
+  // ยอดคงเหลือของสินค้าที่แสดงในหน้านี้ (ต้องอยู่หลังตัวแปร parts)
+  const { stockMap, stockError } = usePartStock(parts);
 
   // --------------------------------------------------
   // 6. โหลดข้อมูล Dashboard (แยกไปอยู่ใน hooks/useDashboardCounts.js)

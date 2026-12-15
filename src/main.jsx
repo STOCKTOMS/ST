@@ -1,8 +1,10 @@
+import './lib/core/envGuard.js';
 import { Component, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './styles/index.css';
 import ToastHost from './components/common/ToastHost.jsx';
+import App from './App.jsx';
 
 const boxStyle = {
   maxWidth: 820,
@@ -63,23 +65,15 @@ class ErrorBoundary extends Component {
 }
 
 const root = createRoot(document.getElementById('root'));
-// โหลด App แบบ dynamic เพื่อให้เห็นข้อความ error กรณีไฟล์หาย/ชื่อ import ไม่ตรง
-import('./App.jsx')
-  .then(({ default: App }) => {
-    // โหลด push.js (ซึ่งพึ่ง supabase) หลัง App เพื่อไม่ให้ error ตอนโหลดทำให้หน้าขาว
-    import('./lib/notify/push.js').then((m) => m.registerServiceWorker()).catch(() => {});
-    root.render(
-      <StrictMode>
-        <ErrorBoundary>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-          <ToastHost />
-        </ErrorBoundary>
-      </StrictMode>
-    );
-  })
-  .catch((error) => {
-    console.error('Failed to load App:', error);
-    root.render(<ErrorView title="โหลดแอปไม่สำเร็จ (ไฟล์ขาดหายหรือ import ไม่ถูกต้อง)" error={error} />);
-  });
+root.render(
+  <StrictMode>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+      <ToastHost />
+    </ErrorBoundary>
+  </StrictMode>
+);
+// ลงทะเบียน service worker หลังแสดงหน้าแล้ว (ไม่ให้ error ตรงนี้ทำให้หน้าขาว)
+import('./lib/notify/push.js').then((m) => m.registerServiceWorker()).catch(() => {});

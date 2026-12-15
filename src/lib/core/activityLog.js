@@ -140,10 +140,10 @@ function emit(message, category) {
   listener({ message, category });
 }
 
-async function fetchOne(table, column, value) {
+async function fetchOne(table, column, value, columns = '*') {
   if (!rawFrom || value === undefined || value === null || value === '') return null;
   try {
-    const { data } = await rawFrom(table).select('*').eq(column, value).limit(1);
+    const { data } = await rawFrom(table).select(columns).eq(column, value).limit(1);
     return Array.isArray(data) ? data[0] ?? null : data ?? null;
   } catch {
     return null;
@@ -166,13 +166,24 @@ async function fetchByFilters(table, filters) {
   }
 }
 
+// เลขที่ใบเบิกไม่เปลี่ยนหลังสร้าง จึงจำไว้ได้ (หนึ่งการกระทำมักถามเลขเดียวกันหลายครั้ง) และดึงเฉพาะคอลัมน์ที่ใช้
+const requestNoCache = new Map();
+const REQUEST_NO_CACHE_MAX = 200;
+
 async function requestNoById(id) {
-  const row = await fetchOne('stock_requests', 'id', id);
-  return row?.request_no || '';
+  const key = String(id ?? '');
+  if (requestNoCache.has(key)) return requestNoCache.get(key);
+  const row = await fetchOne('stock_requests', 'id', id, 'request_no');
+  const no = row?.request_no || '';
+  if (no && key) {
+    if (requestNoCache.size >= REQUEST_NO_CACHE_MAX) requestNoCache.delete(requestNoCache.keys().next().value);
+    requestNoCache.set(key, no);
+  }
+  return no;
 }
 
 async function userNameById(userId) {
-  const row = await fetchOne('profiles', 'user_id', userId);
+  const row = await fetchOne('profiles', 'user_id', userId, 'full_name');
   if (!row) return '';
   return fmt.quoted(row.full_name);
 }
