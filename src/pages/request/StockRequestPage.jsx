@@ -133,7 +133,7 @@ const RETURN_STAGES = [
 
 const LIST_PAGE_SIZE = 50;
 
-export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false, restrictReturnsToMine = false }) {
+export default function StockRequestPage({ showReturnHistory = true, currentUserId = '', focusId = '', canGrantSpecial = false, restrictReturnsToMine = false, onCopyRequest }) {
   useEffect(() => {
     prefetchPdfExport(); // โหลดตัวส่งออก PDF ล่วงหน้าตอนว่าง ให้กดครั้งแรกไม่ต้องรอ
   }, []);
@@ -1203,6 +1203,17 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
           >
             <Icon name="download" size={16} /> ดาวน์โหลด Excel
           </button>
+          {onCopyRequest && currentUserId && selectedRequest.requester_id === currentUserId && selectedRequest.status !== 'draft' && (
+            <button
+              type="button"
+              className="refresh-button"
+              style={{ marginLeft: 8 }}
+              onClick={() => onCopyRequest(selectedRequest.id)}
+              title="สร้างใบเบิกใหม่โดยคัดลอกงานและรายการสินค้าจากใบนี้"
+            >
+              <Icon name="repeat" size={16} /> เบิกซ้ำ
+            </button>
+          )}
         </div>
 
         <RequestOwnerActions

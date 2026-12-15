@@ -1,5 +1,6 @@
 import Icon from '../../components/common/Icon.jsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/core/supabase.js';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
 import { thaiPartName, matchesPart } from '../../lib/stock/partSearch.js';
@@ -86,6 +87,69 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
+
+  // เบิกซ้ำ: เปิดจากหน้าประวัติด้วย /request-create?copy=<id ใบเดิม> แล้วเติมงาน+รายการสินค้าจากใบเดิมให้ตรวจแก้ก่อนส่ง
+  const navigate = useNavigate();
+  const copyId = new URLSearchParams(window.location.search).get('copy');
+  const copiedRef = useRef('');
+  useEffect(() => {
+    if (initLoading || !copyId || !parts.length || copiedRef.current === copyId) return undefined;
+    copiedRef.current = copyId;
+    let active = true;
+    (async () => {
+      try {
+        const [headerResult, itemsResult] = await Promise.all([
+          supabase.from('stock_requests').select('*').eq('id', copyId).maybeSingle(),
+          supabase
+            .from('stock_request_items')
+            .select('part_id, quantity_requested, note')
+            .eq('request_id', copyId)
+            .order('created_at', { ascending: true }),
+        ]);
+        if (headerResult.error) throw headerResult.error;
+        if (itemsResult.error) throw itemsResult.error;
+        if (!active) return;
+        const header = headerResult.data;
+        const byId = new Map(parts.map((part) => [part.id, part]));
+        const merged = new Map(); // สินค้าเดียวกันซ้ำในใบเดิม → รวมจำนวน (ฟอร์มนี้ 1 สินค้าต่อ 1 แถว)
+        let skipped = 0;
+        for (const row of itemsResult.data ?? []) {
+          const part = byId.get(row.part_id);
+          if (!part) {
+            skipped += 1; // สินค้าที่เลิกใช้/ไม่มีสิทธิ์เห็นแล้ว
+            continue;
+          }
+          const quantity = Number(row.quantity_requested) || 0;
+          const current = merged.get(part.id);
+          if (current) current.quantity = String(Math.round((Number(current.quantity) + quantity) * 100) / 100);
+          else merged.set(part.id, { part, description: part.part_name || '', extra: '', quantity: String(quantity), note: row.note || '' });
+        }
+        if (!merged.size) {
+          setPageError('ไม่พบรายการสินค้าที่คัดลอกได้จากใบเดิม');
+          return;
+        }
+        if (header) {
+          setJobName(header.job_name || '');
+          setJobNo(header.job_no || '');
+          setCustomerName(header.customer_name || '');
+          setOtherReason(header.other_reason || '');
+        }
+        setItems([...merged.values()]);
+        setPageMessage(
+          `คัดลอก ${merged.size} รายการจากใบเบิก ${header?.request_no || ''} แล้ว กรุณาตรวจชื่องานและจำนวนก่อนส่ง` +
+            (skipped ? ` (ข้าม ${skipped} รายการที่ไม่มีในรายการสินค้าที่ใช้งานอยู่)` : '')
+        );
+      } catch (error) {
+        console.error('Copy request error:', error);
+        if (active) setPageError(`คัดลอกใบเบิกไม่สำเร็จ: ${errorText(error)}`);
+      } finally {
+        if (active) navigate('/request-create', { replace: true }); // ล้างพารามิเตอร์ กันคัดลอกซ้ำเมื่อรีเฟรช
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [initLoading, copyId, parts, navigate]);
 
   useEffect(() => {
     let active = true;

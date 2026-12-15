@@ -3,7 +3,10 @@ import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { matchesPart } from '../../lib/stock/partSearch.js';
-import { loadUsageSince, summarizeUsage, reorderPoint, suggestedQty, daysLeft, forecastText } from '../../lib/stock/forecast.js';
+import {
+  loadUsageSince, summarizeUsageRobust, backtestForecast, detectUnusualUsage,
+  reorderPoint, suggestedQty, daysLeft, forecastText,
+} from '../../lib/stock/forecast.js';
 import { notify } from '../../lib/core/toast.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
@@ -40,6 +43,8 @@ export default function ForecastPage({ openPage }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [windowDays, setWindowDays] = useState(60);
+  // robust = ตัดงานใหญ่ครั้งเดียวที่สูงผิดปกติออกและถ่วงน้ำหนักช่วงล่าสุด (แนะนำ) / plain = เฉลี่ยเรียบทั้งช่วงแบบเดิม
+  const [method, setMethod] = useState('robust');
   const [leadTime, setLeadTime] = useState(7);
   const [safety, setSafety] = useState(7);
   const [cover, setCover] = useState(30);
@@ -75,23 +80,37 @@ export default function ForecastPage({ openPage }) {
 
   const rows = useMemo(() => {
     const cutoff = loadedAt - windowDays * 86400000;
-    const usage = summarizeUsage(usageRows.filter((r) => new Date(r.created_at).getTime() >= cutoff), windowDays);
+    const usage = summarizeUsageRobust(usageRows.filter((r) => new Date(r.created_at).getTime() >= cutoff), windowDays, loadedAt);
     return parts.map((p) => {
       const bal = balances.get(p.id) || { onHand: 0, reserved: 0 };
       const u = usage.get(p.id);
-      const avgDaily = u?.avgDaily || 0;
+      const avgDaily = (method === 'robust' ? u?.avgDaily : u?.plainAvgDaily) || 0;
       const rop = reorderPoint({ avgDaily, minStock: p.min_stock, leadTimeDays: leadTime, safetyDays: safety });
       const available = bal.onHand - bal.reserved;
       const need = rop > 0 && available <= rop;
       return {
         id: p.id, part_code: p.part_code, part_name: p.part_name, unit: p.unit, category: getCategoryCode(p),
         onHand: bal.onHand, reserved: bal.reserved, available, avgDaily, rop, need,
+        spike: Boolean(u?.spike), confidence: u?.confidence || null,
         left: daysLeft(available, avgDaily),
         qty: need ? Math.max(1, suggestedQty({ avgDaily, onHand: available, rop, coverDays: cover })) : 0,
         text: forecastText(available, avgDaily, p.unit || ''),
       };
     });
-  }, [parts, balances, usageRows, windowDays, leadTime, safety, cover, loadedAt]);
+  }, [parts, balances, usageRows, windowDays, leadTime, safety, cover, loadedAt, method]);
+
+  // ทดสอบย้อนหลังกับข้อมูลจริงของคุณ (ต้องดูย้อนหลังตั้งแต่ 60 วัน): วิธีใหม่ vs เฉลี่ยเรียบเดิม
+  const backtest = useMemo(() => backtestForecast(usageRows, windowDays, { now: loadedAt }), [usageRows, windowDays, loadedAt]);
+
+  // สินค้าที่ 7 วันล่าสุดถูกเบิกสูงผิดปกติเมื่อเทียบกับรายสัปดาห์ก่อนหน้า
+  const unusual = useMemo(() => {
+    const byId = new Map(parts.map((p) => [p.id, p]));
+    const baselineWeeks = Math.max(3, Math.floor((windowDays - 7) / 7));
+    return detectUnusualUsage(usageRows, { now: loadedAt, baselineWeeks })
+      .map((u) => ({ ...u, part: byId.get(u.part_id) }))
+      .filter((u) => u.part)
+      .slice(0, 20);
+  }, [usageRows, parts, windowDays, loadedAt]);
 
   const visible = useMemo(() => {
     return rows
@@ -137,6 +156,12 @@ export default function ForecastPage({ openPage }) {
         .fc-pill { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
         .fc-pill.red { background: #fef2f2; color: #b91c1c; } .fc-pill.amber { background: #fffbeb; color: #92400e; } .fc-pill.green { background: #ecfdf5; color: #047857; } .fc-pill.gray { background: #f1f5f9; color: #475569; }
         .fc-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+        .fc-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #f1f6fb; color: #2f5d8f; font-size: 13px; }
+        .fc-unusual { margin: 0 0 12px; border: 1px solid #fde68a; background: #fffbeb; border-radius: 12px; padding: 8px 12px; }
+        .fc-unusual summary { cursor: pointer; font-weight: 700; color: #92400e; }
+        .fc-unusual ul { list-style: none; margin: 8px 0 2px; padding: 0; display: grid; gap: 6px; }
+        .fc-unusual li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #44403c; }
+        .fc-tag { font-size: 11px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 999px; padding: 0 8px; margin-left: 6px; }
       `}</style>
       <div className="parts-heading">
         <div>
@@ -148,10 +173,38 @@ export default function ForecastPage({ openPage }) {
 
       <div className="fc-controls">
         <label>ดูย้อนหลัง (วัน)<select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value))}>{[30, 60, 90].map((d) => <option key={d} value={d}>{d}</option>)}</select></label>
+        <label>วิธีคำนวณการใช้<select value={method} onChange={(e) => setMethod(e.target.value)}><option value="robust">แนะนำ (ตัดค่าสูงผิดปกติ)</option><option value="plain">เฉลี่ยเรียบแบบเดิม</option></select></label>
         <label>Lead time (วัน)<input type="number" min="0" value={leadTime} onChange={(e) => setLeadTime(Number(e.target.value) || 0)} /></label>
         <label>วันสำรอง<input type="number" min="0" value={safety} onChange={(e) => setSafety(Number(e.target.value) || 0)} /></label>
         <label>สั่งให้พอใช้ (วัน)<input type="number" min="1" value={cover} onChange={(e) => setCover(Number(e.target.value) || 1)} /></label>
       </div>
+
+      {!loading && backtest && (
+        <p className="fc-note">
+          ทดสอบย้อนหลังกับข้อมูลจริง ({backtest.parts.toLocaleString('th-TH')} รายการ): พยากรณ์ 14 วันล่าสุดด้วยข้อมูลก่อนหน้านั้น แล้วเทียบกับที่เบิกจริง —
+          วิธีแนะนำคลาดเคลื่อน {Math.round(backtest.wapeNew * 100)}% เทียบกับเฉลี่ยเรียบเดิม {Math.round(backtest.wapeOld * 100)}%
+          {backtest.improvement > 0.02
+            ? ` (แม่นขึ้น ${Math.round(backtest.improvement * 100)}%)`
+            : backtest.improvement < -0.02
+              ? ' (ช่วงนี้ไม่ดีกว่าเดิม ลองเลือก "เฉลี่ยเรียบแบบเดิม" เทียบดู)'
+              : ' (ใกล้เคียงกัน)'}
+        </p>
+      )}
+
+      {!loading && unusual.length > 0 && (
+        <details className="fc-unusual">
+          <summary>เบิกสูงผิดปกติใน 7 วันล่าสุด ({unusual.length} รายการ)</summary>
+          <ul>
+            {unusual.map((u) => (
+              <li key={u.part_id}>
+                <b>{u.part.part_code}</b> {u.part.part_name}
+                <span>เบิก {fmt(u.recent)} {u.part.unit || ''} (ปกติ ~{fmt(u.weeklyMean)}/สัปดาห์{Number.isFinite(u.ratio) ? ` · ${u.ratio.toLocaleString('th-TH', { maximumFractionDigits: 1 })} เท่า` : ''})</span>
+                <button type="button" className="refresh-button btn-sm" onClick={() => openPage?.('stock-card', u.part_id)}>ดูการ์ด</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <div className="fc-bar">
         <input type="search" className="search-input" style={{ flex: 1, minWidth: 160 }} placeholder="ค้นหารหัสหรือชื่อสินค้า" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -176,7 +229,7 @@ export default function ForecastPage({ openPage }) {
                     <td>{r.part_code}</td><td>{r.part_name}</td>
                     <td className="num"><b>{fmt(r.available)}</b> {r.unit}</td>
                     <td className="num">{fmt(r.avgDaily)}</td>
-                    <td><span className={`fc-pill ${tone}`}>{r.left == null ? 'ไม่มีข้อมูลการใช้' : r.available <= 0 ? 'หมดแล้ว' : `หมดใน ${r.left} วัน`}</span><div style={{ fontSize: 12, color: '#667487' }}>{r.text}</div></td>
+                    <td><span className={`fc-pill ${tone}`}>{r.left == null ? 'ไม่มีข้อมูลการใช้' : r.available <= 0 ? 'หมดแล้ว' : `หมดใน ${r.left} วัน`}</span><div style={{ fontSize: 12, color: '#667487' }}>{r.text}{method === 'robust' && r.spike && <span className="fc-tag" title="มีสัปดาห์ที่เบิกสูงผิดปกติ ระบบตัดส่วนเกินออกก่อนคำนวณ">ตัดค่าสูงผิดปกติ</span>}{r.confidence === 'low' && r.avgDaily > 0 && <span className="fc-tag" title="มีรายการเบิกน้อยกว่า 3 ครั้งในช่วงที่ดู ค่าพยากรณ์ยังไม่แน่นอน">ข้อมูลน้อย</span>}</div></td>
                     <td className="num">{fmt(r.rop)}</td>
                     <td className="num"><b>{r.qty > 0 ? Math.ceil(r.qty).toLocaleString('th-TH') : '-'}</b></td>
                     <td><button className="refresh-button btn-sm" type="button" onClick={() => openPage?.('stock-card', r.id)}>การ์ด</button></td>

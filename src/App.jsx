@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './lib/core/supabase.js';
 import SetPassword from './pages/auth/SetPassword.jsx';
 import './styles/app.css';
@@ -29,6 +29,7 @@ const ApprovalPage = lazyPage(() => import('./pages/approval/ApprovalPage.jsx'))
 const ReturnApprovalPage = lazyPage(() => import('./pages/approval/ReturnApprovalPage.jsx'));
 const StoreIssuePage = lazyPage(() => import('./pages/approval/StoreIssuePage.jsx'));
 const ReturnMaterialPage = lazyPage(() => import('./pages/approval/ReturnMaterialPage.jsx'));
+const CommandPalette = lazyPage(() => import('./components/common/CommandPalette.jsx'));
 const CreateStockRequestPage = lazyPage(() => import('./pages/request/CreateStockRequestPage.jsx'));
 const RequestReturnPage = lazyPage(() => import('./pages/request/RequestReturnPage.jsx'));
 const BlankReturnPage = lazyPage(() => import('./pages/request/BlankReturnPage.jsx'));
@@ -1144,6 +1145,44 @@ function MainApp() {
     }
   }
 
+  // ───── ช่องค้นหารวม (Ctrl+K / ⌘K) ─────
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const canUsePalette = Boolean(user) && !signatureLocked;
+
+  useEffect(() => {
+    if (!canUsePalette) return undefined;
+    const onKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canUsePalette]);
+
+  // เมนูที่ค้นหาได้ = เฉพาะหน้าที่ผู้ใช้คนนี้เข้าได้ (ตรงกับเมนูด้านข้าง)
+  const palettePages = useMemo(() => {
+    const labels = {
+      dashboard: 'หน้าหลัก',
+      parts: 'รายการสินค้า',
+      'admin-users': 'จัดการผู้ใช้และสิทธิ์',
+      'chain-of-command': 'สายบังคับบัญชา',
+      invite: 'เชิญพนักงาน',
+      departments: 'จัดการแผนก',
+      ...PAGE_TITLES,
+    };
+    const staff = isAdmin || isStoreHead;
+    const keys = [
+      'dashboard', 'request-create', 'requests', 'my-drafts', 'parts',
+      ...(isAdmin || isApprover || hasSpecialApproval ? ['approvals', 'return-approvals'] : []),
+      ...(staff ? ['store-issue', 'store-return', 'low-stock', 'stock-card', 'stock-adjust', 'cycle-count', 'forecast', 'reports', 'excel-tools'] : []),
+      'notifications', 'signature', 'line-settings',
+      ...(isAdmin ? ['admin-users', 'chain-of-command', 'invite', 'departments'] : []),
+    ];
+    return keys.map((key) => ({ key, label: labels[key] || key, hint: PAGE_SUBTITLES[key] || '' }));
+  }, [isAdmin, isStoreHead, isApprover, hasSpecialApproval]);
+
   function openPage(pageName, entityId, query) {
     // ยังไม่มีลายเซ็น: ไปได้เฉพาะหน้าจัดการลายเซ็น
     if (signatureLocked && pageName !== 'signature') {
@@ -2240,6 +2279,16 @@ function MainApp() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="notif-button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="ค้นหาทั้งระบบ (Ctrl+K)"
+              title="ค้นหาทั้งระบบ (Ctrl+K)"
+            >
+              <span aria-hidden="true" className="notif-bell"><Icon name="search" size={18} /></span>
+              <span className="notif-label">ค้นหา</span>
+            </button>
             <div className="notif-wrap" ref={notifRef}>
               <button
                 type="button"
@@ -2314,6 +2363,19 @@ function MainApp() {
             </div>
           </div>
         </header>
+
+        {paletteOpen && canUsePalette && (
+          <Suspense fallback={null}>
+            <CommandPalette
+              open
+              pages={palettePages}
+              onClose={() => setPaletteOpen(false)}
+              onOpenPage={(key) => openPage(key)}
+              onOpenPart={(part) => (isAdmin || isStoreHead ? openPage('stock-card', part.id) : openPage('parts'))}
+              onOpenRequest={(request) => openPage('requests', request.id)}
+            />
+          </Suspense>
+        )}
 
         <main className="dashboard">
           <Suspense fallback={<div style={{ padding: 24, color: '#667487' }}>กำลังโหลด...</div>}>
@@ -3055,6 +3117,7 @@ function MainApp() {
       currentUserId={user?.id || ''}
       canGrantSpecial={isAdmin || isStoreHead}
       restrictReturnsToMine={hideStoreCards} // ผู้อนุมัติล้วน เห็นเฉพาะใบคืนของที่เกี่ยวข้องกับตัวเอง
+      onCopyRequest={(requestId) => openPage('request-create', undefined, `copy=${requestId}`)}
     />
   </>
 )}
