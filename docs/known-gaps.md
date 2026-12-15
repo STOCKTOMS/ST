@@ -18,7 +18,7 @@
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
 
 ## 3. ความปลอดภัย
-- `AiDraftBox` ถูกเชื่อมเข้าหน้าสร้างใบเบิกแล้ว (REV.14) แต่ยังไม่ได้ทดสอบเรียก Anthropic API จริง ให้ deploy `ai-parse-request` แล้วทดสอบกับบัญชีทดลองก่อน
+- `AiDraftBox` พร้อม Edge Function `ai-parse-request` และตัวช่วย `aiDraft.js` เตรียมไว้แล้ว (REV.14) แต่ถอดออกจากหน้าสร้างใบเบิก ไม่แสดงบนหน้าเว็บ ถ้าจะเปิดใช้ ให้ deploy ฟังก์ชัน ทดสอบเรียก Anthropic API จริง แล้ว import `AiDraftBox` กับ `mergeDraftItems` กลับเข้า `CreateStockRequestPage.jsx`
 - `npm audit --omit=dev` พบช่องโหว่ระดับ high 2 รายการ มาจาก `exceljs` → `unzipper` (Zip Slip ตอนแตกไฟล์ zip) ระบบนี้ใช้ exceljs เขียนไฟล์ .xlsx เท่านั้น ไม่ได้อ่าน/แตก zip จากผู้ใช้ จึงเสี่ยงต่ำ แต่ขั้นตอน `npm audit` ใน CI จะไม่ผ่านจนกว่า exceljs จะออกรุ่นแก้ (หรือปรับ CI ให้ยอมรับรายการนี้)
 - `login-with-username` เปิดโดยไม่ตรวจ JWT (จำเป็นเพราะยังไม่ได้ Login) และตั้ง CORS เป็น `*` **จำกัดจำนวนครั้งที่ลองรหัสผิดแล้ว (7 ธ.ค. 2026)** ต้องรัน `20261113_security_hardening.sql` ก่อน ไม่งั้นระบบจะปล่อยผ่านโดยไม่จำกัด
   ข้อแลกเปลี่ยน: ผู้ไม่หวังดีที่ลองผิดต่อเนื่องอาจทำให้ username นั้นถูกล็อก 15 นาทีได้
@@ -32,7 +32,7 @@
 
 ## 4. โค้ดที่ยังไม่ถูกเรียกใช้
 ลบ `docs/archive/` (`ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`) และ `docs/reference/` ออกแล้ว (7 ธ.ค. 2026) ถ้าต้องการกลับมาใช้ ให้ดึงจาก git history หรือ zip เดิม
-`src/components/` ยังมี 2 ไฟล์ที่รอเชื่อมหรือลบ: `PushToggle`, `PhotoAttach` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
+`src/components/` ยังมี 3 ไฟล์ที่รอเชื่อมหรือลบ: `PushToggle`, `PhotoAttach`, `AiDraftBox` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:
