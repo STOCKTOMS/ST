@@ -7,6 +7,7 @@ import './styles/filters.css';
 import './styles/typography.css';
 import './styles/usability.css';
 import Icon from './components/common/Icon.jsx';
+import PageErrorBoundary from './components/common/PageErrorBoundary.jsx';
 import { PageHeading, SidebarBadge } from './components/common/PageHeading.jsx';
 import {
   ROLE_DISPLAY_LABELS,
@@ -2200,6 +2201,7 @@ function MainApp() {
         )}
 
         <main className="dashboard" id="main-content" tabIndex={-1}>
+          <PageErrorBoundary resetKey={`${activePage}/${focusId || ''}`}>
           <Suspense fallback={<div style={{ padding: 24, color: '#667487' }}>กำลังโหลด...</div>}>
           {/* Dashboard (แยกไปอยู่ใน pages/DashboardPage.jsx) */}
           {activePage === 'dashboard' && (
@@ -2548,6 +2550,7 @@ function MainApp() {
                                 {editing ? (
                                   <input
                                     className="search-input inline-edit-input"
+                                    aria-label="ชื่อแผนก"
                                     value={departmentEditForm.name}
                                     onChange={(event) =>
                                       setDepartmentEditForm(
@@ -2828,6 +2831,7 @@ function MainApp() {
                     <input
                       type="file"
                       accept=".csv,text/csv"
+                      aria-label="ไฟล์ CSV รายชื่อพนักงาน"
                       onChange={(event) => setBulkEmployeeFile(event.target.files?.[0] || null)}
                       disabled={bulkEmployeeBusy}
                     />
@@ -3167,6 +3171,7 @@ function MainApp() {
               </section>
             )}
           </Suspense>
+          </PageErrorBoundary>
         </main>
 
         <footer>
