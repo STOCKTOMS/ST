@@ -6,7 +6,8 @@ import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
 import { thaiPartName, matchesPart } from '../../lib/stock/partSearch.js';
 import { loadAllActiveParts, loadStockByPart } from '../../lib/stock/parts.js';
 import { mergeDraftItems } from '../../lib/stock/aiDraft.js';
-import { AI_DRAFT_ENABLED } from '../../lib/core/features.js';
+import { AI_DRAFT_ENABLED, PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
+import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import AiDraftBox from '../../components/request/AiDraftBox.jsx';
 
 const CATEGORY_COLUMN = 'ประเภทหลัก';
@@ -85,6 +86,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [quantityText, setQuantityText] = useState('');
   const [items, setItems] = useState([]); // { part, description(auto), extra, quantity, note }
+  const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบเบิก
 
   const [initLoading, setInitLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -304,6 +306,19 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     setPartId('');
     setPartSearch('');
     setQuantityText('');
+    setPhotos([]);
+  };
+
+  // ผูกรูปกับใบเบิกที่บันทึกแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบเบิกล้มเหลว แต่แจ้งผู้ใช้
+  const attachPhotos = async (refId) => {
+    if (!PHOTO_ATTACH_ENABLED || !photos.length || !refId) return '';
+    try {
+      await savePhotoLinks('stock_request', refId, photos);
+      return '';
+    } catch (error) {
+      console.error('Save request photos error:', error);
+      return ' (แต่แนบรูปไม่สำเร็จ กรุณาแจ้งผู้ดูแลระบบ)';
+    }
   };
 
   const submit = async (event) => {
@@ -360,7 +375,8 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
       if (error) throw error;
 
       const result = Array.isArray(data) ? data[0] : data;
-      setPageMessage(`ส่งใบเบิกสำเร็จ เลขที่ ${result?.request_no || '—'} (รอหัวหน้าแผนกอนุมัติ)`);
+      const photoNote = await attachPhotos(result?.id || result?.request_id);
+      setPageMessage(`ส่งใบเบิกสำเร็จ เลขที่ ${result?.request_no || '—'} (รอหัวหน้าแผนกอนุมัติ)${photoNote}`);
       setCreatedRequest({ id: result?.id || result?.request_id || null, request_no: result?.request_no || '' });
       resetForm();
       if (onCreated) onCreated(result);
@@ -415,8 +431,9 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
       if (error) throw error;
 
       const result = Array.isArray(data) ? data[0] : data;
+      const photoNote = await attachPhotos(result?.id || result?.request_id);
       setPageMessage(
-        `บันทึกฉบับร่างสำเร็จ เลขที่ ${result?.request_no || '—'} (ยังไม่ส่งอนุมัติ — เปิดจากประวัติใบเบิกเพื่อแก้ไขหรือส่งขออนุมัติได้ภายหลัง)`
+        `บันทึกฉบับร่างสำเร็จ เลขที่ ${result?.request_no || '—'} (ยังไม่ส่งอนุมัติ — เปิดจากประวัติใบเบิกเพื่อแก้ไขหรือส่งขออนุมัติได้ภายหลัง)${photoNote}`
       );
       resetForm();
     } catch (error) {
@@ -504,6 +521,13 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
           </div>
 
           {AI_DRAFT_ENABLED && <AiDraftBox parts={parts} onApply={applyAiDraft} />}
+
+          {PHOTO_ATTACH_ENABLED && (
+            <div className="form-box" style={{ ...box, display: 'grid', gap: 8 }}>
+              <strong>แนบรูปประกอบ (ไม่บังคับ)</strong>
+              <PhotoAttach value={photos} onChange={setPhotos} disabled={submitting} />
+            </div>
+          )}
 
           {/* เพิ่มรายการสินค้า */}
           <div className="form-box" style={{ ...box, display: 'grid', gap: 12 }}>

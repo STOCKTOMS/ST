@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import Icon from '../../components/common/Icon.jsx';
+import PushToggle from '../../components/user/PushToggle.jsx';
+import { PUSH_CONFIGURED } from '../../lib/core/features.js';
 
 /**
  * ตั้งค่าแจ้งเตือนเข้า LINE (ผู้ใช้แต่ละคนเชื่อมบัญชีของตัวเอง)
@@ -295,6 +297,12 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
                 </>
               )}
             </>
+          )}
+
+          {PUSH_CONFIGURED && (
+            <div className="line-status" style={{ display: 'grid' }}>
+              <PushToggle />
+            </div>
           )}
         </div>
       )}

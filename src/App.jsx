@@ -21,6 +21,8 @@ import DashboardPage from './pages/dashboard/DashboardPage.jsx';
 import { LoginPage } from './pages/auth/LoginForm.jsx';
 import useDashboardCounts from './hooks/useDashboardCounts.js';
 import useSidebarBadges from './hooks/useSidebarBadges.js';
+import useNotifications from './hooks/useNotifications.js';
+import NotificationBell from './components/common/NotificationBell.jsx';
 import { installActivityTracking, setActivityListener } from './lib/core/activityLog.js';
 import { notify } from './lib/core/toast.js';
 
@@ -67,14 +69,6 @@ installActivityTracking(supabase);
 
 
 
-const NOTIF_ICONS = {
-  login: <Icon name="key" size={15} />,
-  create: <Icon name="plus" size={15} />,
-  update: <Icon name="edit" size={15} />,
-  delete: <Icon name="trash" size={15} />,
-  info: <Icon name="info" size={15} />,
-  admin_watch: <Icon name="bell" size={15} />,
-};
 
 
 
@@ -169,225 +163,14 @@ function MainApp() {
   const [userFullName, setUserFullName] = useState('');
   const [userRoleLabel, setUserRoleLabel] = useState('');
 
-  // การแจ้งเตือน (ปุ่มมุมขวาบน)
-  // - ทุกการกระทำที่สำเร็จจะถูกบันทึกลงตาราง user_notifications (เก็บเป็นประวัติถาวร)
-  // - ตัวเลขบนกระดิ่ง = จำนวนที่ยังไม่ได้อ่าน (is_read = false)
-  // - เปิดเมนูแจ้งเตือน = อ่านแล้ว ตัวเลขหาย แต่รายการและประวัติยังอยู่
-  // แต่ละรายการ: { id, text, category, time, read }
-  const NOTIF_PANEL_LIMIT = 20;
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [newNotifIds, setNewNotifIds] = useState(() => new Set());
-  const [notifOpen, setNotifOpen] = useState(false);
-  const notifRef = useRef(null);
+  // การแจ้งเตือน (ปุ่มกระดิ่งมุมขวาบน) — logic ทั้งหมดอยู่ใน hooks/useNotifications.js
+  const notif = useNotifications({
+    userId: user?.id,
+    onLiveRefresh: () => setLiveRefreshKey((key) => key + 1),
+  });
+  const { pushNotification } = notif;
   const profileRef = useRef(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const notifOpenRef = useRef(false);
-  const userIdRef = useRef(null);
-  const pushRef = useRef(null);
-
-  async function pushNotification(text, category = 'info') {
-    const userId = userIdRef.current;
-    if (!userId || !text) return;
-
-    // ถ้าเมนูเปิดอยู่ ถือว่าผู้ใช้เห็นแล้ว
-    const readNow = notifOpenRef.current;
-    const tempId = `tmp-${Date.now()}-${Math.random()}`;
-
-    setNotifications((current) =>
-      [{ id: tempId, text, category, time: new Date(), read: readNow }, ...current].slice(
-        0,
-        NOTIF_PANEL_LIMIT
-      )
-    );
-    if (!readNow) setUnreadCount((count) => count + 1);
-
-    try {
-      const { data, error } = await supabase
-        .from('user_notifications')
-        .insert({ user_id: userId, message: text, category, is_read: readNow })
-        .select('id')
-        .single();
-
-      if (error) throw error;
-
-      if (data?.id) {
-        setNotifications((current) =>
-          current.map((item) => (item.id === tempId ? { ...item, id: data.id } : item))
-        );
-      }
-    } catch (err) {
-      console.warn('Save notification failed:', err);
-    }
-  }
-
-  // เก็บค่าล่าสุดไว้ใน ref (อัปเดตหลังเรนเดอร์ ไม่ใช่ระหว่างเรนเดอร์) ให้ callback/ตัวดักจับ activityLog อ่านได้
-  useEffect(() => {
-    notifOpenRef.current = notifOpen;
-    userIdRef.current = user?.id ?? null;
-    pushRef.current = pushNotification;
-  });
-
-  // โหลดการแจ้งเตือนล่าสุด + จำนวนที่ยังไม่ได้อ่านจากฐานข้อมูล แล้วแจ้ง "เข้าสู่ระบบสำเร็จ" หนึ่งครั้งต่อการเข้าสู่ระบบ
-  useEffect(() => {
-    if (!user?.id) return undefined;
-
-    let active = true;
-
-    async function initNotifications() {
-      try {
-        const [listResult, countResult] = await Promise.all([
-          supabase
-            .from('user_notifications')
-            .select('id, message, category, created_at, is_read, target_page, ref_id')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(NOTIF_PANEL_LIMIT),
-          supabase
-            .from('user_notifications')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .eq('is_read', false),
-        ]);
-
-        if (!active) return;
-
-        if (!listResult.error) {
-          setNotifications(
-            (listResult.data ?? []).map((row) => ({
-              id: row.id,
-              text: row.message,
-              category: row.category,
-              time: new Date(row.created_at),
-              read: row.is_read !== false,
-              targetPage: row.target_page || null,
-              refId: row.ref_id || null,
-            }))
-          );
-        }
-
-        if (!countResult.error) setUnreadCount(countResult.count ?? 0);
-      } catch (err) {
-        console.error('Load notifications error:', err);
-      }
-
-      if (!active) return;
-
-      try {
-        if (sessionStorage.getItem('toms_login_notified') === user.id) return;
-        sessionStorage.setItem('toms_login_notified', user.id);
-      } catch {
-        // ใช้งาน sessionStorage ไม่ได้ ให้แจ้งเตือนตามปกติ
-      }
-
-      pushRef.current?.('เข้าสู่ระบบสำเร็จ', 'login');
-    }
-
-    initNotifications();
-
-    // รับเหตุการณ์เพิ่ม/แก้ไข/ลบทั้งหมดจาก activityLog.js
-    setActivityListener(({ message, category }) => {
-      pushRef.current?.(message, category);
-    });
-
-    return () => {
-      active = false;
-      setActivityListener(null);
-    };
-  }, [user?.id]);
-
-  // รับแจ้งเตือนที่ฐานข้อมูลสร้างให้ผู้ใช้นี้ (trigger) แบบเรียลไทม์ ไม่ต้องรีเฟรชหน้า
-  // แถวที่ฝั่งเว็บสร้างเองไม่มี target_page จึงถูกข้าม (กันแจ้งซ้ำ)
-  useEffect(() => {
-    if (!user?.id) return undefined;
-
-    const channel = supabase
-      .channel(`user-notifications-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'user_notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const row = payload.new;
-          if (!row?.target_page) return;
-
-          const openNow = notifOpenRef.current;
-          // ให้หน้าอนุมัติ/จ่าย/รับคืนที่เปิดอยู่โหลดรายการใหม่
-          setLiveRefreshKey((key) => key + 1);
-          setNotifications((current) => {
-            if (current.some((item) => item.id === row.id)) return current;
-            return [
-              {
-                id: row.id,
-                text: row.message,
-                category: row.category,
-                time: new Date(row.created_at),
-                read: openNow,
-                targetPage: row.target_page,
-                refId: row.ref_id || null,
-              },
-              ...current,
-            ].slice(0, NOTIF_PANEL_LIMIT);
-          });
-
-          if (openNow) {
-            // เมนูเปิดอยู่ = ผู้ใช้เห็นแล้ว
-            supabase
-              .from('user_notifications')
-              .update({ is_read: true })
-              .eq('id', row.id)
-              .then(({ error }) => {
-                if (error) console.warn('Mark notification read failed:', error);
-              });
-          } else {
-            setUnreadCount((count) => count + 1);
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user?.id]);
-
-  function openNotificationTarget(item) {
-    if (!item?.targetPage) return;
-    setNotifOpen(false);
-    openPage(item.targetPage, item.refId);
-  }
-
-  function openNotifications() {
-    const unreadIds = notifications.filter((item) => !item.read).map((item) => item.id);
-    setNewNotifIds(new Set(unreadIds));
-    setNotifOpen(true);
-    setNotifications((current) => current.map((item) => ({ ...item, read: true })));
-    setUnreadCount(0);
-
-    if (user?.id) {
-      supabase
-        .from('user_notifications')
-        .update({ is_read: true })
-        .eq('user_id', user.id)
-        .eq('is_read', false)
-        .then(({ error }) => {
-          if (error) console.warn('Mark notifications read failed:', error);
-        });
-    }
-  }
-
-  // เปิดเมนู = อ่านแล้ว (ตัวเลขหาย) / ปิดเมนู = รายการยังอยู่เหมือนเดิม
-  function toggleNotifications() {
-    if (notifOpen) {
-      setNotifOpen(false);
-    } else {
-      openNotifications();
-    }
-  }
 
   // ปิดเมนูแจ้งเตือนเมื่อคลิกข้างนอกหรือกด Esc
   useEffect(() => {
@@ -405,31 +188,6 @@ function MainApp() {
     };
   }, [profileMenuOpen]);
 
-  useEffect(() => {
-    if (!notifOpen) return undefined;
-
-    function closePanel() {
-      setNotifOpen(false);
-    }
-
-    function handlePointerDown(event) {
-      if (notifRef.current && !notifRef.current.contains(event.target)) {
-        closePanel();
-      }
-    }
-
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') closePanel();
-    }
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [notifOpen]);
   // ผู้อนุมัติล้วน (ไม่ใช่ admin/คลัง): ไม่แสดงข้อมูลใบคืนของ/จ่ายของ/รับคืนในแดชบอร์ด
   const hideStoreCards = isApprover && !isAdmin && !isStoreHead;
 
@@ -655,9 +413,7 @@ function MainApp() {
       } catch {
         // ไม่มีผลต่อการออกจากระบบ
       }
-      setNotifications([]);
-      setUnreadCount(0);
-      setNotifOpen(false);
+      notif.resetNotifications();
       setError('');
       setDepartmentError('');
       setActivePage('dashboard');
@@ -1281,78 +1037,7 @@ function MainApp() {
               <span aria-hidden="true" className="notif-bell"><Icon name="search" size={18} /></span>
               <span className="notif-label">ค้นหา</span>
             </button>
-            <div className="notif-wrap" ref={notifRef}>
-              <button
-                type="button"
-                className="notif-button"
-                onClick={toggleNotifications}
-                aria-haspopup="true"
-                aria-expanded={notifOpen}
-              >
-                <span aria-hidden="true" className="notif-bell"><Icon name="bell" size={18} /></span>
-                <span className="notif-label">การแจ้งเตือน</span>
-                {unreadCount > 0 && (
-                  <span className="notif-badge">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <div className="notif-panel" role="menu">
-                  <div className="notif-panel-title">การแจ้งเตือน</div>
-
-                  {notifications.length === 0 ? (
-                    <p className="notif-empty">ไม่มีรายการแจ้งเตือน</p>
-                  ) : (
-                    <div className="notif-list">
-                      {notifications.map((item) => (
-                        <div
-                          key={item.id}
-                          className={`notif-item${
-                            newNotifIds.has(item.id) ? ' notif-item-new' : ''
-                          }`}
-                          {...(item.targetPage
-                            ? {
-                                role: 'menuitem',
-                                tabIndex: 0,
-                                style: { cursor: 'pointer' },
-                                onClick: () => openNotificationTarget(item),
-                                onKeyDown: (event) => {
-                                  if (event.key === 'Enter') openNotificationTarget(item);
-                                },
-                              }
-                            : {})}
-                        >
-                          <span>
-                            {NOTIF_ICONS[item.category] || NOTIF_ICONS.info} {item.text}
-                          </span>
-                          <small>
-                            {item.time.toLocaleString('th-TH', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </small>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    className="notif-history-link"
-                    onClick={() => {
-                      setNotifOpen(false);
-                      openPage('notifications');
-                    }}
-                  >
-                    ดูประวัติการแจ้งเตือนทั้งหมด
-                  </button>
-                </div>
-              )}
-            </div>
+            <NotificationBell notif={notif} openPage={openPage} />
           </div>
         </header>
 
