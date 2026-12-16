@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { clickable } from '../../lib/core/clickable.js';
+import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 
 // ใบเบิกที่คืนของได้ = จ่ายวัสดุแล้ว (ครบหรือบางส่วน) และยังคืนไม่ครบ
 const RETURNABLE_STATUSES = ['partially_issued', 'issued', 'partially_returned'];
@@ -156,6 +158,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
   const [itemsLoading, setItemsLoading] = useState(false);
   const [quantities, setQuantities] = useState({});
   const [reason, setReason] = useState('');
+  const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบคืนของ
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
@@ -502,6 +505,30 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
     setQuantities(Object.fromEntries(returnableRows.map((row) => [row.id, String(row.outstanding)])));
   }
 
+  // ผูกรูปกับใบคืนของที่สร้างแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบคืนล้มเหลว แต่แจ้งผู้ใช้
+  // RPC ส่งเลขที่ใบคืนกลับมาแน่นอน แต่ชื่อฟิลด์ id อาจต่างกัน จึงลองหลายชื่อแล้วค้นจากเลขที่ใบคืนเป็นทางสำรอง
+  async function attachReturnPhotos(result) {
+    if (!PHOTO_ATTACH_ENABLED || photos.length === 0) return '';
+    try {
+      let refId = result?.result_return_request_id || result?.return_request_id || result?.id || null;
+      if (!refId && result?.result_return_request_no) {
+        const { data: found, error: findError } = await supabase
+          .from('stock_return_requests')
+          .select('id')
+          .eq('return_request_no', result.result_return_request_no)
+          .maybeSingle();
+        if (findError) throw findError;
+        refId = found?.id || null;
+      }
+      if (!refId) throw new Error('ไม่พบรหัสใบคืนของสำหรับผูกรูป');
+      await savePhotoLinks('return_request', refId, photos);
+      return '';
+    } catch (error) {
+      console.error('Save return photos error:', error);
+      return ' (แต่แนบรูปไม่สำเร็จ กรุณาแจ้งผู้ดูแลระบบ)';
+    }
+  }
+
   // ---------- ส่งใบคืนของ ----------
   async function handleSubmit(event) {
     event.preventDefault();
@@ -554,10 +581,12 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       if (error) throw error;
 
       const result = Array.isArray(data) ? data[0] : data;
+      const photoNote = await attachReturnPhotos(result);
       setPageMessage(
-        `ส่งใบคืนของ เลขที่ ${result?.result_return_request_no || '—'} เพื่อขออนุมัติแล้ว — สต็อกจะเพิ่มเมื่อผู้อนุมัติอนุมัติและคลังตรวจรับ`
+        `ส่งใบคืนของ เลขที่ ${result?.result_return_request_no || '—'} เพื่อขออนุมัติแล้ว — สต็อกจะเพิ่มเมื่อผู้อนุมัติอนุมัติและคลังตรวจรับ${photoNote}`
       );
       setReason('');
+      setPhotos([]);
       setQuantities({});
       if (draftId) {
         // ส่งจริงจากฟอร์มที่โหลดมาจากฉบับร่าง: ลบฉบับร่างนั้นทิ้ง
@@ -772,6 +801,13 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
                     disabled={submitting}
                   />
                 </label>
+
+                {PHOTO_ATTACH_ENABLED && (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    <strong>แนบรูปวัสดุที่คืน (ไม่บังคับ)</strong>
+                    <PhotoAttach value={photos} onChange={setPhotos} disabled={submitting} />
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <button type="button" className="refresh-button" onClick={fillAll} disabled={submitting}>

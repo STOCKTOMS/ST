@@ -33,7 +33,7 @@
 
 ## 4. โค้ดที่ยังไม่ถูกเรียกใช้
 ลบ `docs/archive/` (`ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`) และ `docs/reference/` ออกแล้ว (7 ธ.ค. 2026) ถ้าต้องการกลับมาใช้ ให้ดึงจาก git history หรือ zip เดิม
-`PushToggle` และ `PhotoAttach` เชื่อมแล้ว (REV.19) แต่ปิดไว้เป็นค่าเริ่มต้น เปิดด้วย `VITE_VAPID_PUBLIC_KEY` / `VITE_PHOTO_ATTACH=1` ยังเหลือ `PhotoGallery` (แสดงรูปฝั่งอนุมัติ/คลัง) และแนบรูปในใบคืนของ
+`PushToggle` และ `PhotoAttach` เชื่อมแล้ว (REV.19) แต่ปิดไว้เป็นค่าเริ่มต้น เปิดด้วย `VITE_VAPID_PUBLIC_KEY` / `VITE_PHOTO_ATTACH=1` และ REV.20 เชื่อมการแสดงรูปฝั่งอนุมัติ/คลังกับแนบรูปในใบคืนของแล้ว ยังเหลือฉบับร่างใบคืนของและใบคืนของเปล่า
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:

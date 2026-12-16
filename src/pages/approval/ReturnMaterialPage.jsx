@@ -3,6 +3,8 @@ import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { rememberReturnNo } from '../../lib/core/activityLog.js';
 import { loadPendingBlankReturnReceives } from '../../lib/stock/blankReturn.js';
+import { PhotoGallery } from '../../components/request/PhotoAttach.jsx';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 
 function formatDate(value) {
   if (!value) return '—';
@@ -570,6 +572,10 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
         </div>
 
         {messages}
+
+        {PHOTO_ATTACH_ENABLED && !header._blank && (
+          <div style={{ margin: '8px 0' }}><PhotoGallery refType="return_request" refId={header.id} /></div>
+        )}
 
         <div style={{ minWidth: 0 }}>
           {!header._blank && (detailLoadingId === header.id || !detail) ? (

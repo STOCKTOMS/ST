@@ -3,6 +3,8 @@ import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { RequestListStyle } from '../../components/request/RequestListStyle.jsx';
 import { STATUS_COLORS } from '../../lib/core/constants.js';
+import { PhotoGallery } from '../../components/request/PhotoAttach.jsx';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 
 const PAGE_SIZE = 20;
 const ISSUABLE_STATUSES = ['pending_issue', 'approved', 'waiting_stock', 'reserved', 'partially_issued'];
@@ -370,6 +372,9 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
                   </div>
                   <button type="button" className="btn-action" onClick={toggle}>{open ? 'ปิด' : 'จ่ายวัสดุ'}</button>
                 </article>
+                {open && PHOTO_ATTACH_ENABLED && (
+                  <div style={{ padding: '8px 14px 0' }}><PhotoGallery refType="stock_request" refId={row.id} /></div>
+                )}
                 {open && <IssuePanel request={row} onDone={handleDone} onCancel={() => setExpandedId('')} />}
               </div>
             );

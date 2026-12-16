@@ -1,4 +1,6 @@
 import { supabase } from '../../lib/core/supabase.js';
+import { PhotoGallery } from './PhotoAttach.jsx';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 
 export const SIGNATURE_FONT =
   "'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', 'Bradley Hand', cursive";
@@ -221,6 +223,7 @@ function InfoField({ label, value }) {
 export function RequestInfo({ request }) {
   const legacyOnly = !request.job_name && !request.job_no && !request.customer_name;
   return (
+    <>
     <div
       style={{
         display: 'grid',
@@ -241,6 +244,12 @@ export function RequestInfo({ request }) {
       <InfoField label="แผนก" value={request.department?.name} />
       <InfoField label="คลัง" value={request.warehouse?.name || request.warehouse?.code} />
     </div>
+    {PHOTO_ATTACH_ENABLED && request.id && (
+      <div style={{ marginTop: 10 }}>
+        <PhotoGallery refType="stock_request" refId={request.id} />
+      </div>
+    )}
+    </>
   );
 }
 
