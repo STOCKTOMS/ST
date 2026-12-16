@@ -13,7 +13,7 @@
 - **สิทธิ์ฝั่งเบราว์เซอร์ไม่ใช่การป้องกัน:** `App.jsx` ซ่อนเมนูตาม role (admin / store_head / approver) เท่านั้น ต้องตรวจจากไฟล์ schema ที่ส่งออกว่า RLS และ RPC สำคัญ (อนุมัติ, จ่ายของ, ปรับสต็อก, ลายเซ็น, จัดการผู้ใช้) ตรวจ role ด้วย `auth.uid()` ฝั่งฐานข้อมูลเองทุกตัว
 
 ## 2. ยังไม่ได้ตรวจ
-- ตรวจล่าสุด 15 ธ.ค. 2026: `npm install` + `npm run lint` + `npm test` (107 tests) + `npm run build` + `npm audit --omit=dev --audit-level=high` **ผ่านทั้งหมด**
+- ตรวจล่าสุด 16 ธ.ค. 2026: `npm ci` + `npm run lint` + `npm test` (196 tests) + `npm run build` + `npm audit --omit=dev --audit-level=high` **ผ่านทั้งหมด**
   14 ธ.ค. 2026: เพิ่ม `package-lock.json` และ `.npmrc` (`legacy-peer-deps=true`) แล้ว `npm install` / `npm ci` ใช้ได้ปกติ ตรวจ `npm ci` บนโฟลเดอร์ว่างผ่าน ถ้าเปลี่ยน dependency ให้รัน `npm install` แล้ว commit lockfile ใหม่
   **รัน `npm run check` ก่อน deploy ทุกครั้ง**
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
@@ -37,7 +37,7 @@
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:
-- แยกไฟล์ใหญ่: `App.jsx` (ข้อมูลเมนูแยกแล้วใน REV.17 เหลือ ~3,230 บรรทัด ส่วน `MainApp` ยังไม่แยก), ~~`app.css`~~ (แยกเป็น 5 ไฟล์แล้ว REV.17), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
+- แยกไฟล์ใหญ่: `App.jsx` (แยกข้อมูลเมนูใน REV.17 และหน้าจัดการแผนกใน REV.20 เหลือ ~2,760 บรรทัด ยังเหลือหน้าเชิญพนักงาน/รายการสินค้า/แจ้งเตือน ใน `MainApp`), ~~`app.css`~~ (แยกเป็น 5 ไฟล์แล้ว REV.17), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
 - ~~จัดกลุ่มเมนูใน `App.jsx`~~ ทำแล้ว: แถบเมนูซ้ายมีหัวข้อกลุ่ม อนุมัติและจ่ายของ / งานเบิก–คืน / คลังสินค้า / รายงานและส่งออก / ตั้งค่าของฉัน / ผู้ดูแลระบบ (ตรวจจากโค้ด 16 ธ.ค. 2026)
 - ล้าง `employee_code` ที่ยังค้างใน `App.jsx`, `pages/AdminUsers.jsx`, `pages/ChainOfCommandPage.jsx` (ตัวนำเข้า CSV ยังใช้เป็นรหัสภายในทางเทคนิค ต้องแก้พร้อม Edge Function `invite-employee` และ migration)
 

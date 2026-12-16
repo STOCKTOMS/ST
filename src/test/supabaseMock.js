@@ -3,7 +3,7 @@
 export function queryBuilder(resolveResult) {
   const state = { filters: [] };
   const builder = {};
-  for (const method of ['select', 'in', 'order', 'eq', 'neq', 'limit', 'range', 'ilike', 'is', 'not', 'gte', 'lte']) {
+  for (const method of ['select', 'in', 'order', 'eq', 'neq', 'limit', 'range', 'ilike', 'is', 'not', 'gte', 'lte', 'lt', 'gt', 'or']) {
     builder[method] = (...args) => {
       state.filters.push([method, ...args]);
       return builder;

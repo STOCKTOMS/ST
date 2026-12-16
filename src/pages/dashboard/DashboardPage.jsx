@@ -767,6 +767,18 @@ export default function DashboardPage({
               </div>
             </div>
 
+            {canStore && extras.stalled.ready && extras.stalled.approval + extras.stalled.issue > 0 && (
+              <button
+                type="button"
+                className="dash-link"
+                style={{ display: 'block', margin: '0 0 8px', textAlign: 'left' }}
+                onClick={() => openPage('reports')}
+              >
+                ⚠️ ค้างเกินเกณฑ์ {extras.stalled.approval + extras.stalled.issue} ใบ
+                {' '}(รออนุมัติเกิน {extras.stalled.approvalHours} ชม. {extras.stalled.approval} · รอจ่ายของเกิน {extras.stalled.issueHours} ชม. {extras.stalled.issue}) — ดูในหน้ารายงาน
+              </button>
+            )}
+
             {extras.loading ? (
               <p className="empty-state">กำลังโหลดรายการ...</p>
             ) : extras.queue.length === 0 ? (

@@ -31,6 +31,32 @@ export const STALL_DEFAULTS = {
   limit: 8,
 };
 
+// คีย์ localStorage ของเกณฑ์ชั่วโมง ใช้ร่วมกันระหว่างหน้ารายงาน (ตั้งค่า) และ Dashboard (อ่านค่า)
+export const STALL_STORAGE_KEYS = {
+  approvalHours: 'toms.report.approvalHours',
+  issueHours: 'toms.report.issueHours',
+};
+
+/**
+ * ตัวกรอง PostgREST `.or(...)` สำหรับนับใบเบิกที่ค้างเกินเกณฑ์ในฐานข้อมูลโดยตรง (ได้ยอดครบ ไม่ติดลิมิตแถว)
+ * ตรรกะตรงกับ findStalledRequests: รออนุมัติใช้ submitted_at (ไม่มีใช้ created_at),
+ * รอจ่ายของใช้ approved_at (ไม่มีใช้ submitted_at แล้ว created_at) ค้าง = นานเกินหรือเท่ากับเกณฑ์
+ * ใช้ `.in('status', ...)` คู่กันที่ฝั่งผู้เรียก
+ */
+export function stalledOrFilters(nowMs, approvalHours, issueHours) {
+  const iso = (hours) => new Date(nowMs - hours * 36e5).toISOString();
+  const a = iso(approvalHours);
+  const i = iso(issueHours);
+  return {
+    approval: `submitted_at.lte.${a},and(submitted_at.is.null,created_at.lte.${a})`,
+    issue: [
+      `approved_at.lte.${i}`,
+      `and(approved_at.is.null,submitted_at.lte.${i})`,
+      `and(approved_at.is.null,submitted_at.is.null,created_at.lte.${i})`,
+    ].join(','),
+  };
+}
+
 const toMs = (v) => {
   if (!v) return null;
   const t = new Date(v).getTime();
@@ -49,9 +75,9 @@ export function findStalledRequests(requests, opts = {}) {
   const out = [];
   for (const r of requests || []) {
     if (!r) continue;
-    let stage = null;
-    let sinceRaw = null;
-    let limitHours = 0;
+    let stage;
+    let sinceRaw;
+    let limitHours;
     if (APPROVAL_STATUSES.includes(r.status)) {
       stage = 'approval';
       sinceRaw = r.submitted_at || r.created_at;
@@ -86,4 +112,27 @@ export function formatWait(hours) {
   const rest = h % 24;
   if (d === 0) return `${rest} ชม.`;
   return rest === 0 ? `${d} วัน` : `${d} วัน ${rest} ชม.`;
+}
+
+/**
+ * แถวสำหรับส่งออก Excel ของรายการใบเบิกค้างนาน (แถวแรกคือหัวคอลัมน์)
+ * stalled: ผลจาก findStalledRequests, statusLabels: { status: ป้ายภาษาไทย }
+ */
+export function buildStalledRows(stalled, statusLabels = {}) {
+  const head = ['เลขที่ใบเบิก', 'ผู้เบิก', 'แผนก', 'สถานะ', 'ขั้นตอนที่ค้าง', 'ค้างตั้งแต่', 'ค้างมาแล้ว (ชม.)', 'ค้างมาแล้ว'];
+  const stageLabel = { approval: 'รออนุมัติ', issue: 'รอจ่ายของ' };
+  const d = (v) => (v ? new Date(v).toLocaleString('th-TH') : '');
+  return [
+    head,
+    ...(stalled || []).map((r) => [
+      r.request_no || '',
+      r.requester || '',
+      r.department || '',
+      statusLabels[r.status] || r.status || '',
+      stageLabel[r.stage] || '',
+      d(r.since),
+      Math.floor(r.waitHours),
+      formatWait(r.waitHours),
+    ]),
+  ];
 }

@@ -5,6 +5,8 @@ import { lastModifiedTime, loadPendingReturnApprovals } from '../lib/stock/dashb
 import { loadPendingBlankReturnApprovals } from '../lib/stock/blankReturn.js';
 import { loadStockAlerts } from '../lib/stock/stockAlerts.js';
 import { loadRunoutSoon, RUNOUT_DEFAULTS } from '../lib/stock/runoutSoon.js';
+import { STALL_DEFAULTS, STALL_STORAGE_KEYS, stalledOrFilters } from '../lib/stock/reportStats.js';
+import { browserStorage, loadStoredHours } from '../lib/core/storedHours.js';
 
 /** ใบที่ค้างเกินจำนวนวันนี้ถือว่า "ค้างนาน" (ตัวอย่าง ปรับตามจังหวะงานจริงได้) */
 export const STALE_DAYS = 2;
@@ -24,6 +26,7 @@ export function ageInDays(row) {
  * - stock: สินค้าหมด/ใกล้หมด (เฉพาะ admin / store_head)
  * - runout: สินค้าที่ยังมีของแต่คาดว่าจะหมดภายใน RUNOUT_DEFAULTS.horizonDays วัน (เฉพาะ admin / store_head)
  *   โหลดแยกและไม่บล็อกการ์ดอื่น เพราะต้องอ่านประวัติการเบิกย้อนหลัง
+ * - stalled: จำนวนใบเบิกที่ค้างเกินเกณฑ์ชั่วโมงเดียวกับหน้ารายงาน (เฉพาะ admin / store_head)
  * ทุก query อยู่ภายใต้ RLS ของบัญชีนั้นเหมือนตัวเลขเดิม
  */
 export default function useDashboardExtras({
@@ -46,6 +49,36 @@ export default function useDashboardExtras({
   const [runoutError, setRunoutError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // ใบเบิกค้างเกินเกณฑ์ชั่วโมงของหน้ารายงาน (เฉพาะ admin / หัวหน้าคลัง ซึ่งเข้าหน้ารายงานได้)
+  const [stalled, setStalled] = useState({ approval: 0, issue: 0, approvalHours: STALL_DEFAULTS.approvalHours, issueHours: STALL_DEFAULTS.issueHours, ready: false });
+
+  useEffect(() => {
+    if (!canSeeStock) {
+      setStalled((prev) => ({ ...prev, approval: 0, issue: 0, ready: false }));
+      return undefined;
+    }
+    let active = true;
+    const storage = browserStorage();
+    const approvalHours = loadStoredHours(storage, STALL_STORAGE_KEYS.approvalHours, STALL_DEFAULTS.approvalHours);
+    const issueHours = loadStoredHours(storage, STALL_STORAGE_KEYS.issueHours, STALL_DEFAULTS.issueHours);
+    const f = stalledOrFilters(Date.now(), approvalHours, issueHours);
+    const count = (statuses, orFilter) =>
+      supabase.from('stock_requests').select('id', { count: 'exact', head: true }).in('status', statuses).or(orFilter);
+    Promise.all([count(APPROVAL_STATUSES, f.approval), count(ISSUE_STATUSES, f.issue)])
+      .then(([a, i]) => {
+        if (!active) return;
+        if (a.error || i.error) throw a.error || i.error;
+        setStalled({ approval: a.count ?? 0, issue: i.count ?? 0, approvalHours, issueHours, ready: true });
+      })
+      .catch((err) => {
+        // บรรทัดสรุปเป็นข้อมูลเสริม ล้มเหลวแล้วซ่อนไป ไม่กระทบการ์ดอื่น
+        console.error('Dashboard stalled count error:', err);
+        if (active) setStalled((prev) => ({ ...prev, approval: 0, issue: 0, ready: false }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [canSeeStock, refreshToken]);
 
   // พยากรณ์สินค้าใกล้หมด: โหลดแยกจากข้อมูลหลัก ถ้าล้มเหลวการ์ดอื่นยังใช้งานได้ตามปกติ
   useEffect(() => {
@@ -186,6 +219,7 @@ export default function useDashboardExtras({
     runout,
     runoutLoading,
     runoutError,
+    stalled,
     horizonDays: RUNOUT_DEFAULTS.horizonDays,
     loading,
     error,

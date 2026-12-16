@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findStalledRequests, formatWait, topRequesters } from './reportStats.js';
+import { STALL_STORAGE_KEYS, buildStalledRows, findStalledRequests, formatWait, stalledOrFilters, topRequesters } from './reportStats.js';
 
 const req = (id, name) => ({ requester_id: id, requester: name ? { full_name: name } : null });
 
@@ -91,5 +91,62 @@ describe('formatWait', () => {
     expect(formatWait(50)).toBe('2 วัน 2 ชม.');
     expect(formatWait(-3)).toBe('0 ชม.');
     expect(formatWait(undefined)).toBe('0 ชม.');
+  });
+});
+
+describe('buildStalledRows / limit ไม่จำกัด', () => {
+  const NOW = Date.parse('2026-12-16T00:00:00Z');
+  const mk = (i) => ({
+    id: i, request_no: `R${i}`, status: 'pending_approval',
+    submitted_at: new Date(NOW - (50 + i) * 36e5).toISOString(),
+    requester: { full_name: 'สมชาย' }, department: { name: 'คลัง' },
+  });
+
+  it('limit: Infinity คืนทุกใบที่ค้าง (ไม่ถูกตัดที่ 8)', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => mk(i));
+    expect(findStalledRequests(rows, { now: NOW })).toHaveLength(8);
+    expect(findStalledRequests(rows, { now: NOW, limit: Infinity })).toHaveLength(12);
+  });
+
+  it('แถวแรกเป็นหัวคอลัมน์ และแปลงสถานะ/ขั้นตอน/เวลาที่ค้างเป็นข้อความ', () => {
+    const stalled = findStalledRequests([mk(1)], { now: NOW });
+    const rows = buildStalledRows(stalled, { pending_approval: 'รออนุมัติ' });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveLength(rows[1].length);
+    expect(rows[1][0]).toBe('R1');
+    expect(rows[1][1]).toBe('สมชาย');
+    expect(rows[1][3]).toBe('รออนุมัติ');
+    expect(rows[1][4]).toBe('รออนุมัติ');
+    expect(rows[1][6]).toBe(51);
+    expect(rows[1][7]).toBe('2 วัน 3 ชม.');
+  });
+
+  it('ไม่มีรายการ หรือรับ undefined ได้แถวหัวคอลัมน์อย่างเดียว', () => {
+    expect(buildStalledRows([])).toHaveLength(1);
+    expect(buildStalledRows(undefined)).toHaveLength(1);
+  });
+});
+
+describe('stalledOrFilters (ตัวกรองนับค้างนานฝั่งฐานข้อมูล)', () => {
+  const NOW = Date.parse('2026-12-16T00:00:00.000Z');
+
+  it('คำนวณเส้นตายจากชั่วโมงของแต่ละขั้น และสำรองด้วยวันที่ถัดไปเมื่อเป็น null', () => {
+    const f = stalledOrFilters(NOW, 48, 72);
+    expect(f.approval).toBe('submitted_at.lte.2026-12-14T00:00:00.000Z,and(submitted_at.is.null,created_at.lte.2026-12-14T00:00:00.000Z)');
+    expect(f.issue).toBe([
+      'approved_at.lte.2026-12-13T00:00:00.000Z',
+      'and(approved_at.is.null,submitted_at.lte.2026-12-13T00:00:00.000Z)',
+      'and(approved_at.is.null,submitted_at.is.null,created_at.lte.2026-12-13T00:00:00.000Z)',
+    ].join(','));
+  });
+
+  it('เกณฑ์ตรงกับ findStalledRequests: ค้างพอดีเท่ากับเกณฑ์ถือว่าค้าง (ตรงกับ lte)', () => {
+    const exactly = { id: 1, status: 'pending_approval', submitted_at: new Date(NOW - 48 * 36e5).toISOString() };
+    expect(findStalledRequests([exactly], { now: NOW })).toHaveLength(1);
+    expect(stalledOrFilters(NOW, 48, 72).approval).toContain(`submitted_at.lte.${exactly.submitted_at}`);
+  });
+
+  it('คีย์ localStorage ตรงกับที่หน้ารายงานเคยใช้ (ค่าที่ผู้ใช้จำไว้ไม่หาย)', () => {
+    expect(STALL_STORAGE_KEYS).toEqual({ approvalHours: 'toms.report.approvalHours', issueHours: 'toms.report.issueHours' });
   });
 });

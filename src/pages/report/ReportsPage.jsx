@@ -5,7 +5,7 @@ import { STATUS_LABELS } from '../../lib/core/constants.js';
 import { prefetchPdfExport, exportReportPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 import useStoredHours from '../../hooks/useStoredHours.js';
-import { STALL_DEFAULTS, findStalledRequests, formatWait, topRequesters } from '../../lib/stock/reportStats.js';
+import { STALL_DEFAULTS, STALL_STORAGE_KEYS, buildStalledRows, findStalledRequests, formatWait, topRequesters } from '../../lib/stock/reportStats.js';
 
 /**
  * รายงานและสถิติ
@@ -62,8 +62,8 @@ export default function ReportsPage() {
   const [error, setError] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   // เกณฑ์ชั่วโมงใบเบิกค้างนาน ผู้ใช้ปรับได้ และจำค่าไว้ในเครื่อง
-  const { hours: approvalHours, inputProps: approvalInput } = useStoredHours('toms.report.approvalHours', STALL_DEFAULTS.approvalHours);
-  const { hours: issueHours, inputProps: issueInput } = useStoredHours('toms.report.issueHours', STALL_DEFAULTS.issueHours);
+  const { hours: approvalHours, inputProps: approvalInput } = useStoredHours(STALL_STORAGE_KEYS.approvalHours, STALL_DEFAULTS.approvalHours);
+  const { hours: issueHours, inputProps: issueInput } = useStoredHours(STALL_STORAGE_KEYS.issueHours, STALL_DEFAULTS.issueHours);
   const [loadedAt, setLoadedAt] = useState(0); // เวลาที่โหลดข้อมูลล่าสุด ใช้คำนวณเวลาที่ใบเบิกค้าง
 
   const load = useCallback(async () => {
@@ -186,10 +186,20 @@ export default function ReportsPage() {
     };
   }, [scoped, items]);
 
-  const stalled = useMemo(
-    () => (loadedAt ? findStalledRequests(scoped, { now: loadedAt, approvalHours, issueHours }) : []),
+  // รายการค้างนานทั้งหมด (ไม่จำกัดจำนวน) ใช้ส่งออก Excel และนับยอดรวม หน้าจอ/PDF แสดงเฉพาะอันดับต้น ๆ
+  const stalledAll = useMemo(
+    () => (loadedAt ? findStalledRequests(scoped, { now: loadedAt, approvalHours, issueHours, limit: Infinity }) : []),
     [scoped, loadedAt, approvalHours, issueHours]
   );
+  const stalled = useMemo(() => stalledAll.slice(0, STALL_DEFAULTS.limit), [stalledAll]);
+
+  async function downloadStalledExcel() {
+    try {
+      await exportRowsToXlsx(`ใบเบิกค้างนาน_${dateFrom}_${dateTo}`, 'ใบเบิกค้างนาน', buildStalledRows(stalledAll, STATUS_LABELS));
+    } catch (err) {
+      setError(err?.message || 'ดาวน์โหลด Excel ไม่สำเร็จ');
+    }
+  }
 
 
   async function downloadExcel() {
@@ -335,6 +345,7 @@ export default function ReportsPage() {
                 {stalled.length === 0 ? (
                   <p className="empty-state">ไม่มีใบเบิกค้างนานในช่วงที่เลือก</p>
                 ) : (
+                  <>
                   <div style={{ overflowX: 'auto' }}>
                     <table className="rp-stalled">
                       <thead>
@@ -353,6 +364,17 @@ export default function ReportsPage() {
                       </tbody>
                     </table>
                   </div>
+                  <div className="rp-filters" style={{ marginTop: 10, alignItems: 'center' }}>
+                    <span>
+                      {stalledAll.length > stalled.length
+                        ? `แสดง ${stalled.length} จาก ${stalledAll.length} ใบ`
+                        : `ทั้งหมด ${stalledAll.length} ใบ`}
+                    </span>
+                    <button type="button" className="refresh-button" onClick={downloadStalledExcel}>
+                      <Icon name="download" size={15} /> ส่งออก Excel (ทุกใบที่ค้าง)
+                    </button>
+                  </div>
+                  </>
                 )}
               </div>
 

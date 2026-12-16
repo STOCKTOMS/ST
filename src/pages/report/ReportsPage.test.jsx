@@ -28,6 +28,7 @@ vi.mock('../../lib/export/exportPdfLazy.js', () => ({
 vi.mock('../../lib/export/excel.js', () => ({ exportRowsToXlsx: vi.fn() }));
 
 import ReportsPage from './ReportsPage.jsx';
+import { exportRowsToXlsx } from '../../lib/export/excel.js';
 
 const hoursAgo = (h) => new Date(Date.now() - h * 36e5).toISOString();
 const row = (id, no, userId, name, dept, status, submittedH, approvedH) => ({
@@ -46,6 +47,7 @@ const row = (id, no, userId, name, dept, status, submittedH, approvedH) => ({
 
 beforeEach(() => {
   localStorage.clear();
+  exportRowsToXlsx.mockClear();
   mocks.exportReportPdf.mockReset().mockResolvedValue(undefined);
   mocks.requests = [
     row('r1', 'REQ-001', 'u1', 'สมชาย', 'ซ่อมบำรุง', 'pending_approval', 60, null), // รออนุมัติ 60 ชม. → ค้าง
@@ -127,5 +129,29 @@ describe('ReportsPage', () => {
     expect(args.stalled.map((r) => r.request_no).sort()).toEqual(['REQ-001', 'REQ-003']);
     expect(args.stallLimits).toEqual({ approvalHours: 48, issueHours: 72 });
     expect(args.requesters.map((r) => r.name).sort()).toEqual(['สมชาย', 'สมหญิง']);
+  });
+  it('แสดงยอดรวมที่ค้างและส่งออก Excel รายการค้างนานครบทุกใบ', async () => {
+    render(<ReportsPage />);
+    const card = within(await stalledCard());
+    expect(card.getByText('ทั้งหมด 2 ใบ')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: /ส่งออก Excel/ }));
+    await waitFor(() => expect(exportRowsToXlsx).toHaveBeenCalledTimes(1));
+    const [fileName, sheetName, rows] = exportRowsToXlsx.mock.calls[0];
+    expect(fileName).toContain('ใบเบิกค้างนาน');
+    expect(sheetName).toBe('ใบเบิกค้างนาน');
+    expect(rows).toHaveLength(3); // หัว + 2 ใบ
+    expect(rows.map((r) => r[0]).slice(1).sort()).toEqual(['REQ-001', 'REQ-003']);
+  });
+
+  it('ค้างเกิน 8 ใบ: ตารางแสดง 8 แต่ยอดรวมและไฟล์ Excel ครบทุกใบ', async () => {
+    mocks.requests = Array.from({ length: 11 }, (_, i) =>
+      row(`x${i}`, `REQ-X${i}`, 'u1', 'สมชาย', 'ซ่อมบำรุง', 'pending_approval', 60 + i, null)
+    );
+    render(<ReportsPage />);
+    const card = within(await stalledCard());
+    expect(card.getByText('แสดง 8 จาก 11 ใบ')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: /ส่งออก Excel/ }));
+    await waitFor(() => expect(exportRowsToXlsx).toHaveBeenCalled());
+    expect(exportRowsToXlsx.mock.calls.at(-1)[2]).toHaveLength(12); // หัว + 11 ใบ
   });
 });
