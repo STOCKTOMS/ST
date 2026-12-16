@@ -4,7 +4,8 @@ import Icon from '../../components/common/Icon.jsx';
 import { STATUS_LABELS } from '../../lib/core/constants.js';
 import { prefetchPdfExport, exportReportPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
-import { topRequesters } from '../../lib/stock/reportStats.js';
+import useStoredHours from '../../hooks/useStoredHours.js';
+import { STALL_DEFAULTS, findStalledRequests, formatWait, topRequesters } from '../../lib/stock/reportStats.js';
 
 /**
  * รายงานและสถิติ
@@ -60,6 +61,10 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
+  // เกณฑ์ชั่วโมงใบเบิกค้างนาน ผู้ใช้ปรับได้ และจำค่าไว้ในเครื่อง
+  const { hours: approvalHours, inputProps: approvalInput } = useStoredHours('toms.report.approvalHours', STALL_DEFAULTS.approvalHours);
+  const { hours: issueHours, inputProps: issueInput } = useStoredHours('toms.report.issueHours', STALL_DEFAULTS.issueHours);
+  const [loadedAt, setLoadedAt] = useState(0); // เวลาที่โหลดข้อมูลล่าสุด ใช้คำนวณเวลาที่ใบเบิกค้าง
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,6 +112,7 @@ export default function ReportsPage() {
       setRequests(rows);
       setItems(itemRows);
       setReturnCount(count ?? 0);
+      setLoadedAt(Date.now());
     } catch (err) {
       console.error('Load report error:', err);
       setError(`โหลดรายงานไม่สำเร็จ: ${err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS'}`);
@@ -180,6 +186,12 @@ export default function ReportsPage() {
     };
   }, [scoped, items]);
 
+  const stalled = useMemo(
+    () => (loadedAt ? findStalledRequests(scoped, { now: loadedAt, approvalHours, issueHours }) : []),
+    [scoped, loadedAt, approvalHours, issueHours]
+  );
+
+
   async function downloadExcel() {
     try {
       await exportRowsToXlsx(`รายงานใบเบิก_${dateFrom}_${dateTo}`, 'รายงานใบเบิก', buildReportRows(scoped));
@@ -205,6 +217,9 @@ export default function ReportsPage() {
         topParts: stats.topParts,
         depts: stats.depts,
         statuses: stats.statuses,
+        requesters: stats.requesters,
+        stalled,
+        stallLimits: { approvalHours, issueHours },
         requests: scoped,
       });
     } catch (err) {
@@ -240,6 +255,9 @@ export default function ReportsPage() {
         .rp-row div { display: flex; justify-content: space-between; gap: 8px; }
         .rp-track { height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; }
         .rp-fill { height: 100%; background: #1d4ed8; border-radius: 5px; }
+        .rp-stalled { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .rp-stalled th, .rp-stalled td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+        .rp-stalled th { color: #475569; font-weight: 600; }
       `}</style>
 
       <div className="parts-heading">
@@ -302,6 +320,40 @@ export default function ReportsPage() {
                     <span key={key}>{new Date(`${key}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</span>
                   ))}
                 </div>
+              </div>
+
+              <div className="rp-card wide">
+                <h4>ใบเบิกที่ค้างนาน</h4>
+                <div className="rp-filters" style={{ marginBottom: 10 }}>
+                  <label>รออนุมัติเกิน (ชม.)
+                    <input {...approvalInput} style={{ width: 90 }} />
+                  </label>
+                  <label>รอจ่ายของเกิน (ชม.)
+                    <input {...issueInput} style={{ width: 90 }} />
+                  </label>
+                </div>
+                {stalled.length === 0 ? (
+                  <p className="empty-state">ไม่มีใบเบิกค้างนานในช่วงที่เลือก</p>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="rp-stalled">
+                      <thead>
+                        <tr><th>เลขที่</th><th>ผู้เบิก</th><th>แผนก</th><th>สถานะ</th><th>ค้างมาแล้ว</th></tr>
+                      </thead>
+                      <tbody>
+                        {stalled.map((r) => (
+                          <tr key={r.id}>
+                            <td>{r.request_no}</td>
+                            <td>{r.requester || '-'}</td>
+                            <td>{r.department || '-'}</td>
+                            <td>{STATUS_LABELS[r.status] || r.status}</td>
+                            <td><b>{formatWait(r.waitHours)}</b></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
 
               <div className="rp-card">

@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  requests: [],
+  items: [],
+  exportReportPdf: vi.fn(),
+}));
+
+vi.mock('../../lib/core/supabase.js', async () => {
+  const { queryBuilder } = await import('../../test/supabaseMock.js');
+  return {
+    supabase: {
+      from: (table) =>
+        queryBuilder(() => {
+          if (table === 'stock_requests') return { data: mocks.requests, error: null };
+          if (table === 'stock_request_items') return { data: mocks.items, error: null };
+          return { data: [], count: 7, error: null }; // stock_return_requests (นับอย่างเดียว)
+        }),
+    },
+  };
+});
+vi.mock('../../lib/export/exportPdfLazy.js', () => ({
+  prefetchPdfExport: () => {},
+  exportReportPdf: (...args) => mocks.exportReportPdf(...args),
+}));
+vi.mock('../../lib/export/excel.js', () => ({ exportRowsToXlsx: vi.fn() }));
+
+import ReportsPage from './ReportsPage.jsx';
+
+const hoursAgo = (h) => new Date(Date.now() - h * 36e5).toISOString();
+const row = (id, no, userId, name, dept, status, submittedH, approvedH) => ({
+  id,
+  request_no: no,
+  requester_id: userId,
+  department_id: dept,
+  status,
+  submitted_at: submittedH == null ? null : hoursAgo(submittedH),
+  approved_at: approvedH == null ? null : hoursAgo(approvedH),
+  completed_at: null,
+  created_at: hoursAgo((submittedH ?? 1) + 1),
+  requester: { user_id: userId, full_name: name },
+  department: { name: dept },
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  mocks.exportReportPdf.mockReset().mockResolvedValue(undefined);
+  mocks.requests = [
+    row('r1', 'REQ-001', 'u1', 'สมชาย', 'ซ่อมบำรุง', 'pending_approval', 60, null), // รออนุมัติ 60 ชม. → ค้าง
+    row('r2', 'REQ-002', 'u1', 'สมชาย', 'ซ่อมบำรุง', 'pending_approval', 10, null), // 10 ชม. → ยังไม่ค้าง
+    row('r3', 'REQ-003', 'u2', 'สมหญิง', 'ผลิต', 'pending_issue', 200, 100), // รอจ่าย 100 ชม. → ค้าง
+    row('r4', 'REQ-004', 'u2', 'สมหญิง', 'ผลิต', 'issued', 300, 290), // จ่ายแล้ว → ไม่ค้าง
+    row('r5', 'REQ-005', 'u3', 'วิชัย', 'ผลิต', 'draft', null, null), // ฉบับร่าง → ไม่นับ
+  ];
+  mocks.items = [
+    { request_id: 'r4', part_id: 'p1', quantity_requested: 5, quantity_issued: 4, part: { part_code: 'A1', part_name: 'สกรู', unit: 'ตัว' } },
+  ];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const stalledCard = async () => (await screen.findByRole('heading', { name: 'ใบเบิกที่ค้างนาน' })).closest('.rp-card');
+
+describe('ReportsPage', () => {
+  it('ค้างนานตามเกณฑ์เริ่มต้น 48/72 ชม. และข้ามใบที่ไม่เข้าเกณฑ์', async () => {
+    render(<ReportsPage />);
+    const card = within(await stalledCard());
+    expect(card.getByText('REQ-001')).toBeTruthy();
+    expect(card.getByText('REQ-003')).toBeTruthy();
+    expect(card.queryByText('REQ-002')).toBeNull();
+    expect(card.queryByText('REQ-004')).toBeNull();
+    expect(card.queryByText('REQ-005')).toBeNull();
+  });
+
+  it('การ์ดผู้เบิกมากสุดนับรายคนและไม่นับฉบับร่าง', async () => {
+    render(<ReportsPage />);
+    const card = (await screen.findByRole('heading', { name: 'ผู้เบิกมากสุด' })).closest('.rp-card');
+    const inCard = within(card);
+    expect(inCard.getByText('สมชาย')).toBeTruthy();
+    expect(inCard.getByText('สมหญิง')).toBeTruthy();
+    expect(inCard.getAllByText('2 ใบ')).toHaveLength(2);
+    expect(inCard.queryByText('วิชัย')).toBeNull();
+  });
+
+  it('ลบช่องเกณฑ์แล้วพิมพ์ใหม่ได้ รายการเปลี่ยน และจำค่าไว้', async () => {
+    render(<ReportsPage />);
+    const card = within(await stalledCard());
+    const input = card.getByLabelText(/รออนุมัติเกิน/);
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.change(input, { target: { value: '5' } });
+    await waitFor(() => expect(card.getByText('REQ-002')).toBeTruthy());
+    expect(localStorage.getItem('toms.report.approvalHours')).toBe('5');
+  });
+
+  it('ค่าไม่ถูกต้องไม่เปลี่ยนเกณฑ์ และคืนค่าเดิมเมื่อออกจากช่อง', async () => {
+    render(<ReportsPage />);
+    const card = within(await stalledCard());
+    const input = card.getByLabelText(/รออนุมัติเกิน/);
+    fireEvent.change(input, { target: { value: '999' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('48');
+    expect(localStorage.getItem('toms.report.approvalHours')).toBeNull();
+    expect(card.queryByText('REQ-002')).toBeNull();
+  });
+
+  it('ใช้ค่าเกณฑ์ที่จำไว้ตอนเปิดหน้า', async () => {
+    localStorage.setItem('toms.report.issueHours', '120');
+    render(<ReportsPage />);
+    const card = within(await stalledCard());
+    expect(card.getByLabelText(/รอจ่ายของเกิน/).value).toBe('120');
+    expect(card.queryByText('REQ-003')).toBeNull(); // รอจ่าย 100 ชม. ยังไม่เกิน 120
+    expect(card.getByText('REQ-001')).toBeTruthy();
+  });
+
+  it('ปุ่ม PDF ส่งรายการค้างนาน เกณฑ์ และผู้เบิกให้ตัวส่งออก', async () => {
+    render(<ReportsPage />);
+    await stalledCard();
+    fireEvent.click(screen.getByRole('button', { name: /ดาวน์โหลด PDF/ }));
+    await waitFor(() => expect(mocks.exportReportPdf).toHaveBeenCalledTimes(1));
+    const args = mocks.exportReportPdf.mock.calls[0][0];
+    expect(args.stalled.map((r) => r.request_no).sort()).toEqual(['REQ-001', 'REQ-003']);
+    expect(args.stallLimits).toEqual({ approvalHours: 48, issueHours: 72 });
+    expect(args.requesters.map((r) => r.name).sort()).toEqual(['สมชาย', 'สมหญิง']);
+  });
+});

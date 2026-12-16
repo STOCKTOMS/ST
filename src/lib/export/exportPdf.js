@@ -5,6 +5,7 @@ import { SIGNATURE_FONT } from '../../components/request/RequestDocument.jsx';
 import { requestFormHtml, stockCardFormHtml, stockCardCss, stockCardBlocksHtml, loadRequestModelByRef, loadReturnDocument, returnModel, loadBlankReturnDocument, blankReturnModel } from './exportForms.js';
 import { loadStockCards } from '../stock/stockCards.js';
 import { STATUS_LABELS as BASE_STATUS_LABELS, STATUS_COLORS } from '../core/constants.js';
+import { formatWait } from '../stock/reportStats.js';
 
 /**
  * สร้างไฟล์ PDF และดาวน์โหลดโดยตรง ไม่เปิดหน้าต่างพิมพ์ของเบราว์เซอร์
@@ -433,7 +434,7 @@ export async function exportLowStockPdf({ rows = [], filters = {} }) {
 }
 
 /* ================= รายงานและสถิติ ================= */
-export async function exportReportPdf({ range = {}, departmentName = 'ทุกแผนก', kpis = {}, weeks = [], topParts = [], depts = [], statuses = [], requests = [] }) {
+export async function exportReportPdf({ range = {}, departmentName = 'ทุกแผนก', kpis = {}, weeks = [], topParts = [], depts = [], statuses = [], requesters = [], stalled = null, stallLimits = {}, requests = [] }) {
   const fmtDay = (v) =>
     v ? new Date(`${v}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const rangeText = `${range.from ? fmtDay(range.from) : 'เริ่มต้น'} – ${range.to ? fmtDay(range.to) : 'ปัจจุบัน'}`;
@@ -485,6 +486,7 @@ export async function exportReportPdf({ range = {}, departmentName = 'ทุก�
       </div>
       <div class="rp-card"><h4>สินค้าถูกเบิกมากสุด</h4>${bars(topParts, (p) => p.name, (p) => p.qty, (p) => p.unit || '')}</div>
       <div class="rp-card"><h4>แยกตามแผนก</h4>${bars(depts, ([name]) => name, ([, n]) => n)}</div>
+      <div class="rp-card"><h4>ผู้เบิกมากสุด</h4>${bars(requesters, (r) => r.name, (r) => r.count, () => 'ใบ')}</div>
       <div class="rp-card"><h4>แยกตามสถานะ</h4>${bars(statuses, ([status]) => BASE_STATUS_LABELS[status] || status, ([, n]) => n, () => '', totalForStatus)}</div>
     </div>`;
 
@@ -511,6 +513,31 @@ export async function exportReportPdf({ range = {}, departmentName = 'ทุก�
       </tbody>
     </table>`);
 
+  // ใบเบิกที่ค้างนาน: แสดงเมื่อหน้ารายงานส่งรายการมา (null = ไม่แสดงหัวข้อนี้)
+  const stalledHtml = Array.isArray(stalled)
+    ? `<h2 class="sec">ใบเบิกที่ค้างนาน (รออนุมัติเกิน ${esc(stallLimits.approvalHours ?? 48)} ชม. หรือรอจ่ายของเกิน ${esc(stallLimits.issueHours ?? 72)} ชม.)</h2>${tableWrap(`
+    <table class="items">
+      <thead><tr><th>เลขที่</th><th>ผู้เบิก</th><th>แผนก</th><th>สถานะ</th><th>ค้างมาแล้ว</th></tr></thead>
+      <tbody>
+        ${
+          stalled.length
+            ? stalled
+                .map(
+                  (r) => `<tr>
+          <td>${dash(r.request_no)}</td>
+          <td>${dash(r.requester)}</td>
+          <td>${dash(r.department)}</td>
+          <td>${chip(BASE_STATUS_LABELS[r.status] || r.status || '-', STATUS_COLORS[r.status])}</td>
+          <td>${esc(formatWait(r.waitHours))}</td>
+        </tr>`
+                )
+                .join('')
+            : '<tr><td colspan="5" class="empty-row">ไม่มีใบเบิกค้างนานในช่วงที่เลือก</td></tr>'
+        }
+      </tbody>
+    </table>`)}`
+    : '';
+
   const html = pageHtml({
     title: 'รายงานและสถิติ',
     docNo: `${range.from || ''} – ${range.to || ''}`,
@@ -520,7 +547,7 @@ export async function exportReportPdf({ range = {}, departmentName = 'ทุก�
       ['ช่วงเวลา', esc(rangeText), 'w2'],
       ['แผนก', esc(departmentName), 'w2'],
     ],
-    bodyHtml: `${kpiHtml}${gridHtml}<h2 class="sec">รายการใบเบิกในช่วงที่เลือก (${requests.length} ใบ)</h2>${listHtml}`,
+    bodyHtml: `${kpiHtml}${gridHtml}${stalledHtml}<h2 class="sec">รายการใบเบิกในช่วงที่เลือก (${requests.length} ใบ)</h2>${listHtml}`,
   });
 
   await printHtml(html, `รายงานใบเบิก-${range.from || ''}_${range.to || ''}`);
