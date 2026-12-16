@@ -31,6 +31,6 @@
 - migrations ในแพ็กเกจนี้มีเพียงบางส่วน ไม่มีตารางพื้นฐาน/RLS/RPC ส่วนใหญ่ ให้ส่งออกจาก Supabase project จริงด้วย `npm run db:schema`
 - มี `package-lock.json` และ `.npmrc` แล้ว ใช้ `npm ci` ได้ ถ้าเปลี่ยน dependency ให้รัน `npm install` แล้ว commit lockfile ใหม่
 - `npm test` ใช้ vitest (เพิ่มเป็น devDependency แล้ว) ตรวจเวอร์ชันที่ติดตั้งว่าใช้ร่วมกับ Vite 8 ได้
-- `npm run lint`, `npm test` (107 tests) และ `npm run build` ผ่านแล้ว (15 ธ.ค. 2026) แต่ยังไม่มีเทสต์อัตโนมัติระดับหน้าจอ ให้ทดสอบ Login, เบิก, อนุมัติ, จ่าย, คืน, LINE บน Preview ก่อน deploy production
+- `npm run lint`, `npm test` (136 tests) และ `npm run build` ผ่านแล้ว (15 ธ.ค. 2026) แต่ยังไม่มีเทสต์อัตโนมัติระดับหน้าจอ ให้ทดสอบ Login, เบิก, อนุมัติ, จ่าย, คืน, LINE บน Preview ก่อน deploy production
 - ก่อน deploy Edge Functions ให้รัน migration `20261114_line_link_failures.sql` และตั้ง secret `ALLOWED_ORIGIN` เป็นโดเมนจริงของเว็บ (ถ้าไม่ตั้ง CORS จะเป็น `*`) และรัน `20261229_revoke_record_receive_details.sql`
 - ห้าม commit `.env.local`, Service Role Key, LINE channel secret
