@@ -1,0 +1,635 @@
+/* =========================================
+   FIX: SHOW MENU TEXT ON MOBILE
+   ========================================= */
+
+@media (max-width: 760px) {
+  .sidebar {
+    width: 210px !important;
+    flex: 0 0 210px !important;
+    padding: 14px 10px !important;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .sidebar-brand {
+    justify-content: flex-start !important;
+    gap: 10px;
+    padding: 0 4px 17px !important;
+  }
+
+  .sidebar-brand-copy {
+    display: flex !important;
+    min-width: 0;
+  }
+
+  .sidebar-section-label {
+    display: block !important;
+    font-size: 12px;
+  }
+
+  .sidebar-item {
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    padding: 12px 10px !important;
+    font-size: 12px !important;
+    text-align: left;
+    white-space: normal;
+    line-height: 1.6;
+  }
+
+  .sidebar-item.active {
+    font-size: 12px !important;
+  }
+
+  .sidebar-icon {
+    flex: 0 0 20px;
+    font-size: 17px;
+  }
+
+  .sidebar-chevron {
+    flex: 0 0 auto;
+  }
+
+  .sidebar-submenu {
+    margin-left: 24px;
+  }
+
+  .sidebar-subitem {
+    width: 100%;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .sidebar-bottom {
+    display: block !important;
+  }
+
+  .sidebar-user {
+    justify-content: flex-start;
+    padding: 7px 2px 12px !important;
+  }
+
+  .sidebar-user-copy {
+    display: flex !important;
+    min-width: 0;
+  }
+
+  .sidebar-user-copy strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .sidebar-logout {
+    display: block !important;
+    font-size: 12px;
+  }
+
+  .app-main {
+    margin-left: 210px !important;
+    width: calc(100% - 210px) !important;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 430px) {
+  .sidebar {
+    width: 180px !important;
+    flex: 0 0 180px !important;
+  }
+
+  .app-main {
+    margin-left: 180px !important;
+    width: calc(100% - 180px) !important;
+  }
+
+  .sidebar-item {
+    font-size: 12px !important;
+    padding: 11px 7px !important;
+  }
+
+  .sidebar-item.active {
+    font-size: 12px !important;
+  }
+
+  .sidebar-subitem {
+    font-size: 12px;
+  }
+}
+
+/* =========================================
+   MOBILE SIDEBAR: OPEN / CLOSE
+   ========================================= */
+
+/* ซ่อนปุ่มเมนูบนคอมพิวเตอร์ */
+.mobile-menu-toggle {
+  display: none;
+}
+
+.mobile-menu-backdrop {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* ปุ่มเปิด-ปิดเมนู */
+  .mobile-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border: 1px solid #e3e8ee;
+    border-radius: 10px;
+    background: #fff;
+    color: #26384d;
+    font-size: 23px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .app-main .topbar {
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .topbar-page-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar-page-title strong {
+    overflow-wrap: anywhere;
+  }
+
+  /* เมนูเริ่มต้น: ซ่อนอยู่นอกขอบซ้าย */
+  .app-layout .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 82vw) !important;
+    height: 100vh;
+    height: 100dvh;
+    flex: 0 0 min(280px, 82vw) !important;
+    overflow-y: auto;
+    overflow-x: hidden;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 0.25s ease,
+      visibility 0.25s ease;
+    z-index: 1002;
+    box-shadow: 8px 0 28px #10203a26;
+  }
+
+  /* เปิดเมนู */
+  .app-layout.mobile-menu-visible .sidebar {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  /* ฉากหลังเมื่อเปิดเมนู */
+  .app-layout .mobile-menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    padding: 0;
+    border: 0;
+    background: rgb(15 23 42 / 45%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s ease;
+  }
+
+  .app-layout.mobile-menu-visible .mobile-menu-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* เนื้อหาเต็มความกว้างเมื่อเมนูหุบ */
+  .app-layout .app-main {
+    width: 100% !important;
+    margin-left: 0 !important;
+    min-width: 0;
+  }
+
+  /* ให้หน้า Overview ใช้พื้นที่มือถือได้เต็ม */
+  .app-layout .dashboard {
+    width: 100%;
+    max-width: none;
+  }
+
+  /* ป้องกันเมนูแสดงข้อความแบบไอคอนอย่างเดียว */
+  .app-layout .sidebar-item {
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    font-size: 12px !important;
+  }
+
+  .app-layout .sidebar-item.active {
+    font-size: 12px !important;
+  }
+
+  .app-layout .sidebar-brand-copy,
+  .app-layout .sidebar-section-label,
+  .app-layout .sidebar-user-copy,
+  .app-layout .sidebar-logout {
+    display: initial;
+  }
+
+  .app-layout .sidebar-brand-copy {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-layout .sidebar-section-label {
+    display: block;
+  }
+
+  .app-layout .sidebar-user-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .app-layout .sidebar-logout {
+    display: block;
+    width: 100%;
+  }
+}
+
+/* ลดการเคลื่อนไหว หากผู้ใช้ตั้งค่าไว้ในอุปกรณ์ */
+@media (prefers-reduced-motion: reduce) {
+  .app-layout .sidebar,
+  .app-layout .mobile-menu-backdrop {
+    transition: none;
+  }
+}
+
+/* =========================================
+   TOMS STOCK - Responsive Mobile Sidebar
+   ========================================= */
+
+.mobile-menu-toggle {
+  display: none;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app.app-layout {
+    display: block;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  /* ซ่อน Sidebar ออกนอกหน้าจอ */
+  .app-layout .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1001;
+
+    width: min(82vw, 300px);
+    max-width: 300px;
+    height: 100vh;
+    height: 100dvh;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
+
+    box-shadow: 8px 0 28px rgba(15, 23, 42, 0.18);
+  }
+
+  /* แสดง Sidebar เมื่อเปิดเมนู */
+  .app-layout .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+
+  /* พื้นหลังด้านหลังเมนู */
+  .app-layout .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+
+    border: none;
+    border-radius: 0;
+    background: rgba(15, 23, 42, 0.45);
+
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* พื้นที่เนื้อหาหลักใช้ความกว้างเต็มจอ */
+  .app-layout .app-main {
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  /* แถบด้านบน */
+  .app-layout .topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    width: 100%;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* ปุ่มเปิดและปิดเมนู */
+  .app-layout .mobile-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 40px;
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+
+    border: 1px solid #dbe4f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #2c3a4b;
+
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .app-layout .mobile-menu-toggle:focus-visible {
+    outline: 2px solid #3f72a8;
+    outline-offset: 2px;
+  }
+
+  .app-layout .topbar-page-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-layout .topbar-page-title strong {
+    overflow-wrap: anywhere;
+  }
+
+  .app-layout .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .app-layout .logout-button {
+    white-space: nowrap;
+  }
+
+  /* ลดช่องว่างเนื้อหา Dashboard */
+  .app-layout .dashboard {
+    width: 100%;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .app-layout .dashboard-welcome {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .app-layout .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* ป้องกันตารางทำให้หน้าจอกว้างเกินไป */
+  .app-layout .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-layout .parts-table {
+    min-width: 560px;
+  }
+
+  .app-layout .movement-chart-container {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .app-layout .movement-chart {
+    max-width: 100%;
+  }
+}
+
+/* ลดการเคลื่อนไหว หากผู้ใช้ตั้งค่าไว้ในอุปกรณ์ */
+@media (prefers-reduced-motion: reduce) {
+  .app-layout .sidebar {
+    transition: none;
+  }
+}
+
+/* =========================================
+   TOMS STOCK - FINAL MOBILE SIDEBAR FIX
+   ========================================= */
+
+/* ซ่อนปุ่มเมนูบนหน้าจอคอมพิวเตอร์ */
+.app-layout .mobile-menu-toggle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app.app-layout {
+    display: block;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  /* ปุ่ม ☰ บนแถบด้านบน */
+  .app-layout .mobile-menu-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 42px;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid #e3e8ee;
+    border-radius: 10px;
+    background: #fff;
+    color: #26384d;
+    font-size: 23px;
+    line-height: 1;
+    cursor: pointer;
+    position: relative;
+    z-index: 1003;
+  }
+
+  /* Sidebar ปิดอยู่ */
+  .app-layout .sidebar {
+    position: fixed !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 82vw) !important;
+    max-width: 280px;
+    height: 100vh;
+    height: 100dvh;
+    flex: 0 0 min(280px, 82vw) !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0.25s ease;
+    z-index: 1002;
+    padding: 20px 14px 14px !important;
+    background: #26384d;
+  }
+
+  /* Sidebar เปิดอยู่ */
+  .app-layout .sidebar.sidebar-open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  /* แสดงชื่อเมนู ไม่แสดงเฉพาะไอคอน */
+  .app-layout .sidebar-brand {
+    justify-content: flex-start;
+  }
+
+  .app-layout .sidebar-brand-copy,
+  .app-layout .sidebar-section-label,
+  .app-layout .sidebar-user-copy {
+    display: flex !important;
+  }
+
+  .app-layout .sidebar-section-label {
+    display: block !important;
+  }
+
+  .app-layout .sidebar-item,
+  .app-layout .sidebar-item.active {
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    padding: 12px !important;
+    font-size: 12px !important;
+    text-align: left;
+  }
+
+  .app-layout .sidebar-icon {
+    flex: 0 0 20px;
+    font-size: 17px;
+  }
+
+  .app-layout .sidebar-bottom {
+    display: block !important;
+    margin-top: auto;
+  }
+
+  .app-layout .sidebar-user {
+    justify-content: flex-start;
+  }
+
+  .app-layout .sidebar-logout {
+    display: block !important;
+    width: 100%;
+  }
+
+  /* ฉากหลังเมื่อเปิดเมนู */
+  .app-layout .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: rgba(15, 23, 42, 0.45);
+    cursor: pointer;
+  }
+
+  /* เนื้อหาหลักใช้เต็มความกว้าง */
+  .app-layout .app-main {
+    width: 100% !important;
+    min-width: 0;
+    margin-left: 0 !important;
+  }
+
+  .app-layout .topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .app-layout .topbar-page-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-layout .topbar-page-title strong {
+    overflow-wrap: anywhere;
+  }
+
+  .app-layout .topbar-actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .app-layout .dashboard {
+    width: 100%;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .app-layout .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-layout .parts-table {
+    min-width: 560px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-layout .sidebar {
+    transition: none;
+  }
+}

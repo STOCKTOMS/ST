@@ -1,3 +1,13 @@
+## 2026-12-16 — แยกไฟล์ + PWA + การเข้าถึง (REV.17)
+- **แยก `App.jsx`:** ย้ายข้อมูลคงที่ของเมนู (`PAGE_META`, `PAGE_TITLES`, `KNOWN_PAGES`, ป้ายบทบาท ฯลฯ) ไป `src/lib/core/pageMeta.js` และ `PageHeading`/`SidebarBadge` ไป `src/components/common/PageHeading.jsx` (App.jsx ลดจาก ~3,380 เหลือ ~3,230 บรรทัด พฤติกรรมเดิม) ส่วนเนื้อหาของ `MainApp` ยังไม่แตะ เพราะ state ของแผนก/เชิญพนักงาน/รายการสินค้าผูกกันอยู่ ต้องมีเทสต์หน้าจอรองรับก่อน
+- **แยก `app.css` (3,929 บรรทัด):** เป็น 5 ไฟล์ใน `src/styles/app/` ตัดตามลำดับเดิมต่อเนื่อง (`app.css` เหลือเฉพาะ `@import` ห้ามสลับลำดับ) ตรวจแล้ว CSS ที่ build ออกมา **เหมือนเดิมทุกไบต์**
+- **การเข้าถึง:** เพิ่มปุ่ม "ข้ามไปเนื้อหาหลัก" (skip link, โผล่เมื่อกด Tab) และ `id="main-content"` ที่ `<main>`
+- **PWA (`manifest.webmanifest`):** เพิ่มไอคอน maskable (ใช้ `icon-maskable-512.png` ที่มีอยู่แล้วแต่ไม่เคยอ้างถึง), `id`, `categories` และทางลัด 3 รายการ (สร้างใบเบิก / ใบเบิกทั้งหมด / อนุมัติใบเบิก)
+- **`index.html`:** เพิ่ม `description`, `robots noindex` (ระบบภายใน) และ `<noscript>`
+- **`public/_headers`:** เพิ่ม `Strict-Transport-Security` และแคช manifest 1 ชั่วโมง
+- **เทสต์:** เพิ่ม `pageMeta.test.js` (ตรวจเมนู/ชื่อหน้า/ไอคอนสอดคล้องกัน) และ `pwaConfig.test.js` (ไอคอน manifest มีไฟล์จริง, ทางลัดชี้หน้าที่มีอยู่, security headers ครบ) รวม 122 tests
+- ยังไม่ได้ทำ: ขนาด chunk `exportPdf` (~1.3 MB) เป็นไลบรารี html2pdf/jsPDF/html2canvas ที่โหลดเมื่อกดส่งออกเท่านั้น (แคชโดย service worker) ลดได้ต้องเปลี่ยนวิธีสร้าง PDF; บังคับ CSP เต็มชุด ต้องเปิดดู Console ทุกหน้าบนเบราว์เซอร์จริงก่อน
+
 ## 2026-12-15 — แก้ช่องโหว่ audit / CSP / สิทธิ์ฟังก์ชัน (REV.16)
 - **`npm audit`:** เพิ่ม `overrides` `exceljs → unzipper ^0.12.5` ปิดช่องโหว่ระดับ high (Zip Slip) เหลือระดับ moderate ที่ไม่กระทบ CI (`--audit-level=high` ผ่านแล้ว) อัปเดต `package-lock.json` ทดสอบเขียน/อ่านไฟล์ .xlsx แล้ว
 - **CSP (`public/_headers`):** บังคับใช้ชุดย่อย `object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` ชุดเต็มยังเป็น Report-Only

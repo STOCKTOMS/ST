@@ -1,0 +1,704 @@
+/* ===== TOMS STOCK: Expandable User Management Menu ===== */
+
+.sidebar-parent {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 10px;
+}
+
+.sidebar-item-label {
+  flex: 1;
+}
+
+.sidebar-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.sidebar-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+.sidebar-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 8px 18px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.sidebar-item.sidebar-subitem {
+  width: 100%;
+  padding-left: 12px;
+  font-size: 0.92em;
+}
+
+.sidebar-subitem-dot {
+  display: inline-block;
+  width: 14px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.sidebar-subitem.active {
+  font-weight: 600;
+}
+
+.sidebar-parent:focus-visible,
+.sidebar-subitem:focus-visible {
+  outline: 2px solid #7fa6cf;
+  outline-offset: 2px;
+}
+
+/* ปรับขนาดตัวอักษรเมนูย่อยให้เท่ากับเมนูหลัก */
+.sidebar-item.sidebar-subitem {
+  font-size: inherit;
+  font-family: inherit;
+  font-weight: inherit;
+}
+/* Browser: ปรับขนาดตัวอักษรเมนูย่อยให้เท่ากับเมนูหลัก */
+.sidebar-item.sidebar-subitem {
+  font-size: inherit !important;
+  font-family: inherit;
+}
+
+/* ใช้ฟอนต์เดียวทั้งระบบ (Noto Sans Thai) (รวมองค์ประกอบฟอร์มและตาราง) */
+html,
+body,
+button,
+input,
+select,
+textarea,
+table,
+th,
+td,
+label,
+option {
+  font-family: var(--font-sans);
+}
+
+
+/* =========================================
+   MOBILE FIX: สีฟอนต์ + ข้อมูลฝั่งขวาถูกตัด
+   (วางท้ายไฟล์เพื่อให้ override ของเดิม)
+   ========================================= */
+
+/* 1) สีฟอนต์: index.css ตั้ง color-scheme: light dark และสลับตัวอักษรหัวข้อ
+      เป็นสีขาวเมื่อมือถือเปิด Dark Mode แต่พื้นหลังของแอปเป็นสีอ่อนเสมอ
+      จึงบังคับให้ใช้ธีมสว่างและกำหนดสีตัวอักษรให้ชัดเจน */
+:root {
+  color-scheme: light;
+  color: #2c3a4b;
+}
+
+body,
+#root {
+  color: #2c3a4b;
+}
+
+#root h1,
+#root h2,
+#root h3,
+#root h4,
+#root h5,
+#root h6 {
+  color: #2c3a4b;
+}
+
+#root p,
+#root label,
+#root td,
+#root li,
+#root legend {
+  color: inherit;
+}
+
+#root input,
+#root select,
+#root textarea {
+  color: #2c3a4b;
+  background-color: #fff;
+  -webkit-text-fill-color: #2c3a4b;
+}
+
+#root input::placeholder,
+#root textarea::placeholder {
+  color: #7d8a9b;
+  -webkit-text-fill-color: #7d8a9b;
+}
+
+#root input:disabled,
+#root select:disabled,
+#root textarea:disabled {
+  color: #667487;
+  -webkit-text-fill-color: #667487;
+  background-color: #f1f4f9;
+}
+
+/* แถบเมนูด้านข้าง: พื้นน้ำเงินเข้ม ตัวอักษรขาว / รายการที่เลือกเป็นแถบเทา ตัวอักษรน้ำเงินเข้ม */
+#root .sidebar,
+#root .sidebar h1,
+#root .sidebar h2,
+#root .sidebar h3,
+#root .sidebar p {
+  color: #fff;
+}
+
+#root .sidebar .sidebar-item,
+#root .sidebar .sidebar-item:hover,
+#root .sidebar .sidebar-brand,
+#root .sidebar .sidebar-brand-copy strong {
+  color: #fff;
+}
+
+#root .sidebar .sidebar-item.active,
+#root .sidebar .sidebar-item.active:hover {
+  color: #17243a;
+  background: #e5e8ec;
+}
+
+#root .sidebar .sidebar-brand-copy small {
+  color: #9fb5d4;
+}
+
+/* ปุ่มหลักที่พื้นเข้ม ต้องเป็นตัวอักษรสีขาว */
+#root .refresh-button {
+  -webkit-text-fill-color: currentColor;
+}
+
+/* 2) ข้อมูลฝั่งขวา: ไม่ให้เนื้อหาดันความกว้างหน้าจอ
+      แล้วถูก overflow-x: clip ตัดทิ้ง ให้เลื่อนดูเฉพาะในกล่องของตัวเองแทน */
+#root,
+.app,
+.app-main,
+.dashboard {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  #root {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+    border-inline: 0;
+  }
+
+  .app.app-layout {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+
+  .app-layout .app-main,
+  .app-layout .dashboard {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .app-layout .dashboard-widget,
+  .app-layout .parts-panel {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ตารางทุกหน้า (ใบเบิก, คืนวัสดุ, ลายเซ็น ฯลฯ) เลื่อนซ้าย-ขวาได้ */
+  .app-layout .dashboard table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-layout .dashboard table th,
+  .app-layout .dashboard table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-layout .dashboard img,
+  .app-layout .dashboard canvas,
+  .app-layout .dashboard svg {
+    max-width: 100%;
+  }
+
+  /* แถวที่เป็น flex / grid ต้องย่อได้ และตัดคำยาวลงบรรทัดใหม่ */
+  .app-layout .dashboard article,
+  .app-layout .dashboard section,
+  .app-layout .dashboard div {
+    min-width: 0;
+  }
+
+  .app-layout .dashboard p,
+  .app-layout .dashboard strong,
+  .app-layout .dashboard span,
+  .app-layout .dashboard small,
+  .app-layout .dashboard h2,
+  .app-layout .dashboard h3,
+  .app-layout .dashboard h4 {
+    overflow-wrap: anywhere;
+  }
+
+  .app-layout .dashboard .parts-heading,
+  .app-layout .dashboard .widget-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .app-layout .dashboard .action-cell {
+    flex-wrap: wrap;
+  }
+
+  .app-layout .topbar-actions .logout-button {
+    padding: 8px 10px;
+  }
+}
+
+/* ตารางรายการในใบเบิก (มือถือ): ให้เป็นกรอบเหมือนหน้ารายการสินค้า */
+@media (max-width: 768px) {
+  .app-layout .parts-panel .table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #ebeff4;
+    border-radius: 10px;
+    background: #fff;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-layout .parts-panel .table-wrap .parts-table {
+    display: table;
+    width: 100%;
+    min-width: 760px;
+  }
+
+  .app-layout .parts-panel .table-wrap .parts-table th {
+    white-space: nowrap;
+  }
+
+  .app-layout .parts-panel .table-wrap .parts-table th,
+  .app-layout .parts-panel .table-wrap .parts-table td {
+    padding: 11px 10px;
+  }
+}
+
+
+/* =========================================
+   DASHBOARD: การ์ดสรุปที่กดได้ / คำขอเบิกบรรทัดเดียว / วงล้อสถานะสินค้า
+   ========================================= */
+
+.summary-card-link {
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.summary-card-link:hover {
+  border-color: #b9cdf0;
+  box-shadow: 0 8px 22px #193c6812;
+  transform: translateY(-1px);
+}
+
+.summary-card-link:focus-visible {
+  outline: 2px solid #3f72a8;
+  outline-offset: 2px;
+}
+
+/* คำขอเบิกล่าสุด: 1 รายการ = 1 บรรทัด */
+.recent-request-row.recent-request-single {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  min-width: 0;
+}
+
+.recent-request-single .rr-no {
+  flex: 0 0 auto;
+  color: #26384d;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.recent-request-single .rr-date {
+  flex: 0 0 auto;
+  color: #667487;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.recent-request-single .rr-desc {
+  flex: 1 1 0;
+  min-width: 0;
+  color: #566579;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-request-single .request-status-pill {
+  flex: 0 0 auto;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+/* วงล้อสถานะสินค้า */
+.stock-donut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 6px 0;
+}
+
+.stock-donut-chart {
+  position: relative;
+  width: 190px;
+  height: 190px;
+  flex: 0 0 190px;
+}
+
+.stock-donut-chart svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stock-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.stock-donut-center strong {
+  font-size: 26px;
+  line-height: 1.2;
+  color: #2c3a4b;
+}
+
+.stock-donut-center small {
+  font-size: 11px;
+  color: #667487;
+}
+
+.stock-donut-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 190px;
+}
+
+.stock-donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: #2c3a4b;
+}
+
+.stock-donut-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: 0 0 12px;
+}
+
+.stock-legend-label {
+  flex: 1;
+}
+
+.stock-legend-value {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ข้อมูลผู้ใช้งาน: ป้ายสถานะบัญชีใหญ่ขึ้น ไม่ให้ตัวอักษรซ้อนกัน */
+.admin-status-active,
+.admin-status-inactive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 110px;
+  padding: 8px 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  text-align: center;
+}
+
+td:has(> .admin-status-active),
+td:has(> .admin-status-inactive) {
+  min-width: 150px;
+  white-space: nowrap;
+}
+
+/* มือถือ */
+@media (max-width: 768px) {
+  .app-layout .summary-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .app-layout .summary-card {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* คำขอเบิกยังคงอยู่บรรทัดเดียว ตัดรายละเอียดด้วย ... */
+  .app-layout .recent-request-row.recent-request-single {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .app-layout .recent-request-single .rr-no,
+  .app-layout .recent-request-single .rr-date,
+  .app-layout .recent-request-single .rr-desc {
+    overflow-wrap: normal;
+    font-size: 11px;
+  }
+
+  .app-layout .recent-request-single .rr-date {
+    display: none;
+  }
+
+  .app-layout .recent-request-single .request-status-pill {
+    margin-left: 0;
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .app-layout .stock-donut {
+    gap: 16px;
+  }
+
+  .app-layout .stock-donut-chart {
+    width: 160px;
+    height: 160px;
+    flex-basis: 160px;
+  }
+
+  /* ป้ายสถานะบัญชีบนมือถือ (override กฎ overflow-wrap ของ span ด้านบน) */
+  .app-layout .dashboard .admin-status-active,
+  .app-layout .dashboard .admin-status-inactive {
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .app-layout .dashboard td:has(> .admin-status-active),
+  .app-layout .dashboard td:has(> .admin-status-inactive) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+/* แท็บในหน้า "สร้างใบเบิกและคืนของ" */
+.page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.page-tab {
+  border: 1px solid #e3e8ee;
+  border-radius: 10px;
+  background: #fff;
+  color: #2c3a4b;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.page-tab:hover {
+  background: #edf3f9;
+}
+
+.page-tab.active {
+  background: #2f5d8f;
+  border-color: #2f5d8f;
+  color: #fff;
+}
+
+.page-tab:focus-visible {
+  outline: 2px solid #3f72a8;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .page-tab {
+    flex: 1 1 0;
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+}
+
+
+/* =========================================
+   MOBILE: ลำดับวิดเจ็ตหน้าหลัก + ปุ่มรีเฟรชอยู่ข้างหัวข้อ (ทุกหน้า)
+   ========================================= */
+@media (max-width: 768px) {
+  /* สถานะใบเบิก (วงล้อ) อยู่ก่อนคำขอเบิกล่าสุด */
+  .app-layout .dashboard-analytics-grid > .request-status-widget {
+    order: -1;
+  }
+
+  /* หัวข้อ + ปุ่มรีเฟรช อยู่แถวเดียวกัน */
+  .app-layout .dashboard-welcome,
+  .app-layout .parts-heading,
+  .app-layout .request-list-header {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .app-layout .dashboard-welcome > div:first-child,
+  .app-layout .parts-heading > div:first-child,
+  .app-layout .request-list-header > div:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .app-layout .dashboard-welcome > button,
+  .app-layout .parts-heading > button,
+  .app-layout .request-list-header > button {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+    font-size: 12px;
+    min-height: 0;
+  }
+}
+
+
+/* =========================================
+   MOBILE: ฟอร์มสร้างใบเบิก ชื่อช่องอยู่ซ้าย กล่องกรอกอยู่ขวา
+   ========================================= */
+@media (max-width: 768px) {
+  .app-layout .form-rows {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .app-layout .form-row {
+    grid-template-columns: 104px minmax(0, 1fr) !important;
+    align-items: center;
+    gap: 10px !important;
+    font-size: 13px;
+  }
+
+  .app-layout .form-row > span {
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .app-layout .form-row input,
+  .app-layout .form-row select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+  }
+
+  .app-layout .form-box {
+    padding: 12px !important;
+    gap: 8px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .app-layout .form-row {
+    grid-template-columns: 92px minmax(0, 1fr) !important;
+  }
+}
+
+
+/* =========================================
+   ฟอร์มค้นหา/กรอง: ชื่อเมนูอยู่ซ้าย กล่องกรอกอยู่ขวา
+   (ประวัติใบเบิกวัสดุ + รายการสินค้า)
+   ========================================= */
+
+/* ประวัติใบเบิกวัสดุ */
+.app-layout .request-list-toolbar {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 12px !important;
+}
+
+.app-layout .request-list-toolbar .request-list-label {
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+/* รายการสินค้า */
+.parts-filters {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.parts-filters > label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3e4d60;
+  line-height: 1.5;
+}
+
+.parts-filters > .search-input {
+  margin: 0;
+  min-width: 0;
+}
+
+.parts-filters > .description {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 768px) {
+  .app-layout .request-list-toolbar .request-list-label {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .app-layout .parts-filters {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 10px;
+  }
+
+  .app-layout .parts-filters > label {
+    font-size: 12px;
+  }
+
+  .app-layout .parts-filters > .search-input {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+}

@@ -56,3 +56,28 @@
     position: static;
   }
 }
+
+/* 4) ปุ่มข้ามไปเนื้อหาหลัก — ซ่อนไว้จนกว่าจะกด Tab ครั้งแรก (ผู้ใช้คีย์บอร์ด/โปรแกรมอ่านหน้าจอ) */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #1f3f66;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #1f3f66;
+}
+#main-content:focus {
+  outline: none;
+}

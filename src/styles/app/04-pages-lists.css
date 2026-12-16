@@ -1,0 +1,373 @@
+/* =========================================
+   DASHBOARD: การ์ดสรุป 5 ใบ + วงล้อ 2 วง (ใบเบิก / ใบคืนของ)
+   ========================================= */
+@media (min-width: 1151px) {
+  .summary-grid {
+    grid-template-columns: repeat(var(--summary-cols, 5), minmax(0, 1fr));
+  }
+
+  .dashboard-analytics-grid.dashboard-analytics-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dashboard-analytics-grid.dashboard-analytics-two > .recent-requests-widget {
+  grid-column: 1 / -1;
+}
+
+.dashboard-analytics-grid.dashboard-analytics-two > .request-status-widget {
+  padding: 22px;
+}
+
+.dashboard-analytics-grid.dashboard-analytics-single > .request-status-widget {
+  grid-column: 1 / -1;
+}
+
+/* =========================
+   ปุ่มการแจ้งเตือน (มุมขวาบน)
+========================= */
+
+.notif-wrap {
+  position: relative;
+}
+
+.notif-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #e3e8ee;
+  border-radius: 8px;
+  padding: 9px 14px;
+  color: #2f5d8f;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.notif-button:hover {
+  background: #edf3f9;
+}
+
+.notif-badge {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  background: #fff;
+  color: #2c3a4b;
+  border: 1px solid #e3e8ee;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+  text-align: left;
+}
+
+.notif-panel-title {
+  padding: 6px 10px 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: #2c3a4b;
+}
+
+.notif-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  background: #fff;
+  border: 0;
+  border-radius: 8px;
+  color: #334155;
+  font-size: 13px;
+  text-align: left;
+}
+
+.notif-item small {
+  color: #667487;
+  white-space: nowrap;
+}
+
+.notif-empty {
+  padding: 10px;
+  color: #667487;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .notif-label {
+    display: none;
+  }
+
+  .notif-button {
+    padding: 8px 10px;
+  }
+}
+
+/* =========================
+   การแจ้งเตือน: รายการในเมนู + ประวัติ
+========================= */
+
+.notif-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.notif-item-new {
+  background: #eff6ff;
+}
+
+.notif-history-link {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 10px;
+  border: 0;
+  border-top: 1px solid #e5eaf2;
+  background: transparent;
+  color: #2f5d8f;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.notif-history-link:hover {
+  background: #edf3f9;
+}
+
+.notif-history-filters {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+@media (max-width: 640px) {
+  .notif-history-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================
+   DESIGN REFRESH: ไอคอน / แถบเลื่อน / รายละเอียดเล็กน้อย
+   ========================================= */
+html { font-size: 16px; }
+body { font-size: 16px; line-height: 1.6; }
+
+.ui-icon {
+  flex: none;
+  vertical-align: -0.2em;
+  margin-inline-end: 0.4em;
+}
+.sidebar-icon .ui-icon,
+.sidebar-chevron .ui-icon,
+.mobile-menu-toggle .ui-icon,
+.notif-bell .ui-icon {
+  margin: 0;
+  vertical-align: middle;
+}
+.notif-bell { display: inline-grid; place-items: center; }
+
+/* มือถือ: ให้ส่วนเมนูเลื่อนเองได้ ไม่ให้ทั้งแถบเลื่อน */
+@media (max-width: 768px) {
+  .app-layout .sidebar { overflow: hidden; }
+  .app-layout .sidebar-nav { padding-bottom: 8px; }
+}
+
+/* แถบเลื่อนของทั้งหน้าให้บางและกลมกลืน */
+* { scrollbar-width: thin; scrollbar-color: #cfd8e2 transparent; }
+
+
+/* =========================================
+   DASHBOARD: แถบสวัสดี / ปุ่มแจ้งเตือน
+   ========================================= */
+.dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding: 28px 32px;
+  border-radius: 20px;
+  color: #fff;
+  background: linear-gradient(120deg, #1f3a5f 0%, #3f72a8 100%);
+  box-shadow: 0 10px 28px rgba(31, 58, 95, 0.18);
+  animation: heroIn 0.5s ease both;
+}
+
+.hero-circle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.hero-circle-1 { right: -40px; top: -60px; width: 260px; height: 260px; }
+.hero-circle-2 { right: 140px; bottom: -90px; width: 200px; height: 200px; background: rgba(255, 255, 255, 0.06); }
+
+.hero-copy,
+.hero-actions { position: relative; min-width: 0; }
+
+.hero-date { font-size: 13px; color: #d6e4f3; }
+
+#root .dashboard-hero h2 {
+  margin: 4px 0 6px;
+  font-size: 26px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.hero-summary { font-size: 14px; color: #e4edf7; }
+.hero-summary b { color: #fff; font-weight: 700; }
+
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.hero-btn .ui-icon { margin: 0; vertical-align: middle; }
+.hero-btn-primary { background: #fff; color: #2f5d8f; border: 0; font-weight: 600; }
+.hero-btn-primary:hover { background: #f3f7fb; transform: translateY(-1px); }
+.hero-btn-ghost { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.55); }
+.hero-btn-ghost:hover { background: rgba(255, 255, 255, 0.12); }
+.hero-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+@keyframes heroIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 600px) {
+  .dashboard-hero { padding: 22px 20px; }
+  #root .dashboard-hero h2 { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-hero { animation: none; }
+  .hero-btn { transition: none; }
+}
+
+/* ปุ่มการแจ้งเตือน + ตัวเลขแบบเม็ดยา */
+.notif-button {
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  color: #3e4d60;
+  font-size: 13px;
+  transition: background 0.15s ease;
+}
+
+.notif-button:hover { background: #f6f8fa; }
+
+.notif-badge {
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #c2413a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+
+/* =========================================
+   เมนูโปรไฟล์ (ลายเซ็น / ตั้งค่า LINE)
+   ========================================= */
+.profile-menu-wrap {
+  position: relative;
+}
+
+.profile-menu-trigger {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.profile-menu-trigger:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.profile-menu-trigger .sidebar-chevron {
+  margin-left: auto;
+  color: #9fb5d4;
+  transform: rotate(180deg);
+}
+
+.profile-menu-trigger .sidebar-chevron.expanded {
+  transform: rotate(0deg);
+}
+
+.profile-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid #dbe3ee;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(15, 35, 70, 0.22);
+}
+
+#root .profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #2c3a4b;
+  -webkit-text-fill-color: #2c3a4b;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#root .profile-menu-item:hover,
+#root .profile-menu-item.active {
+  background: #edf3f9;
+  color: #1f4e8c;
+  -webkit-text-fill-color: #1f4e8c;
+}

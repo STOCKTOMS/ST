@@ -2,6 +2,7 @@
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
+  Strict-Transport-Security: max-age=31536000
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
   # CSP ชุดย่อยที่บังคับใช้แล้ว (ไม่กระทบการทำงานของหน้าเว็บ: ไม่มี plugin/iframe/base tag ใดถูกใช้)
@@ -15,6 +16,10 @@
 # Service worker ต้องถูกตรวจเวอร์ชันใหม่ทุกครั้ง ไม่ให้ค้างในแคชของเบราว์เซอร์
 /sw.js
   Cache-Control: no-cache
+
+# manifest เปลี่ยนไม่บ่อย แต่ไม่ควรค้างนานเมื่อแก้ไอคอน/ทางลัด
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600
 
 # ไฟล์ที่ Vite สร้างชื่อแบบมี hash แคชได้ยาว
 /assets/*

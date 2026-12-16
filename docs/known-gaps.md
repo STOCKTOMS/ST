@@ -37,7 +37,7 @@
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:
-- แยกไฟล์ใหญ่: `App.jsx` (~3,380 บรรทัด), `App.css` (~3,900), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
+- แยกไฟล์ใหญ่: `App.jsx` (ข้อมูลเมนูแยกแล้วใน REV.17 เหลือ ~3,230 บรรทัด ส่วน `MainApp` ยังไม่แยก), ~~`app.css`~~ (แยกเป็น 5 ไฟล์แล้ว REV.17), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
 - จัดกลุ่มเมนูใน `App.jsx`: ภาพรวม / งานเบิก–คืน / คลังสินค้า / อนุมัติและจ่ายของ / รายงานและส่งออก / ตั้งค่าระบบ
 - ล้าง `employee_code` ที่ยังค้างใน `App.jsx`, `pages/AdminUsers.jsx`, `pages/ChainOfCommandPage.jsx` (ตัวนำเข้า CSV ยังใช้เป็นรหัสภายในทางเทคนิค ต้องแก้พร้อม Edge Function `invite-employee` และ migration)
 

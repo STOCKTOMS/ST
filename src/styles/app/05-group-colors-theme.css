@@ -1,0 +1,512 @@
+/* =====================================================
+   TOMS STOCK: สีประจำกลุ่มเมนู + สีสถานะ (ค่ากลาง)
+   - แก้สีที่นี่ที่เดียว แถบเมนู แถบหัวหน้า และป้ายตัวเลขจะเปลี่ยนตาม
+   - ใช้ผ่าน data-group="..." ซึ่งกำหนด --grp (สีหลัก), --grp-dark (เฉดเข้มสำหรับตัวอักษร),
+     --grp-soft (พื้นอ่อน), --grp-line (เส้นขอบ), --grp-on (สีไอคอนบนสีหลัก)
+   - --page-accent = สีประจำหน้าปัจจุบัน (ตั้งที่ .app-main) ธีมวันสำคัญจึงทับเฉพาะ
+     ส่วนหัวแดชบอร์ดได้ โดยไม่กระทบหน้าอื่น
+===================================================== */
+:root {
+  /* สีสถานะ: ใช้ความหมายเดียวกันทุกหน้า */
+  --status-bad: #d64545;
+  --status-bad-soft: #fdeaea;
+  --status-bad-dark: #9b1c1c;
+  --status-warn: #d9a300;
+  --status-warn-soft: #fff6dc;
+  --status-warn-dark: #7a5400;
+  --status-ok: #2fa660;
+  --status-ok-soft: #e5f6ec;
+  --status-ok-dark: #1b6b3c;
+}
+
+[data-group='home']      { --grp: #3f72a8; --grp-dark: #2f5d8f; --grp-soft: #edf3f9; --grp-line: #dbe6f1; --grp-on: #fff; }
+[data-group='request'] { --grp: #1d4ed8; --grp-dark: #1e40af; --grp-soft: #e8efff; --grp-line: #c7d6fb; --grp-on: #fff; }
+[data-group='warehouse'] { --grp: #0f766e; --grp-dark: #0b5f58; --grp-soft: #e3f6f4; --grp-line: #b5e6e1; --grp-on: #fff; }
+[data-group='lowstock'] { --grp: #c2410c; --grp-dark: #9a3412; --grp-soft: #fff0e6; --grp-line: #fdc9a6; --grp-on: #fff; }
+[data-group='approval'] { --grp: #b45309; --grp-dark: #92400e; --grp-soft: #fff4de; --grp-line: #f6d9a0; --grp-on: #fff; }
+[data-group='report'] { --grp: #4338ca; --grp-dark: #3730a3; --grp-soft: #ecebfd; --grp-line: #cfcdf7; --grp-on: #fff; }
+[data-group='admin'] { --grp: #6d28d9; --grp-dark: #5b21b6; --grp-soft: #f1e9fd; --grp-line: #d9c6f6; --grp-on: #fff; }
+[data-group='notify'] { --grp: #15803d; --grp-dark: #166534; --grp-soft: #e3f6ea; --grp-line: #b9e3c9; --grp-on: #fff; }
+
+.app-main {
+  --page-accent: var(--grp, var(--primary, #3f72a8));
+}
+
+/* เส้นสีประจำกลุ่มใต้แถบบนสุดของทุกหน้า */
+.app-main[data-group] .topbar {
+  box-shadow: inset 0 -3px 0 var(--page-accent);
+}
+
+/* ---------- แถบเมนูด้านข้าง: ไอคอนมีกรอบสีประจำกลุ่ม ---------- */
+.sidebar .sidebar-item:not(.sidebar-subitem) {
+  padding: 6px 10px;
+  gap: 11px;
+}
+
+.sidebar .sidebar-item[data-group]:not(.sidebar-subitem) .sidebar-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--grp) 70%, transparent);
+  background: color-mix(in srgb, var(--grp) 24%, transparent);
+  color: color-mix(in srgb, var(--grp) 45%, #fff);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.sidebar .sidebar-item[data-group]:not(.sidebar-subitem):hover .sidebar-icon {
+  background: color-mix(in srgb, var(--grp) 38%, transparent);
+}
+
+.sidebar .sidebar-item[data-group].active:not(.sidebar-subitem) .sidebar-icon {
+  background: var(--grp-dark);
+  border-color: var(--grp-dark);
+  color: #fff;
+}
+
+.sidebar .sidebar-subitem[data-group].active {
+  box-shadow: inset 3px 0 0 var(--grp);
+}
+
+/* ป้ายตัวเลข: พื้นอ่อน + ตัวเลขเฉดเข้มของสีเดียวกัน */
+.sidebar-badge {
+  margin-left: auto;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--grp-line, #dbe6f1);
+  background: var(--grp-soft, #edf3f9);
+  color: var(--grp-dark, #2f5d8f);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-parent .sidebar-badge + .sidebar-chevron {
+  margin-left: 8px;
+}
+
+/* ---------- แถบหัวของแต่ละหน้า ---------- */
+.page-heading.page-heading-colored {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-bottom: 24px;
+  background: linear-gradient(90deg, var(--grp-soft) 0%, #fff 90%);
+  border: 1px solid var(--grp-line);
+  border-left: 5px solid var(--grp);
+  border-radius: 14px;
+}
+
+.page-heading-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--grp);
+  color: var(--grp-on);
+}
+
+.page-heading-icon .ui-icon {
+  margin: 0;
+  vertical-align: middle;
+}
+
+.page-heading-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.page-heading-group {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--grp-dark);
+}
+
+#root .page-heading-colored h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--grp-dark);
+}
+
+.page-heading-action {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 16px;
+  background: var(--grp-dark);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  transition: filter 0.15s;
+}
+
+.page-heading-action:hover {
+  filter: brightness(1.12);
+}
+
+.page-heading-action:focus-visible {
+  outline: 2px solid var(--grp);
+  outline-offset: 2px;
+}
+
+/* แท็บในหน้า ใช้สีประจำหน้านั้น */
+.app-main[data-group] .page-tab.active {
+  background: var(--grp-dark);
+  border-color: var(--grp-dark);
+}
+
+@media (max-width: 640px) {
+  .page-heading.page-heading-colored {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+  .page-heading-action {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ---------- ป้ายสถานะ (ใช้ความหมายสีเดียวกันทุกหน้า) ----------
+   แดง = หมด/ค้างนาน  เหลือง = ใกล้หมด/รอ  เขียว = เรียบร้อย
+   ใส่ข้อความหรือตัวเลขในป้ายเสมอ ไม่พึ่งสีอย่างเดียว */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.status-chip::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-chip.is-bad  { background: var(--status-bad-soft);  color: var(--status-bad-dark);  border-color: #f4c3c3; }
+.status-chip.is-warn { background: var(--status-warn-soft); color: var(--status-warn-dark); border-color: #f6e0a0; }
+.status-chip.is-ok   { background: var(--status-ok-soft);   color: var(--status-ok-dark);   border-color: #bde5cc; }
+
+
+/* =====================================================
+   ปรับตามแบบใหม่: แถบหัวสีเข้มเต็มแถบ + ไอคอนเมนูสีทึบ
+===================================================== */
+.page-heading.page-heading-colored {
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  background: var(--grp);
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(23, 36, 58, 0.18);
+}
+.page-heading-icon {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+#root .page-heading-colored h2 {
+  color: #fff;
+  font-size: 21px;
+}
+.page-heading-sub {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+}
+.page-heading-action {
+  background: #fff;
+  color: var(--grp-dark);
+}
+.page-heading-action:hover { filter: none; background: var(--grp-soft); }
+.page-heading-action:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ไอคอนเมนู: สีทึบประจำกลุ่ม */
+.sidebar .sidebar-item[data-group]:not(.sidebar-subitem) .sidebar-icon {
+  background: var(--grp);
+  border-color: var(--grp);
+  color: #fff;
+}
+.sidebar .sidebar-item[data-group='home']:not(.sidebar-subitem) .sidebar-icon {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.sidebar .sidebar-item[data-group]:not(.sidebar-subitem):hover .sidebar-icon { filter: brightness(1.12); }
+.sidebar .sidebar-item[data-group].active:not(.sidebar-subitem) .sidebar-icon {
+  background: var(--grp);
+  border-color: var(--grp);
+}
+.sidebar .sidebar-item[data-group='home'].active:not(.sidebar-subitem) .sidebar-icon {
+  background: #3f72a8;
+}
+/* แถบบอกเมนูที่เปิดอยู่ ชิดขอบซ้าย */
+.sidebar .sidebar-item.active:not(.sidebar-subitem) { position: relative; }
+.sidebar .sidebar-item.active:not(.sidebar-subitem)::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #5aa0f2;
+}
+/* ป้ายตัวเลข: พื้นสีทึบ ตัวเลขขาว */
+.sidebar-badge {
+  background: var(--grp);
+  border: 0;
+  color: #fff;
+}
+.sidebar-section-label { padding: 14px 12px 4px; }
+
+/* การ์ดสรุปในหน้ารายงาน/สินค้าใกล้หมด: เส้นสีด้านบน */
+.rp-kpi, .ls-kpis > * { border-top: 3px solid var(--page-accent); }
+.rp-kpi:nth-child(2) { border-top-color: #0f766e; }
+.rp-kpi:nth-child(3) { border-top-color: #d97706; }
+.ls-kpis > :nth-child(1) { border-top-color: #dc2626; }
+.ls-kpis > :nth-child(2) { border-top-color: #d97706; }
+.rp-fill { background: var(--page-accent); }
+
+
+/* =====================================================
+   ปุ่มในหน้าอนุมัติ / จ่ายของ / รับคืน
+   เขียว = อนุมัติ/ยืนยัน  แดง = ไม่อนุมัติ/ไม่รับคืน  เทา = ยกเลิก
+===================================================== */
+.btn-action {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-action:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-approve { background: #15803d; border-color: #15803d; color: #fff; }
+.btn-approve:hover:not(:disabled) { background: #166534; }
+.btn-reject { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.btn-reject:hover:not(:disabled) { background: #991b1b; }
+.btn-cancel { background: #e5e7eb; border-color: #cbd5e1; color: #374151; }
+.btn-cancel:hover:not(:disabled) { background: #d1d5db; }
+.btn-action:focus-visible { outline: 2px solid #2f5d8f; outline-offset: 2px; }
+
+
+/* =====================================================
+   ทุกหน้าหน้าตาเดียวกัน (ชั้นรวมสไตล์)
+   - กรอบสีขาว มุมโค้ง เงา ระยะห่างเท่ากัน
+   - ฟอนต์เดียว (Noto Sans Thai) ขนาดตัวอักษรเท่ากัน
+   - หัวข้อ/ปุ่ม/ตาราง/ช่องค้นหา/การ์ดรายการ ใช้สีประจำกลุ่มของหน้านั้น
+   - ซ้าย = ชื่อ/ตัวกรอง  ขวา = ปุ่มดำเนินการ
+   ใช้ตัวเลือก .app-main นำหน้าเพื่อให้ชนะสไตล์ที่ฝังในแต่ละหน้า
+===================================================== */
+
+/* ฟอนต์และขนาดตัวอักษร */
+.app-main,
+.app-main :is(button, input, select, textarea, table, th, td, label) {
+  font-family: var(--font-sans, 'Noto Sans Thai', 'Sarabun', system-ui, sans-serif);
+}
+.app-main .parts-table,
+.app-main .parts-table td,
+.app-main .parts-table th { font-size: 13px; }
+.app-main :is(.description, .parts-heading p, .request-list-subtitle) {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #667487;
+}
+
+/* กรอบสีขาวแบบเดียวกัน */
+.app-main .parts-panel {
+  margin-top: 0;
+  padding: 22px 24px;
+  background: #fff;
+  border: 1px solid var(--grp-line, #e3e8ee);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(31, 45, 61, 0.06);
+}
+.app-main .request-list-page { padding: 22px 24px; }
+.app-main .parts-panel .parts-panel {
+  margin-top: 16px;
+  padding: 18px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.app-main .table-wrap {
+  border: 1px solid var(--grp-line, #e3e8ee);
+  border-radius: 12px;
+  background: #fff;
+}
+
+/* หัวข้อในกรอบ: ชื่อซ้าย ปุ่มขวา สีเดียวกับกลุ่ม */
+.app-main :is(.parts-heading, .request-list-header, .history-detail-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.app-main .parts-heading {
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--grp-line, #e3e8ee);
+}
+.app-main :is(.parts-heading h3, .request-list-title, .history-section-heading h3) {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--grp-dark, #2f5d8f);
+}
+.app-main .history-detail-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--grp-dark, #2f5d8f);
+}
+.app-main .history-detail-header { border-bottom-color: var(--grp-line, #e3e8ee); }
+
+/* ปุ่มรอง: สีอ่อนของกลุ่ม */
+.app-main :is(.refresh-button, .request-list-refresh) {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--grp-line, #dbe6f1);
+  border-radius: 10px;
+  background: var(--grp-soft, #edf3f9);
+  color: var(--grp-dark, #2f5d8f);
+  font-size: 13px;
+  font-weight: 600;
+}
+.app-main :is(.refresh-button, .request-list-refresh):hover:not(:disabled) {
+  background: var(--grp-line, #dbe6f1);
+}
+
+/* ช่องกรอก/ค้นหา */
+.app-main :is(.search-input, .request-list-input) {
+  border: 1px solid #d5dde6;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #2c3a4b;
+  background: #fff;
+}
+.app-main :is(.search-input, .request-list-input, .form-row input, .form-row select, .form-row textarea):focus {
+  outline: none;
+  border-color: var(--grp, #3f72a8);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grp, #3f72a8) 22%, transparent);
+}
+
+/* ตาราง */
+.app-main .parts-table th {
+  background: var(--grp-soft, #f6f8fa);
+  color: var(--grp-dark, #566579);
+  font-weight: 700;
+}
+.app-main .parts-table tbody tr:hover {
+  background: color-mix(in srgb, var(--grp-soft, #f6f8fa) 55%, #fff);
+}
+
+/* แถบค้นหา/กรองและการ์ดรายการ (ใบเบิก อนุมัติ จ่ายของ รับคืน) */
+.app-main .request-list-toolbar {
+  background: var(--grp-soft, #f8fafc);
+  border-color: var(--grp-line, #e2e8f0);
+  border-radius: 12px;
+}
+.app-main .request-list-card {
+  border: 1px solid #e3e8ee;
+  border-left: 4px solid var(--grp, #3f72a8);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(31, 45, 61, 0.06);
+}
+.app-main .request-list-card:hover,
+.app-main .request-list-card:focus-visible {
+  border-color: var(--grp-line, #93c5fd);
+  border-left-color: var(--grp, #3f72a8);
+  box-shadow: 0 4px 14px rgba(31, 45, 61, 0.1);
+}
+.app-main :is(.request-list-number-button, .history-back-button, .text-action, .ls-link) {
+  color: var(--grp-dark, #2f5d8f);
+}
+
+/* สถานะว่าง */
+.app-main :is(.empty-state, .request-list-empty) {
+  background: var(--grp-soft, #f6f8fa);
+  border: 1px dashed var(--grp-line, #dbe6f1);
+  border-radius: 12px;
+  color: #566579;
+}
+.app-main .error-message { border-radius: 10px; }
+
+@media (max-width: 640px) {
+  .app-main .parts-panel,
+  .app-main .request-list-page { padding: 16px; }
+}
+/* =========================================
+   DASHBOARD HERO: ธีมวันสำคัญ
+   ========================================= */
+.dashboard-hero .hero-emoji { margin-right: 8px; }
+
+.hero-decor {
+  position: absolute;
+  right: 200px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 12px;
+  font-size: 30px;
+  pointer-events: none;
+  user-select: none;
+}
+.hero-decor span {
+  opacity: 0.9;
+  animation: heroFloat 3s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.35s);
+}
+
+.hero-soon {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 13px;
+}
+
+/* วันสงบ/ไว้อาลัย: ไม่มีวงกลมตกแต่ง */
+.dashboard-hero.is-calm .hero-circle { display: none; }
+
+@keyframes heroFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (max-width: 768px) {
+  .hero-decor { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-decor span { animation: none; }
+}
+/* กล่อง/แถวที่คลิกได้ทั้งใบ (ดู src/lib/core/clickable.js) */
+.is-clickable { cursor: pointer; transition: background-color .12s ease, border-color .12s ease, box-shadow .12s ease; }
+.is-clickable:hover { background: #f8fafc; border-color: #94a3b8; }
+.is-clickable:focus-visible { outline: 3px solid #315b8533; outline-offset: 1px; border-color: #4776a5; }
+.is-clickable-disabled { cursor: not-allowed; opacity: .6; }
+tr.is-clickable:hover > td { background: #f1f5f9; }
+.is-clickable input, .is-clickable button, .is-clickable label, .is-clickable select { cursor: auto; }
+.is-clickable button:not(:disabled) { cursor: pointer; }
