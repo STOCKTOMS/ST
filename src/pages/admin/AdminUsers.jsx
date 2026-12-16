@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { supabase } from '../../lib/core/supabase.js';
+import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import SignatureManager from '../../components/user/SignatureManager.jsx';
 
 
@@ -1312,7 +1313,7 @@ export default function AdminUsers() {
       profile.isDirectoryOnly ? 'ยังไม่มีบัญชี login' : 'มีบัญชี login',
       isUserActive(profile) ? 'เปิดใช้งาน ใช้งานอยู่ active' : 'ปิดใช้งาน ไม่ใช้งาน inactive',
     ];
-    const matchesSearch = values.some((value) => String(value).toLowerCase().includes(normalizedSearch));
+    const matchesSearch = matchesAllTerms(values, normalizedSearch);
     const matchesStatus = statusFilter === 'all' ||
       (statusFilter === 'active' && isUserActive(profile)) ||
       (statusFilter === 'inactive' && !isUserActive(profile));

@@ -9,6 +9,7 @@ import { exportStockRequestXlsx, exportReturnRequestXlsx, exportBlankReturnXlsx 
 import { loadBlankReturnHistory } from '../../lib/stock/blankReturn.js';
 import { RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { STEPS, classifyRequest } from '../../lib/core/workflow.js';
+import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { lastModifiedValue } from '../../lib/stock/dashboardData.js';
 import { RequestOwnerActions } from '../../components/request/RequestOwnerActions.jsx';
 
@@ -294,8 +295,6 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   }, [flowById]);
 
   const filteredRequests = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-
     return requests.filter((request) => {
       if (statusFilter !== 'all' && request.status !== statusFilter) {
         return false;
@@ -305,21 +304,17 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
         return false;
       }
 
-      if (!term) return true;
-
-      const searchable = [
-        request.request_no,
-        request.status,
-        STATUS_LABELS[request.status],
-        request.requester?.full_name,
-        request.requester?.position,
-        request.department?.name,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLocaleLowerCase();
-
-      return searchable.includes(term);
+      return matchesAllTerms(
+        [
+          request.request_no,
+          request.status,
+          STATUS_LABELS[request.status],
+          request.requester?.full_name,
+          request.requester?.position,
+          request.department?.name,
+        ],
+        search
+      );
     });
   }, [requests, search, statusFilter, stageFilter, flowById]);
 
@@ -342,27 +337,23 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   }, [returnHeaders]);
 
   const filteredReturns = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
     const stage = RETURN_STAGES.find((item) => item.key === returnStageFilter);
 
     return returnHeaders.filter((header) => {
       if (stage && !stage.statuses.includes(header.status)) return false;
       if (returnStatusFilter !== 'all' && header.status !== returnStatusFilter) return false;
-      if (!term) return true;
-
       const request = requestById[header.request_id];
-      return [
-        returnNoOf(header),
-        header._blank ? 'ใบคืนของเปล่า' : request?.request_no,
-        RETURN_STATUS_LABELS[header.status],
-        header._blank ? header.requesterName : request?.requester?.full_name,
-        header._blank ? header.departmentName : request?.department?.name,
-        header.reason,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(term);
+      return matchesAllTerms(
+        [
+          returnNoOf(header),
+          header._blank ? 'ใบคืนของเปล่า' : request?.request_no,
+          RETURN_STATUS_LABELS[header.status],
+          header._blank ? header.requesterName : request?.requester?.full_name,
+          header._blank ? header.departmentName : request?.department?.name,
+          header.reason,
+        ],
+        search
+      );
     });
   }, [returnHeaders, requestById, search, returnStageFilter, returnStatusFilter]);
 
