@@ -187,6 +187,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
             .select(
               `
           id, request_no, requester_id, department_id,
+          purpose, job_name, job_no, customer_name,
           status, submitted_at, approved_at, completed_at,
           created_at, updated_at,
           requester:profiles!stock_requests_requester_id_fkey(user_id, full_name, position, department_id),
@@ -312,6 +313,10 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
           request.requester?.full_name,
           request.requester?.position,
           request.department?.name,
+          request.job_name,
+          request.job_no,
+          request.customer_name,
+          request.purpose,
         ],
         search
       );

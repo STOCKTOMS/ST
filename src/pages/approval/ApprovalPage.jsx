@@ -10,6 +10,7 @@ import {
   loadRequestDocument,
   personLabel,
 } from '../../components/request/RequestDocument.jsx';
+import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
 import SpecialApprovalPanel from '../../components/request/SpecialApprovalPanel.jsx';
 import BatchApproveBar from '../../components/request/BatchApproveBar.jsx';
@@ -193,20 +194,12 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
   };
 
   const statusOptions = [...new Set(requests.map((row) => row.status).filter(Boolean))];
-  const keyword = search.trim().toLowerCase();
   const filteredRequests = requests.filter((row) => {
     if (statusFilter !== 'all' && row.status !== statusFilter) return false;
-    if (!keyword) return true;
-    return [
-      row.request_no,
-      row.requester?.full_name,
-      row.job_no,
-      row.job_name,
-      row.customer_name,
-      row.purpose,
-    ]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(keyword));
+    return matchesAllTerms(
+      [row.request_no, row.requester?.full_name, row.job_no, row.job_name, row.customer_name, row.purpose],
+      search
+    );
   });
 
   const messages = (
