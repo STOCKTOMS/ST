@@ -4,6 +4,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { STATUS_LABELS } from '../../lib/core/constants.js';
 import { prefetchPdfExport, exportReportPdf } from '../../lib/export/exportPdfLazy.js';
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
+import { topRequesters } from '../../lib/stock/reportStats.js';
 
 /**
  * รายงานและสถิติ
@@ -175,6 +176,7 @@ export default function ReportsPage() {
       depts: [...deptMap.entries()].sort((a, b) => b[1] - a[1]),
       statuses: [...statusMap.entries()].sort((a, b) => b[1] - a[1]),
       topParts: [...partMap.values()].sort((a, b) => b.qty - a.qty).slice(0, 8),
+      requesters: topRequesters(scoped, 5),
     };
   }, [scoped, items]);
 
@@ -215,6 +217,7 @@ export default function ReportsPage() {
   const maxWeek = Math.max(1, ...stats.weeks.map(([, n]) => n));
   const maxDept = Math.max(1, ...stats.depts.map(([, n]) => n));
   const maxPart = Math.max(1, ...stats.topParts.map((p) => p.qty));
+  const maxRequester = Math.max(1, ...stats.requesters.map((r) => r.count));
 
   return (
     <section className="parts-panel">
@@ -323,6 +326,20 @@ export default function ReportsPage() {
                     <div className="rp-track"><div className="rp-fill" style={{ width: `${(n / maxDept) * 100}%` }} /></div>
                   </div>
                 ))}
+              </div>
+
+              <div className="rp-card">
+                <h4>ผู้เบิกมากสุด</h4>
+                {stats.requesters.length === 0 ? (
+                  <p className="empty-state">ไม่มีข้อมูล</p>
+                ) : (
+                  stats.requesters.map((r) => (
+                    <div className="rp-row" key={r.id}>
+                      <div><span>{r.name}</span><b>{r.count} ใบ</b></div>
+                      <div className="rp-track"><div className="rp-fill" style={{ width: `${(r.count / maxRequester) * 100}%` }} /></div>
+                    </div>
+                  ))
+                )}
               </div>
 
               <div className="rp-card">
