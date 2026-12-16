@@ -13,13 +13,13 @@
 - **สิทธิ์ฝั่งเบราว์เซอร์ไม่ใช่การป้องกัน:** `App.jsx` ซ่อนเมนูตาม role (admin / store_head / approver) เท่านั้น ต้องตรวจจากไฟล์ schema ที่ส่งออกว่า RLS และ RPC สำคัญ (อนุมัติ, จ่ายของ, ปรับสต็อก, ลายเซ็น, จัดการผู้ใช้) ตรวจ role ด้วย `auth.uid()` ฝั่งฐานข้อมูลเองทุกตัว
 
 ## 2. ยังไม่ได้ตรวจ
-- ตรวจล่าสุด 16 ธ.ค. 2026: `npm ci` + `npm run lint` + `npm test` (196 tests) + `npm run build` + `npm audit --omit=dev --audit-level=high` **ผ่านทั้งหมด**
+- ตรวจล่าสุด 16 ธ.ค. 2026: `npm ci` + `npm run lint` + `npm test` (220 tests) + `npm run build` + `npm audit --omit=dev --audit-level=high` **ผ่านทั้งหมด**
   14 ธ.ค. 2026: เพิ่ม `package-lock.json` และ `.npmrc` (`legacy-peer-deps=true`) แล้ว `npm install` / `npm ci` ใช้ได้ปกติ ตรวจ `npm ci` บนโฟลเดอร์ว่างผ่าน ถ้าเปลี่ยน dependency ให้รัน `npm install` แล้ว commit lockfile ใหม่
   **รัน `npm run check` ก่อน deploy ทุกครั้ง**
 - ยังไม่ได้ทดสอบหน้าจอจริง โดยเฉพาะโหมดจัดการลายเซ็นแทนพนักงานของ `SignatureManager` (ต้องรัน `20261111c_admin_manage_signatures.sql` ก่อน)
 
 ## 3. ความปลอดภัย
-- `AiDraftBox` พร้อม Edge Function `ai-parse-request` และตัวช่วย `aiDraft.js` เตรียมไว้แล้ว (REV.14) แต่ถอดออกจากหน้าสร้างใบเบิก ไม่แสดงบนหน้าเว็บ ถ้าจะเปิดใช้ ให้ deploy ฟังก์ชัน ทดสอบเรียก Anthropic API จริง แล้ว import `AiDraftBox` กับ `mergeDraftItems` กลับเข้า `CreateStockRequestPage.jsx`
+- `AiDraftBox` ("พิมพ์ให้ระบบกรอกให้") เชื่อมกลับเข้าหน้าสร้างใบเบิกแล้วใน REV.23 แต่ **ปิดไว้เป็นค่าเริ่มต้น** เปิดด้วย `VITE_AI_DRAFT=1` หลัง deploy `ai-parse-request` และตั้ง `ANTHROPIC_API_KEY` ทดสอบเรียก Anthropic API จริงกับบัญชีทดลองก่อน (ดู [setup/ai-draft.md](setup/ai-draft.md))
 - `npm audit`: ช่องโหว่ระดับ high จาก `exceljs` → `unzipper` **แก้แล้ว 15 ธ.ค. 2026** ด้วย `overrides` ให้ใช้ `unzipper ^0.12.5` (ทดสอบเขียน/อ่านไฟล์ .xlsx ผ่าน) CI (`--audit-level=high`) จึงผ่าน เหลือระดับ moderate 5 รายการ (`glob` ในโซ่ `archiver`) เป็นช่องโหว่ของ CLI ที่ระบบนี้ไม่เรียกใช้ รอ exceljs ออกรุ่นใหม่ ตรวจซ้ำเป็นระยะ
 - `login-with-username` เปิดโดยไม่ตรวจ JWT (จำเป็นเพราะยังไม่ได้ Login) และตั้ง CORS เป็น `*` **จำกัดจำนวนครั้งที่ลองรหัสผิดแล้ว (7 ธ.ค. 2026)** ต้องรัน `20261113_security_hardening.sql` ก่อน ไม่งั้นระบบจะปล่อยผ่านโดยไม่จำกัด
   ข้อแลกเปลี่ยน: ผู้ไม่หวังดีที่ลองผิดต่อเนื่องอาจทำให้ username นั้นถูกล็อก 15 นาทีได้
@@ -33,11 +33,11 @@
 
 ## 4. โค้ดที่ยังไม่ถูกเรียกใช้
 ลบ `docs/archive/` (`ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`) และ `docs/reference/` ออกแล้ว (7 ธ.ค. 2026) ถ้าต้องการกลับมาใช้ ให้ดึงจาก git history หรือ zip เดิม
-`src/components/` ยังมี 3 ไฟล์ที่รอเชื่อมหรือลบ: `PushToggle`, `PhotoAttach`, `AiDraftBox` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
+`src/components/` ยังมี 2 ไฟล์ที่รอเชื่อมหรือลบ: `PushToggle`, `PhotoAttach` (วิธีเชื่อมดู [upgrade-pack.md](upgrade-pack.md))
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:
-- แยกไฟล์ใหญ่: `App.jsx` (แยกข้อมูลเมนูใน REV.17 และหน้าจัดการแผนกใน REV.20 เหลือ ~2,760 บรรทัด ยังเหลือหน้าเชิญพนักงาน/รายการสินค้า/แจ้งเตือน ใน `MainApp`), ~~`app.css`~~ (แยกเป็น 5 ไฟล์แล้ว REV.17), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
+- แยกไฟล์ใหญ่: `App.jsx` (แยกข้อมูลเมนูใน REV.17, หน้าจัดการแผนกใน REV.20, หน้ารายการสินค้าใน REV.21, หน้าเชิญพนักงานใน REV.22 เหลือ ~1,750 บรรทัด ยังเหลือกล่องแจ้งเตือนบนแถบและการโหลดแผนก ใน `MainApp`), ~~`app.css`~~ (แยกเป็น 5 ไฟล์แล้ว REV.17), `AdminUsers.jsx` (~2,200), `StockRequestPage.jsx` (~1,900)
 - ~~จัดกลุ่มเมนูใน `App.jsx`~~ ทำแล้ว: แถบเมนูซ้ายมีหัวข้อกลุ่ม อนุมัติและจ่ายของ / งานเบิก–คืน / คลังสินค้า / รายงานและส่งออก / ตั้งค่าของฉัน / ผู้ดูแลระบบ (ตรวจจากโค้ด 16 ธ.ค. 2026)
 - ล้าง `employee_code` ที่ยังค้างใน `App.jsx`, `pages/AdminUsers.jsx`, `pages/ChainOfCommandPage.jsx` (ตัวนำเข้า CSV ยังใช้เป็นรหัสภายในทางเทคนิค ต้องแก้พร้อม Edge Function `invite-employee` และ migration)
 

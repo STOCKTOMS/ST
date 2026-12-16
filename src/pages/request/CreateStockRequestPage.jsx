@@ -5,6 +5,9 @@ import { supabase } from '../../lib/core/supabase.js';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
 import { thaiPartName, matchesPart } from '../../lib/stock/partSearch.js';
 import { loadAllActiveParts, loadStockByPart } from '../../lib/stock/parts.js';
+import { mergeDraftItems } from '../../lib/stock/aiDraft.js';
+import { AI_DRAFT_ENABLED } from '../../lib/core/features.js';
+import AiDraftBox from '../../components/request/AiDraftBox.jsx';
 
 const CATEGORY_COLUMN = 'ประเภทหลัก';
 const NO_CATEGORY = 'ไม่ระบุประเภท';
@@ -280,6 +283,17 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
 
   const removeItem = (id) => setItems((current) => current.filter((row) => row.part.id !== id));
 
+  // ใช้ผลจากกล่อง "พิมพ์ให้ระบบกรอกให้": รวมเข้ารายการเดิม (สินค้าซ้ำบวกจำนวน) และเติมชื่องานเมื่อช่องยังว่าง ยังต้องกดส่งใบเบิกเอง
+  const applyAiDraft = ({ jobName: draftJob, items: drafts }) => {
+    const { items: next, added, merged } = mergeDraftItems(items, drafts);
+    setItems(next);
+    if (draftJob && !jobName.trim()) setJobName(draftJob);
+    setPageError('');
+    setPageMessage(
+      `เพิ่มจากข้อความแล้ว ${added} รายการ${merged ? ` (รวมจำนวนเข้ารายการเดิม ${merged})` : ''} กรุณาตรวจรายการและจำนวนก่อนส่ง`
+    );
+  };
+
   const resetForm = () => {
     setItems([]);
     setJobName('');
@@ -488,6 +502,8 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
               <input type="text" style={input} value={otherReason} onChange={(e) => setOtherReason(e.target.value)} disabled={submitting} />
             </label>
           </div>
+
+          {AI_DRAFT_ENABLED && <AiDraftBox parts={parts} onApply={applyAiDraft} />}
 
           {/* เพิ่มรายการสินค้า */}
           <div className="form-box" style={{ ...box, display: 'grid', gap: 12 }}>
