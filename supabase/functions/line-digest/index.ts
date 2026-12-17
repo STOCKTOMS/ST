@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
 
   const [{ data: roleRows }, { data: myProfs }, { data: pendData }, { count: backlog }] = await Promise.all([
     admin.from('user_roles').select('user_id, role').in('user_id', userIds),
-    admin.from('profiles').select('user_id, department_id').in('user_id', userIds),
+    admin.from('profiles').select('user_id, department_id, is_active').in('user_id', userIds),
     admin.from('stock_requests')
       .select('id, request_no, status, job_name, department_id, requester_id, submitted_at')
       .in('status', ['pending_department', 'pending_final'])
@@ -161,7 +161,10 @@ Deno.serve(async (req) => {
   const plan: Record<string, unknown>[] = [];
   let sent = 0, skippedQuota = 0;
 
+  const inactive = new Set((myProfs ?? []).filter((p) => p.is_active === false).map((p) => p.user_id));
+
   for (const l of links) {
+    if (inactive.has(l.user_id)) continue; // ปิดใช้งานแล้ว ไม่ส่งสรุป
     const roles = rolesBy.get(l.user_id) ?? [];
     const isAdmin = roles.includes('admin');
     const isDept = roles.some((r) => ['approver', 'department_approver'].includes(r));

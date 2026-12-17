@@ -193,6 +193,9 @@ Deno.serve(async (req) => {
   if (!line) { console.log('line-push: ผู้รับยังไม่ได้เชื่อม LINE', rec.user_id); return new Response('no-link'); }
   if (!line.enabled) { console.log('line-push: ผู้รับปิดแจ้งเตือน', rec.user_id); return new Response('disabled'); }
 
+  const { data: profile } = await admin.from('profiles').select('is_active').eq('user_id', rec.user_id).maybeSingle();
+  if (profile?.is_active === false) { console.log('line-push: ผู้รับถูกปิดใช้งาน', rec.user_id); return new Response('inactive'); }
+
   // ใบรออนุมัติ: แนบปุ่มอนุมัติ/ไม่อนุมัติในแชต (หาไม่เจอ → ข้อความธรรมดา)
   const card = rec.target_page === 'approvals' && rec.ref_id
     ? await approvalCard(String(rec.ref_id), text, link.trim())

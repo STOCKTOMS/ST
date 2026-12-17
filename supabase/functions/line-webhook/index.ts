@@ -277,6 +277,16 @@ async function profileName(lineUserId: string) {
   return null;
 }
 
+// บัญชี LINE ที่ผูกไว้และผู้ใช้ยังเปิดใช้งานอยู่เท่านั้น (ปิดใช้งานในเว็บแล้วต้องใช้ผ่าน LINE ไม่ได้ด้วย)
+// ตรวจโปรไฟล์ไม่สำเร็จ = ไม่ให้ใช้งาน
+async function activeLink(lineUserId: string): Promise<{ user_id: string } | null> {
+  const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();
+  if (!link) return null;
+  const { data: profile, error } = await admin.from('profiles').select('is_active').eq('user_id', link.user_id).maybeSingle();
+  if (error) console.error('activeLink: ตรวจสถานะผู้ใช้ไม่สำเร็จ', error.message);
+  return !error && profile && profile.is_active !== false ? link : null;
+}
+
 // ---------- อนุมัติ/ไม่อนุมัติผ่าน LINE ----------
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -365,7 +375,7 @@ async function handlePostback(event: Record<string, any>, lineUserId: string) {
   const id = params.get('id') ?? '';
   const token = event.replyToken as string;
 
-  const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();
+  const link = await activeLink(lineUserId);
   if (!link) { await reply(token, 'ยังไม่ได้เชื่อมต่อบัญชี กรุณาส่งรหัสเชื่อมต่อ 6 หลักก่อน'); return; }
 
   if (act === 'no') { await admin.from('line_pending_decision').delete().eq('user_id', link.user_id); await reply(token, 'ยกเลิกแล้ว'); return; }
@@ -515,7 +525,7 @@ Deno.serve(async (req) => {
       await codeFailed(lineUserId);
     }
 
-    const { data: link } = await admin.from('line_links').select('user_id').eq('line_user_id', lineUserId).eq('enabled', true).maybeSingle();
+    const link = await activeLink(lineUserId);
     if (!link) {
       if (!isGroup) await reply(event.replyToken, match ? 'รหัสไม่ถูกต้องหรือหมดอายุ กรุณาสร้างรหัสใหม่ในเว็บ' : 'กรุณาส่งรหัสเชื่อมต่อ 6 หลักจากหน้า “ตั้งค่าแจ้งเตือน LINE” ในเว็บ TOMS STOCK');
       continue;
