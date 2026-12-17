@@ -203,7 +203,7 @@ export default function PartsPage({ onNavigate }) {
         ) : (
           <>
             <div className="table-wrap table-wrap-sticky">
-              <table className="parts-table">
+              <table className="parts-table stack-table">
                 <thead>
                   <tr>
                     <th>ลำดับ</th>
@@ -217,11 +217,12 @@ export default function PartsPage({ onNavigate }) {
                 <tbody>
                   {parts.map((part, index) => (
                     <tr key={part.id}>
-                      <td>{safePage * PARTS_PAGE_SIZE + index + 1}</td>
-                      <td>{part.part_code}</td>
-                      <td>{part.part_name}</td>
-                      <td>{part.unit || '-'}</td>
+                      <td data-label="ลำดับ">{safePage * PARTS_PAGE_SIZE + index + 1}</td>
+                      <td data-label="รหัสสินค้า">{part.part_code}</td>
+                      <td data-label="รายละเอียดวัสดุ">{part.part_name}</td>
+                      <td data-label="หน่วยนับ">{part.unit || '-'}</td>
                       <td
+                        data-label="คงเหลือ"
                         style={{
                           fontWeight: 700,
                           color: (stockMap[part.id]?.onHand ?? 0) <= 0 ? '#b91c1c' : undefined,

@@ -240,7 +240,7 @@ export default function LowStockPage({ openPage }) {
         <p className="empty-state">{rows.length === 0 && !error ? 'ไม่มีสินค้าที่หมดสต็อก 🎉' : 'ไม่พบสินค้าตามเงื่อนไข'}</p>
       ) : (
         <div className="table-wrap table-wrap-sticky">
-          <table className="parts-table ls-table">
+          <table className="parts-table ls-table stack-table">
             <thead>
               <tr>
                 <th>สถานะ</th><th>รหัส</th><th>ชื่อสินค้า</th><th>ประเภท</th><th>หน่วย</th>
@@ -250,14 +250,14 @@ export default function LowStockPage({ openPage }) {
             <tbody>
               {visible.map((r) => (
                 <tr key={r.id} {...clickable(() => openPage?.('stock-card', r.id), { role: null, label: `ดูสต็อคการ์ด ${r.part_code}` })}>
-                  <td><span className={`ls-pill ${r.status}`}>{r.status === 'out' ? 'หมด' : 'ใกล้หมด'}</span></td>
-                  <td>{r.part_code}</td>
-                  <td>{r.part_name}</td>
-                  <td>{r.category || '-'}</td>
-                  <td>{r.unit || '-'}</td>
-                  <td className="num"><b>{fmt(r.onHand)}</b></td>
-                  <td className="num">{fmt(r.reserved)}</td>
-                  <td><button type="button" className="ls-link" onClick={() => openPage?.('stock-card', r.id)}>ดู</button></td>
+                  <td data-label="สถานะ"><span className={`ls-pill ${r.status}`}>{r.status === 'out' ? 'หมด' : 'ใกล้หมด'}</span></td>
+                  <td data-label="รหัส">{r.part_code}</td>
+                  <td data-label="ชื่อสินค้า">{r.part_name}</td>
+                  <td data-label="ประเภท">{r.category || '-'}</td>
+                  <td data-label="หน่วย">{r.unit || '-'}</td>
+                  <td data-label="คงเหลือ" className="num"><b>{fmt(r.onHand)}</b></td>
+                  <td data-label="จอง" className="num">{fmt(r.reserved)}</td>
+                  <td data-label="สต็อคการ์ด"><button type="button" className="ls-link" onClick={() => openPage?.('stock-card', r.id)}>ดู</button></td>
                 </tr>
               ))}
             </tbody>
