@@ -385,6 +385,14 @@ describe('loadPendingReturnApprovals', () => {
     await expect(loadPendingReturnApprovals()).rejects.toThrow('requests down');
   });
 
+  it('โหลดแผนกของผู้ใช้พลาด → throw (ไม่แสดงรายการว่างเงียบ ๆ)', async () => {
+    setup({ roles: [] });
+    mocks.tables.profiles = (state) =>
+      state.filters.some((f) => f[0] === 'in') ? { data: [], error: null } : { data: null, error: new Error('profile down') };
+    const { loadPendingReturnApprovals } = await load();
+    await expect(loadPendingReturnApprovals()).rejects.toThrow('profile down');
+  });
+
   it('โหลดชื่อผู้ขอพลาด → ยังคืนรายการ โดยชื่อว่าง', async () => {
     setup({ roles: ['admin'] });
     mocks.tables.profiles = (state) =>

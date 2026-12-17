@@ -138,6 +138,8 @@ export async function loadPendingReturnApprovals() {
     supabase.from('profiles').select('department_id').eq('user_id', uid).maybeSingle(),
   ]);
   if (roleResult.error) throw roleResult.error;
+  // โหลดแผนกพลาด ต้องแจ้งผิดพลาด ไม่ใช่ถือว่าไม่มีแผนกแล้วให้ผู้อนุมัติเห็นรายการว่างเงียบ ๆ
+  if (profileResult.error) throw profileResult.error;
   const isAdmin = (roleResult.data ?? []).some((r) => r.role === 'admin');
   const myDepartment = profileResult.data?.department_id || null;
 
