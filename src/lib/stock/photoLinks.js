@@ -75,3 +75,20 @@ export async function moveDraftPhotosToReturn(client, draftId, returnRefId) {
     .eq('ref_id', String(draftId));
   if (error) throw error;
 }
+
+// ---------- จำนวนรูปของฉบับร่างหลายใบ (หน้า "ฉบับร่างของฉัน") ----------
+// คิวรีครั้งเดียวต่อชนิดเอกสาร (ไม่คิวรีทีละใบ) คืน { [id เป็นข้อความ]: จำนวนรูป } เฉพาะใบที่มีรูป
+// คิวรีพลาด (เช่น ยังไม่ได้รัน migration) → คืนวัตถุว่าง ไม่ให้กระทบหน้าที่เรียก
+export async function countPhotosByRef(client, refType, ids) {
+  const refIds = [...new Set((ids ?? []).filter((id) => id !== null && id !== undefined && id !== '').map(String))];
+  if (!refIds.length) return {};
+  const { data, error } = await client
+    .from('request_photos')
+    .select('ref_id')
+    .eq('ref_type', refType)
+    .in('ref_id', refIds);
+  if (error) return {};
+  const counts = {};
+  for (const row of data ?? []) counts[row.ref_id] = (counts[row.ref_id] || 0) + 1;
+  return counts;
+}

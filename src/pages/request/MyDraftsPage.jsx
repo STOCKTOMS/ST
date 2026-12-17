@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle } from '../../components/request/RequestListStyle.jsx';
 import { clickable } from '../../lib/core/clickable.js';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
+import { countPhotosByRef } from '../../lib/stock/photoLinks.js';
 
 // ฉบับร่างที่ไม่ได้แก้ไขเกินจำนวนวันนี้จะถูกลบอัตโนมัติ (ต้องตรงกับค่าใน 4_draft_cleanup.sql)
 const STALE_DAYS = 60;
@@ -41,6 +43,11 @@ const cardStyle = {
   background: '#fff',
 };
 
+function PhotoCount({ count }) {
+  if (!count) return null;
+  return <small style={{ color: '#667487' }}>📷 แนบรูป {count.toLocaleString('th-TH')} รูป</small>;
+}
+
 function ExpiryNote({ updatedAt }) {
   const left = daysLeft(updatedAt);
   const warn = left <= WARN_DAYS_LEFT;
@@ -54,6 +61,7 @@ function ExpiryNote({ updatedAt }) {
 export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
   const [requestDrafts, setRequestDrafts] = useState([]);
   const [returnDrafts, setReturnDrafts] = useState([]);
+  const [photoCounts, setPhotoCounts] = useState({ request: {}, ret: {} });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [pageError, setPageError] = useState('');
@@ -94,14 +102,25 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
       ]);
 
       if (reqResult.error) throw reqResult.error;
-      setRequestDrafts(reqResult.data ?? []);
+      const loadedRequests = reqResult.data ?? [];
+      setRequestDrafts(loadedRequests);
 
+      let loadedReturns = [];
       if (retResult.error) {
         // ยังไม่ได้รัน 3_drafts.sql: แสดงเฉพาะฉบับร่างใบเบิก
         console.warn('Load return drafts failed:', retResult.error);
-        setReturnDrafts([]);
       } else {
-        setReturnDrafts(retResult.data ?? []);
+        loadedReturns = retResult.data ?? [];
+      }
+      setReturnDrafts(loadedReturns);
+
+      // จำนวนรูปแนบ (เฉพาะเมื่อเปิดฟีเจอร์แนบรูป) พลาดแล้วแค่ไม่แสดงจำนวน
+      if (PHOTO_ATTACH_ENABLED) {
+        const [request, ret] = await Promise.all([
+          countPhotosByRef(supabase, 'stock_request', loadedRequests.map((d) => d.id)),
+          countPhotosByRef(supabase, 'return_draft', loadedReturns.map((d) => d.id)),
+        ]);
+        setPhotoCounts({ request, ret });
       }
     } catch (error) {
       console.error('Load my drafts error:', error);
@@ -211,6 +230,7 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
                 <small style={{ color: '#667487' }}>
                   {(draft.items ?? []).length} รายการ · แก้ล่าสุด {formatDate(draft.updated_at)}
                 </small>
+                <PhotoCount count={photoCounts.request[String(draft.id)]} />
                 <ExpiryNote updatedAt={draft.updated_at} />
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -249,6 +269,7 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
                   {(draft.items ?? []).length} รายการ · {draft.reason || 'ยังไม่ระบุเหตุผล'} · แก้ล่าสุด{' '}
                   {formatDate(draft.updated_at)}
                 </small>
+                <PhotoCount count={photoCounts.ret[String(draft.id)]} />
                 <ExpiryNote updatedAt={draft.updated_at} />
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

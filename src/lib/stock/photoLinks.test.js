@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PHOTO_ATTACH_FAILED_NOTE,
+  countPhotosByRef,
   loadDraftPhotos,
   moveDraftPhotosToReturn,
   resolveReturnRefId,
@@ -207,5 +208,41 @@ describe('moveDraftPhotosToReturn', () => {
 
   it('update พลาด → throw', async () => {
     await expect(moveDraftPhotosToReturn(photoClient([draftRow('u/a.jpg')], { failOn: 'update' }), 'd1', 5)).rejects.toThrow('update failed');
+  });
+});
+
+describe('countPhotosByRef', () => {
+  function countClient(result) {
+    const calls = [];
+    const builder = {
+      select(cols) { calls.push(['select', cols]); return builder; },
+      eq(col, value) { calls.push(['eq', col, value]); return builder; },
+      in(col, values) { calls.push(['in', col, values]); return Promise.resolve(result); },
+    };
+    return { calls, from(table) { calls.push(['from', table]); return builder; } };
+  }
+
+  it('นับรูปต่อ id ด้วยคิวรีเดียว และ id ซ้ำ/ว่างไม่ถูกส่งไป', async () => {
+    const client = countClient({ data: [{ ref_id: '1' }, { ref_id: '1' }, { ref_id: '2' }], error: null });
+    await expect(countPhotosByRef(client, 'stock_request', [1, 2, 2, null, ''])).resolves.toEqual({ 1: 2, 2: 1 });
+    expect(client.calls).toContainEqual(['eq', 'ref_type', 'stock_request']);
+    expect(client.calls).toContainEqual(['in', 'ref_id', ['1', '2']]);
+  });
+
+  it('ไม่มี id → ไม่คิวรี', async () => {
+    const client = countClient({ data: [], error: null });
+    await expect(countPhotosByRef(client, 'return_draft', [])).resolves.toEqual({});
+    await expect(countPhotosByRef(client, 'return_draft', undefined)).resolves.toEqual({});
+    expect(client.calls).toEqual([]);
+  });
+
+  it('คิวรีพลาด (ยังไม่รัน migration) → วัตถุว่าง ไม่ throw', async () => {
+    const client = countClient({ data: null, error: new Error('relation does not exist') });
+    await expect(countPhotosByRef(client, 'stock_request', [1])).resolves.toEqual({});
+  });
+
+  it('data เป็น null โดยไม่มี error → วัตถุว่าง', async () => {
+    const client = countClient({ data: null, error: null });
+    await expect(countPhotosByRef(client, 'stock_request', [1])).resolves.toEqual({});
   });
 });
