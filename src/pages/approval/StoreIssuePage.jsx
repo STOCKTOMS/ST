@@ -94,6 +94,13 @@ function IssuePanel({ request, onDone, onCancel }) {
     return { item, remaining, onHand, available, hasBalance: !!balance };
   }), [items, balances]);
 
+  const pending = rows.filter((row) => row.remaining > 0);
+  const short = pending.filter((row) => row.available < row.remaining);
+  const fillSuggested = () => setQty(Object.fromEntries(pending.map(({ item, remaining, available }) => {
+    const suggest = Math.max(0, Math.min(remaining, available));
+    return [item.id, suggest > 0 ? String(round(suggest)) : ''];
+  })));
+
   const submit = async () => {
     if (submittingRef.current) return;
     setError('');
@@ -173,7 +180,15 @@ function IssuePanel({ request, onDone, onCancel }) {
 
   return (
     <div style={{ padding: '4px 0 8px' }}>
-      {error && <div className="error-message" role="alert" style={{ marginBottom: 10 }}>{error}</div>}
+      {pending.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 }}>
+          <strong style={{ flex: '1 1 200px', color: short.length ? '#b45309' : '#047857' }}>
+            {short.length ? `สต็อกไม่พอ ${short.length} จาก ${pending.length} รายการ` : `จ่ายครบได้ทั้ง ${pending.length} รายการ`}
+          </strong>
+          <button type="button" className="refresh-button" onClick={fillSuggested} disabled={submitting}>เติมตามที่จ่ายได้</button>
+          <button type="button" className="refresh-button" onClick={() => setQty({})} disabled={submitting}>ล้างจำนวน</button>
+        </div>
+      )}
       <div className="table-wrap">
         <table className="parts-table stack-table">
           <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>ขอเบิก</th><th>จ่ายแล้ว</th><th>ค้างจ่าย</th><th>พร้อมจ่าย</th><th>จ่ายครั้งนี้</th></tr></thead>
@@ -186,7 +201,9 @@ function IssuePanel({ request, onDone, onCancel }) {
                   <td data-label="ขอเบิก">{fmtQty(item.quantity_requested)} {item.part?.unit || ''}</td>
                   <td data-label="จ่ายแล้ว">{fmtQty(item.quantity_issued)}</td>
                   <td data-label="ค้างจ่าย">{fmtQty(remaining)}</td>
-                  <td data-label="พร้อมจ่าย" style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}</td>
+                  <td data-label="พร้อมจ่าย" style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}
+                    {hasBalance && !done && available < remaining && <small style={{ display: 'block' }}>ขาด {fmtQty(round(remaining - Math.max(0, available)))}</small>}
+                  </td>
                   <td data-label="จ่ายครั้งนี้">
                     {done ? <span className="description">จ่ายครบแล้ว</span> : (
                       <input
@@ -217,6 +234,7 @@ function IssuePanel({ request, onDone, onCancel }) {
         disabled={submitting}
         style={{ width: '100%', marginTop: 8, boxSizing: 'border-box' }}
       />
+      {error && <div className="error-message" role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
         <button type="button" className="btn-action btn-approve" onClick={submit} disabled={submitting}>
           {submitting ? 'กำลังบันทึก...' : 'อนุมัติจ่ายของและตัดสต็อก'}
@@ -239,6 +257,8 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [now] = useState(() => Date.now());
   const [expandedId, setExpandedId] = useState('');
 
   const load = useCallback(async () => {
@@ -264,11 +284,14 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
-    if (!term) return rows;
-    return rows.filter((row) => `${row.request_no || ''} ${row.id || ''} ${row.job_name || ''} ${row.requester?.full_name || ''} ${row.department?.name || ''} ${STATUS_LABELS[row.status] || row.status}`.toLocaleLowerCase().includes(term));
-  }, [rows, search]);
+    const byStatus = statusFilter === 'all' ? rows : rows.filter((row) => row.status === statusFilter);
+    if (!term) return byStatus;
+    return byStatus.filter((row) => `${row.request_no || ''} ${row.id || ''} ${row.job_name || ''} ${row.requester?.full_name || ''} ${row.department?.name || ''} ${STATUS_LABELS[row.status] || row.status}`.toLocaleLowerCase().includes(term));
+  }, [rows, search, statusFilter]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const currentPage = Math.min(page, pages - 1); // จ่ายจนหน้าสุดท้ายว่าง ให้ถอยมาหน้าก่อน
+  const visible = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const statuses = [...new Set(rows.map((row) => row.status))];
 
   const handleDone = (text) => {
     setMessage(text);
@@ -304,6 +327,16 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
           />
         </label>
       </div>
+
+      {(statuses.length > 1 || statusFilter !== 'all') && (
+        <div className="list-tools">
+          {['all', ...statuses].map((status) => (
+            <button key={status} type="button" className="chip" aria-pressed={statusFilter === status} onClick={() => { setStatusFilter(status); setPage(0); }}>
+              {`${status === 'all' ? 'ทั้งหมด' : STATUS_LABELS[status] || status} ${status === 'all' ? rows.length : rows.filter((row) => row.status === status).length}`}
+            </button>
+          ))}
+        </div>
+      )}
 
       {message && <div role="status" style={{ margin: '0 0 12px', padding: 12, borderRadius: 10, background: '#ecfdf5', color: '#047857', fontSize: 14 }}>{message}</div>}
       {error && <div className="error-message" role="alert">โหลดข้อมูลไม่สำเร็จ: {error}</div>}
@@ -346,6 +379,11 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
                           <span className="request-list-status-dot" />
                           {STATUS_LABELS[row.status] || row.status}
                         </span>
+                        {Math.floor((now - new Date(row.submitted_at || row.created_at).getTime()) / 86400000) > 0 && (
+                          <span className="request-list-status" style={{ color: '#475569', background: '#f1f5f9' }}>
+                            ส่งมาแล้ว {Math.floor((now - new Date(row.submitted_at || row.created_at).getTime()) / 86400000)} วัน
+                          </span>
+                        )}
                         <span className="request-list-inline-meta">
                           <span className="request-list-inline-meta-item">
                             <strong>ผู้ขอเบิก:</strong>
@@ -382,9 +420,9 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
         </div>
       )}
       {!loading && filtered.length > PAGE_SIZE && <div style={{ display:'flex', justifyContent:'center', alignItems:'center', gap:12, padding:14 }}>
-        <button type="button" className="btn-action" disabled={page===0} onClick={() => setPage((p)=>Math.max(0,p-1))}>ก่อนหน้า</button>
-        <span className="description">หน้า {page+1} / {pages}</span>
-        <button type="button" className="btn-action" disabled={page>=pages-1} onClick={() => setPage((p)=>Math.min(pages-1,p+1))}>ถัดไป</button>
+        <button type="button" className="btn-action" disabled={currentPage===0} onClick={() => setPage(Math.max(0,currentPage-1))}>ก่อนหน้า</button>
+        <span className="description">หน้า {currentPage+1} / {pages}</span>
+        <button type="button" className="btn-action" disabled={currentPage>=pages-1} onClick={() => setPage(currentPage+1)}>ถัดไป</button>
       </div>}
     </section>
   );
