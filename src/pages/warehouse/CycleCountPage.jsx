@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { matchesPart } from '../../lib/stock/partSearch.js';
@@ -35,6 +35,8 @@ export default function CycleCountPage({ openPage }) {
   const [warehouses, setWarehouses] = useState([]);
   const [warehouseId, setWarehouseId] = useState('');
   const [system, setSystem] = useState(new Map()); // part_id -> ยอดในระบบ
+  const [systemFor, setSystemFor] = useState(''); // คลังที่ยอดใน system เป็นของ (ว่าง = ยังไม่ทราบ/โหลดไม่สำเร็จ)
+  const systemSeq = useRef(0);
   const [counts, setCounts] = useState({}); // part_id -> { qty, key }
   // ข้อความที่จะขึ้นในสต็อคการ์ด (ช่อง รายการ / เลขที่อ้างอิง) — จำค่าล่าสุดไว้ในเครื่อง
   const [listLabel, setListLabel] = useState(() => readLabels().label ?? DEFAULT_LABEL);
@@ -63,20 +65,25 @@ export default function CycleCountPage({ openPage }) {
   }, []);
 
   const loadSystem = useCallback(async (wh) => {
+    const seq = ++systemSeq.current; // คำตอบของคำขอเก่า (เปลี่ยนคลังเร็ว ๆ) ต้องไม่เขียนทับ
     if (!wh) return;
     const map = new Map();
     for (let from = 0; from < 50000; from += 1000) {
       const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', wh).order('part_id').order('warehouse_id').order('location_id').range(from, from + 999);
+      if (seq !== systemSeq.current) return;
       if (err) { setError(`โหลดยอดในระบบไม่สำเร็จ: ${err.message}`); return; }
       for (const b of data ?? []) map.set(b.part_id, (map.get(b.part_id) || 0) + num(b.quantity_on_hand));
       if ((data ?? []).length < 1000) break;
     }
     setSystem(map);
+    setSystemFor(wh);
   }, []);
 
   useEffect(() => {
     if (!warehouseId) return;
-     
+    // ล้างยอดของคลังก่อนหน้าทันที ไม่ให้ส่วนต่างคำนวณจากยอดของคลังอื่นระหว่างรอโหลด
+    setSystem(new Map());
+    setSystemFor('');
     loadSystem(warehouseId);
     const d = readDraft(warehouseId);
     setCounts(d?.counts || {});
@@ -128,6 +135,9 @@ export default function CycleCountPage({ openPage }) {
     if (!counted.length) { setError('ยังไม่ได้กรอกจำนวนที่นับ'); return; }
     if (!label) { setError('กรุณากรอกช่อง "รายการ" ที่จะแสดงในสต็อคการ์ด'); return; }
     if (!countDate) { setError('กรุณาเลือกวันที่นับ'); return; }
+    if (systemFor !== warehouseId) { setError('ยังไม่ได้โหลดยอดในระบบของคลังนี้ จึงยืนยันผลนับไม่ได้ กรุณารอสักครู่ หรือเลือกคลังใหม่อีกครั้งเพื่อโหลดยอด'); return; }
+    const negative = counted.find((r) => r.qty < 0);
+    if (negative) { setError(`จำนวนที่นับของ ${negative.p.part_code} ติดลบไม่ได้`); return; }
     if (!window.confirm(`ยืนยันผลนับ ${counted.length} รายการ (ยอดต่างจากระบบ ${diffs.length} รายการ)\nวันที่นับ: ${countDate}\nรายการ: ${label}\nเลขที่อ้างอิง: ${ref || '-'}`)) return;
     setBusy(true); setError(''); setResult(null);
     const ok = []; const fail = [];

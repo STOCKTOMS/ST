@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ parts: [], tables: {}, rpc: null, createPart: null, seen: {}, notify: { success: vi.fn() } }));
@@ -378,5 +378,24 @@ describe('StockAdjustPage: ยืนยันต้องใช้ยอดข�
     fireEvent.click(submitBtn());
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(h.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('StockAdjustPage: คำตอบยอดที่มาช้า', () => {
+  it('คำตอบยอดของสินค้าเดิมที่มาช้า ไม่เขียนทับยอดของสินค้าที่เลือกทีหลัง', async () => {
+    let releaseP1;
+    h.tables.stock_balances = (state) => {
+      const pid = state.filters.find(([m, c]) => m === 'eq' && c === 'part_id')?.[2];
+      if (pid === 'P1') return new Promise((resolve) => { releaseP1 = () => resolve({ data: BAL.P1, error: null }); });
+      return { data: BAL.P2, error: null };
+    };
+    view = render(<StockAdjustPage />);
+    await waitFor(() => expect(selects()[2].value).toBe('W1'));
+    choose(selects()[1], 'P1');
+    choose(selects()[1], 'P2');
+    await waitFor(() => expect(view.container.querySelector('.sa-balance strong').textContent).toBe('50 ตัว'));
+    await act(async () => { releaseP1(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(view.container.querySelector('.sa-balance strong').textContent).toBe('50 ตัว');
+    expect(submitBtn().disabled).toBe(false);
   });
 });

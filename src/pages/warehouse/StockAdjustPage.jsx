@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import Icon from '../../components/common/Icon.jsx';
 import { notify } from '../../lib/core/toast.js';
@@ -109,9 +109,12 @@ export default function StockAdjustPage({ openPage }) {
   }
   const part = useMemo(() => allParts.find((p) => p.id === partId) || null, [allParts, partId]);
 
+  const balanceSeq = useRef(0); // เลขคำขอล่าสุด: คำตอบของคำขอเก่า (เปลี่ยนสินค้า/คลังเร็ว ๆ) ต้องไม่เขียนทับ
   const loadBalance = useCallback(async () => {
+    const seq = ++balanceSeq.current;
     if (!partId || !warehouseId) {
       setOnHand(null);
+      setBalanceLoading(false);
       return;
     }
     setBalanceLoading(true);
@@ -120,6 +123,7 @@ export default function StockAdjustPage({ openPage }) {
       .select('quantity_on_hand, quantity_reserved, location_id')
       .eq('part_id', partId)
       .eq('warehouse_id', warehouseId);
+    if (seq !== balanceSeq.current) return;
     if (err) {
       setOnHand(null);
       setError(`โหลดยอดคงเหลือไม่สำเร็จ: ${err.message}`);
