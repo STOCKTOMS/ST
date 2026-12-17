@@ -1,9 +1,10 @@
 
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { supabase } from '../../lib/core/supabase.js';
 import SignatureManager from '../../components/user/SignatureManager.jsx';
+import useAdminUsersData from '../../hooks/useAdminUsersData.js';
 import EditUserPanel from '../../components/admin/EditUserPanel.jsx';
 import CreatedLoginPanel from '../../components/admin/CreatedLoginPanel.jsx';
 import CreateLoginPanel from '../../components/admin/CreateLoginPanel.jsx';
@@ -34,23 +35,26 @@ import {
 } from '../../lib/admin/userHelpers.js';
 
 export default function AdminUsers() {
+   const {
+      users,
+      employeeDirectory,
+      departments,
+      roles,
+      lineLinks,
+      loading,
+      error,
+      currentUserId,
+      reload,
+   } = useAdminUsersData();
 
-   const [users, setUsers] = useState([]);
 
-   const [employeeDirectory, setEmployeeDirectory] = useState([]);
 
-   const [, setEmployeeDirectoryError] = useState('');
 
    
-   const [departments, setDepartments] = useState([]);
 
-   const [roles, setRoles] = useState([]);
 
-   const [lineLinks, setLineLinks] = useState([]);
 
-   const [loading, setLoading] = useState(true);
 
-   const [error, setError] = useState('');
 
    const [search, setSearch] = useState('');
 
@@ -60,9 +64,7 @@ export default function AdminUsers() {
 
    const [roleFilter, setRoleFilter] = useState('all'); // all | none | <role>
 
-   const [reloadKey, setReloadKey] = useState(0);
 
-   const [currentUserId, setCurrentUserId] = useState('');
 
 
 
@@ -121,193 +123,6 @@ export default function AdminUsers() {
 
 
 
-   const loadUsers = useCallback(async () => {
-
-      setLoading(true);
-
-      setError('');
-
-
-
-      try {
-
-         const { data: sessionData, error: sessionError } =
-
-            await supabase.auth.getUser();
-
-
-
-         if (sessionError) throw sessionError;
-
-         setCurrentUserId(sessionData.user?.id || '');
-
-
-
-         const { data: profileData, error: profileError } =
-
-            await supabase
-
-               .from('profiles')
-
-               .select('*')
-
-               .order('full_name', { ascending: true });
-
-
-
-         if (profileError) throw profileError;
-
-         const { data: accessData, error: accessError } = await supabase
-            .from('employee_department_access')
-            .select('user_id, department_id');
-         if (accessError) throw accessError;
-         const accessByUser = new Map();
-         (accessData || []).forEach((row) => {
-            const key = String(row.user_id);
-            accessByUser.set(key, [...(accessByUser.get(key) || []), String(row.department_id)]);
-         });
-         const { data: directoryAccessData, error: directoryAccessError } = await supabase
-            .from('employee_directory_department_access')
-            .select('directory_id, department_id');
-         if (directoryAccessError) throw directoryAccessError;
-         const accessByDirectory = new Map();
-         (directoryAccessData || []).forEach((row) => {
-            const key = String(row.directory_id);
-            accessByDirectory.set(key, [...(accessByDirectory.get(key) || []), String(row.department_id)]);
-         });
-         const profilesWithDepartments = (profileData || []).map((profile) => ({
-            ...profile,
-            department_ids: accessByUser.get(String(profile.user_id))?.length
-               ? accessByUser.get(String(profile.user_id))
-               : (profile.department_id ? [String(profile.department_id)] : []),
-         }));
-
-         const { data: departmentData, error: departmentError } =
-
-            await supabase
-
-               .from('departments')
-
-               .select('id, name, is_active')
-
-               .order('name', { ascending: true });
-
-
-
-         if (departmentError) throw departmentError;
-
-
-
-         const { data: roleData, error: roleLoadError } =
-
-            await supabase
-
-               .from('user_roles')
-
-               .select('user_id, role');
-
-
-
-         if (roleLoadError) throw roleLoadError;
-
-
-
-         // ข้อมูลการเชื่อมต่อ LINE: ถ้าอ่านไม่ได้ (เช่น RLS) ไม่ให้ทั้งหน้าล้มเหลว
-
-         const { data: lineData, error: lineLoadError } =
-
-            await supabase
-
-               .from('line_links')
-
-               .select('user_id, display_name, enabled, linked_at');
-
-
-
-         if (lineLoadError) {
-
-            console.error('Load line links error:', lineLoadError);
-
-         }
-
-
-
-         setUsers(profilesWithDepartments);
-
-         setDepartments(departmentData || []);
-
-         setRoles(roleData || []);
-
-         setLineLinks(lineData || []);
-
-
-
-         // ทะเบียนพนักงานเป็นข้อมูลแยกจากบัญชี Login จึงโหลดมาแสดงในหน้านี้อีกส่วนหนึ่ง
-
-         const { data: directoryData, error: directoryError } = await supabase
-
-            .from('employee_directory')
-
-            .select('id, employee_code, first_name, last_name, full_name, username, department_id, position, role, is_active')
-
-            .order('full_name', { ascending: true });
-
-         if (directoryError) {
-
-            console.error('Load employee directory error:', directoryError);
-
-            setEmployeeDirectoryError(directoryError.message || 'โหลดทะเบียนพนักงานไม่สำเร็จ');
-
-            setEmployeeDirectory([]);
-
-         } else {
-
-            setEmployeeDirectoryError('');
-
-            setEmployeeDirectory((directoryData || []).map((employee) => ({
-               ...employee,
-               department_ids: accessByDirectory.get(String(employee.id))?.length
-                  ? accessByDirectory.get(String(employee.id))
-                  : (employee.department_id ? [String(employee.department_id)] : []),
-            })));
-
-         }
-
-      } catch (err) {
-
-         console.error('Load users error:', err);
-
-         setError(
-
-            `โหลดข้อมูลผู้ใช้งานไม่สำเร็จ: ${
-
-               getErrorMessage(
-
-                  err,
-
-                  'กรุณาตรวจสอบตารางและสิทธิ์ RLS ใน Supabase'
-
-               )
-
-            }`
-
-         );
-
-      } finally {
-
-         setLoading(false);
-
-      }
-
-   }, []);
-
-
-
-   useEffect(() => {
-
-      loadUsers();
-
-   }, [loadUsers, reloadKey]);
 
 
 
@@ -530,7 +345,7 @@ export default function AdminUsers() {
             }
             setEditMessage('บันทึกข้อมูลทะเบียนพนักงานและสิทธิ์หลายแผนกสำเร็จ (ยังไม่มีบัญชี Login)');
             setEditingUser(null);
-            setReloadKey((value) => value + 1);
+            reload();
             return;
          }
 
@@ -667,7 +482,7 @@ export default function AdminUsers() {
 
          setEditingUser(null);
 
-         setReloadKey((value) => value + 1);
+         reload();
 
       } catch (err) {
 
@@ -747,7 +562,7 @@ export default function AdminUsers() {
             password: loginPassword,
          });
          cancelLoginCreate();
-         setReloadKey((value) => value + 1);
+         reload();
       } catch (err) {
          console.error('Create login error:', err);
          const rawMessage = getErrorMessage(err, 'กรุณาตรวจสอบ Edge Function admin-manage-user');
@@ -948,7 +763,7 @@ export default function AdminUsers() {
             .from('profiles').update({ username: next }).eq('user_id', profile.user_id);
          if (updateError) throw updateError;
          setStatusMessage(`อัปเดต Username ของ "${getDisplayName(profile)}" เป็น "${next}" แล้ว`);
-         setReloadKey((value) => value + 1);
+         reload();
       } catch (err) {
          console.error('Sync username error:', err);
          setStatusError(`อัปเดต Username ไม่สำเร็จ: ${getErrorMessage(err, 'ตรวจสอบสิทธิ์ RLS ของตาราง profiles')}`);
@@ -980,7 +795,7 @@ export default function AdminUsers() {
             if (!data?.success) throw new Error(data?.message || data?.error || 'ลบผู้ใช้งานไม่สำเร็จ');
          }
          setStatusMessage(`ลบข้อมูล "${label}" สำเร็จ`);
-         setReloadKey((value) => value + 1);
+         reload();
       } catch (err) {
          console.error('Delete user error:', err);
          setStatusError(`ลบข้อมูลไม่สำเร็จ: ${getErrorMessage(err, 'ตรวจสอบสิทธิ์หรือ Edge Function admin-delete-user')}`);
@@ -1087,7 +902,7 @@ export default function AdminUsers() {
 
 
 
-         setReloadKey((value) => value + 1);
+         reload();
 
       } catch (err) {
 
@@ -1195,7 +1010,7 @@ export default function AdminUsers() {
 
                className="refresh-button"
 
-               onClick={() => setReloadKey((value) => value + 1)}
+               onClick={() => reload()}
 
             >
 

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   tables: {},
   invoke: vi.fn(),
   writes: [],
+  fromCalls: [],
 }));
 
 vi.mock('../../lib/core/supabase.js', async () => {
@@ -18,6 +19,7 @@ vi.mock('../../lib/core/supabase.js', async () => {
       auth: { getUser: async () => ({ data: { user: { id: 'admin-me' } }, error: null }) },
       functions: { invoke: (...args) => mocks.invoke(...args) },
       from: (table) => {
+        mocks.fromCalls.push(table);
         // กรองตาม .eq(col, value) เหมือนฐานข้อมูลจริง (ตัวช่วยกลางไม่กรองให้)
         const builder = queryBuilder((state) => {
           const eqs = state.filters.filter(([m]) => m === 'eq');
@@ -45,6 +47,7 @@ const SOMYING = 'Somying Rakdee';
 
 beforeEach(() => {
   mocks.writes = [];
+  mocks.fromCalls = [];
   mocks.invoke = vi.fn(async () => ({ data: { success: true }, error: null }));
   mocks.tables = {
     profiles: [
@@ -56,6 +59,16 @@ beforeEach(() => {
         department_id: 1,
         position: 'ช่างไฟฟ้า',
         role: 'requester',
+        is_active: true,
+      },
+      {
+        user_id: 'admin-me',
+        full_name: 'Admin Myself',
+        username: 'admin.m',
+        employee_code: 'E000',
+        department_id: 1,
+        position: 'ผู้ดูแล',
+        role: 'admin',
         is_active: true,
       },
     ],
@@ -75,7 +88,8 @@ beforeEach(() => {
       { id: 1, name: 'ช่างไฟ', is_active: true },
       { id: 2, name: 'ช่างกล', is_active: true },
     ],
-    user_roles: [{ user_id: 'u1', role: 'requester' }],
+    // บทบาทในตาราง user_roles ต่างจากค่าในโปรไฟล์ (requester) จงใจ เพื่อพิสูจน์ว่าหน้าอ่านจากตารางบทบาท
+    user_roles: [{ user_id: 'u1', role: 'approver' }],
     employee_department_access: [],
     employee_directory_department_access: [],
     line_links: [],
@@ -97,6 +111,25 @@ function rowOf(name) {
   return screen.getAllByText(name).map((el) => el.closest('tr')).find(Boolean);
 }
 
+describe('AdminUsers — ข้อมูลจาก hook โหลดข้อมูล', () => {
+  it('ปุ่มลบของบัญชีตัวเองถูกปิด (ใช้ id ผู้ใช้ปัจจุบัน) ส่วนบัญชีอื่นกดได้', async () => {
+    await renderPage();
+    const mine = within(rowOf('Admin Myself')).getByRole('button', { name: 'ลบข้อมูล' });
+    const other = within(rowOf(SOMCHAI)).getByRole('button', { name: 'ลบข้อมูล' });
+    expect(mine.disabled).toBe(true);
+    expect(other.disabled).toBe(false);
+  });
+
+  it('สร้างบัญชี Login สำเร็จแล้วหน้าโหลดรายชื่อใหม่ (เรียก reload)', async () => {
+    await renderPage();
+    const before = mocks.fromCalls.filter((t) => t === 'profiles').length;
+    fireEvent.click(screen.getByRole('button', { name: 'สร้างบัญชี Login / ตั้งรหัสผ่าน' }));
+    fireEvent.click(screen.getByRole('button', { name: 'สร้างบัญชี Login' }));
+    await screen.findByRole('heading', { name: 'สร้างบัญชี Login สำเร็จ' });
+    await waitFor(() => expect(mocks.fromCalls.filter((t) => t === 'profiles').length).toBeGreaterThan(before));
+  });
+});
+
 describe('AdminUsers — แผงแก้ไขข้อมูล', () => {
   it('กดแก้ไขผู้ใช้ที่มีบัญชี: เปิดแผงพร้อมค่าเดิมครบ และยกเลิกแล้วแผงหาย', async () => {
     await renderPage();
@@ -105,7 +138,7 @@ describe('AdminUsers — แผงแก้ไขข้อมูล', () => {
     expect(screen.getByLabelText('ชื่อ-นามสกุล').value).toBe(SOMCHAI);
     expect(screen.getByLabelText(/Username สำหรับเข้าสู่ระบบ/).value).toBe('somchai.j');
     expect(screen.getByLabelText('ตำแหน่ง').value).toBe('ช่างไฟฟ้า');
-    expect(screen.getByLabelText('บทบาท').value).toBe('requester');
+    expect(screen.getByLabelText('บทบาท').value).toBe('approver');
     expect(screen.getByLabelText('ช่างไฟ').checked).toBe(true);
     expect(screen.getByLabelText('ช่างกล').checked).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'ยกเลิก' }));
@@ -228,7 +261,7 @@ describe('AdminUsers — สร้างบัญชี Login ให้พนั
 describe('AdminUsers — จัดการรหัสผ่าน', () => {
   async function openPassword() {
     await renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'จัดการรหัสผ่าน' }));
+    fireEvent.click(within(rowOf(SOMCHAI)).getByRole('button', { name: 'จัดการรหัสผ่าน' }));
   }
 
   it('เปิดแผงพร้อม Username ของผู้ใช้ และช่องรหัสผ่านว่าง', async () => {
@@ -268,7 +301,7 @@ describe('AdminUsers — จัดการรหัสผ่าน', () => {
     fireEvent.change(screen.getByLabelText('รหัสผ่านใหม่'), { target: { value: 'something-typed' } });
     fireEvent.click(screen.getByRole('button', { name: 'ยกเลิก' }));
     expect(screen.queryByRole('heading', { name: 'สร้างรหัสผ่านชั่วคราว' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'จัดการรหัสผ่าน' }));
+    fireEvent.click(within(rowOf(SOMCHAI)).getByRole('button', { name: 'จัดการรหัสผ่าน' }));
     expect(screen.getByLabelText('รหัสผ่านใหม่').value).toBe('');
   });
 });
