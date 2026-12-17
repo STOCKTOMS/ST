@@ -4,8 +4,8 @@ import Icon from '../../components/common/Icon.jsx';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRequestHistory } from '../../hooks/useRequestHistory.js';
-import { prefetchPdfExport, exportStockRequestPdf, exportReturnRequestPdf, exportBlankReturnPdf } from '../../lib/export/exportPdfLazy.js';
-import { exportStockRequestXlsx, exportReturnRequestXlsx, exportBlankReturnXlsx } from '../../lib/export/exportForms.js';
+import { useRequestExports } from '../../hooks/useRequestExports.js';
+import { prefetchPdfExport } from '../../lib/export/exportPdfLazy.js';
 import { RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { STEPS } from '../../lib/core/workflow.js';
 import {
@@ -34,7 +34,6 @@ import {
   returnNoOf,
   formatDate,
   formatNumber,
-  errorText,
 } from '../../lib/stock/requestLabels.js';
 
 
@@ -63,7 +62,14 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     openDetails,
     toggleReturn,
   } = useRequestHistory({ restrictReturnsToMine, currentUserId });
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const {
+    exportingPdf,
+    exportingReturnPdf,
+    exportSelectedPdf,
+    exportSelectedXlsx,
+    exportReturnPdf,
+    exportReturnXlsx,
+  } = useRequestExports({ setPageError });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   // แท็บของหน้าประวัติ: ใบเบิก / ใบคืนของ (แยกกัน เพื่อให้หาง่ายเมื่อมีรายการมาก)
@@ -80,7 +86,6 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   });
   const [returnStageFilter, setReturnStageFilter] = useState('all');
   const [returnStatusFilter, setReturnStatusFilter] = useState('all');
-  const [exportingReturnPdf, setExportingReturnPdf] = useState(false);
   const dismissedFocusRef = useRef('');
   // แสดงรายการทีละส่วน (ข้อมูลมากไม่ทำให้หน้าค้าง) กด "แสดงเพิ่ม" เพื่อดูต่อ
   const [visibleRequests, setVisibleRequests] = useState(LIST_PAGE_SIZE);
@@ -113,70 +118,6 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   const shownReturns = useMemo(() => filteredReturns.slice(0, visibleReturns), [filteredReturns, visibleReturns]);
 
   const statusOptions = useMemo(() => requestStatusOptions(requests), [requests]);
-
-  const exportSelectedPdf = async (requestId) => {
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    setPageError('');
-    try {
-      await exportStockRequestPdf({ id: requestId });
-    } catch (error) {
-      console.error('Export request PDF error:', error);
-      setPageError(`ดาวน์โหลด PDF ไม่สำเร็จ: ${errorText(error)}`);
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
-  const exportSelectedXlsx = async (requestId) => {
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    setPageError('');
-    try {
-      await exportStockRequestXlsx({ id: requestId });
-    } catch (error) {
-      console.error('Export request Excel error:', error);
-      setPageError(`ดาวน์โหลด Excel ไม่สำเร็จ: ${errorText(error)}`);
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
-  const exportReturnXlsx = async (header) => {
-    if (exportingReturnPdf) return;
-    setExportingReturnPdf(true);
-    setPageError('');
-    try {
-      if (header._blank) await exportBlankReturnXlsx({ slipId: header.id });
-      else await exportReturnRequestXlsx({ returnRequestId: header.id, requestId: header.request_id });
-    } catch (error) {
-      console.error('Export return Excel error:', error);
-      setPageError(`ดาวน์โหลด Excel ไม่สำเร็จ: ${errorText(error)}`);
-    } finally {
-      setExportingReturnPdf(false);
-    }
-  };
-
-  const exportReturnPdf = async (header) => {
-    if (exportingReturnPdf) return;
-    setExportingReturnPdf(true);
-    setPageError('');
-    try {
-      if (header._blank) {
-        await exportBlankReturnPdf({ slipId: header.id });
-      } else {
-        await exportReturnRequestPdf({
-          returnRequestId: header.id,
-          requestId: header.request_id,
-        });
-      }
-    } catch (error) {
-      console.error('Export return PDF error:', error);
-      setPageError(`ดาวน์โหลด PDF ไม่สำเร็จ: ${errorText(error)}`);
-    } finally {
-      setExportingReturnPdf(false);
-    }
-  };
 
   // หลังแก้ไข/ยกเลิกสำเร็จ: โหลดรายการใหม่ (กลับไปหน้ารายการ) แล้วแสดงข้อความ
   const handleOwnerDone = async (text) => {
