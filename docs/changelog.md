@@ -1,3 +1,11 @@
+## 2026-12-17 (เพิ่ม 36) — เทสต์การหา id ใบคืนของสำหรับผูกรูป + แก้เอกสารที่ล้าสมัย (REV.37)
+- **`lib/stock/photoLinks.js` (ใหม่):** `resolveReturnRefId(client, result)` หา id ใบคืนของจากผลลัพธ์ RPC (ลอง `result_return_request_id` → `return_request_id` → `id` แล้วค้นจากเลขที่ใบคืนใน `stock_return_requests`; throw เมื่อหาไม่ได้หรือค้นพลาด) และค่าคงที่ `PHOTO_ATTACH_FAILED_NOTE` ย้ายจาก `RequestReturnPage.jsx` ไม่เปลี่ยนตรรกะ `CreateStockRequestPage.jsx` ใช้ค่าคงที่ข้อความเดียวกัน ตัว try/catch ของแต่ละหน้ายังอยู่ที่หน้า เพราะพฤติกรรมต่างกัน (หน้าเบิกข้ามเงียบ ๆ ถ้าไม่มี id หน้าคืนของแจ้งเตือน)
+- **เทสต์ +11 (รวม 614):** `photoLinks.test.js` ลำดับชื่อฟิลด์, ไม่คิวรีเมื่อมี id, ค้นสำรองด้วยเลขที่ใบคืน, ค้นไม่พบ, ค้นพลาดต้อง throw ข้อผิดพลาดเดิมไม่กลืนเป็น "ไม่พบ", ผลลัพธ์ว่าง/null, id เป็น 0 ถือว่าไม่มี ปิดช่องว่าง "การผูกรูปในหน้าสร้างใบคืนของยังไม่มีเทสต์" ของ REV.20 เฉพาะส่วนหา id (ตัวหน้ายังไม่มีเทสต์เรนเดอร์)
+- **ลองใส่บั๊กจงใจ 6 แบบ** จับได้ 5 อีก 1 แบบ (`found?.id` แทน `found?.id || null`) เป็นโค้ดซ้ำซ้อน เพราะ `if (!refId) throw` ดักไว้แล้ว
+- **แก้เอกสาร:** `known-gaps.md` ลบรายการ "ยังเหลือการโหลดแผนกใน MainApp" (อยู่ใน `useUserAccess` แล้ว) และแก้ "ฉบับร่างใบคืนของ/ใบคืนของเปล่า" เป็น "การแนบรูปในสองอย่างนี้" พร้อมเหตุผลที่ต้องตัดสินใจเรื่อง schema ก่อน
+- **ยังไม่ได้ทำ:** ยังไม่ได้ลองบนเบราว์เซอร์จริง ชื่อฟิลด์ id จริงที่ `create_return_for_approval` ส่งกลับยังต้องตรวจจากฟังก์ชันบน Supabase
+- ตรวจแล้ว: `npm run lint` + `npm test` (614) + `npm run build` ผ่าน
+
 ## 2026-12-17 (เพิ่ม 35) — แยกขั้นตอนบันทึกของ handleSaveEdit เป็นฟังก์ชันใน lib/admin (REV.36)
 - **`lib/admin/userSave.js` (ใหม่):** `assertUsernameAvailable`, `updateDirectoryRow`, `replaceDirectoryAccess`, `updateProfileRow`, `replaceUserAccess`, `needsRoleChange`, `updateUserRole`, `uniqueDepartmentIds` รับ client (supabase) เป็นพารามิเตอร์แรกและ throw เมื่อพลาด คัดลอกคำสั่งฐานข้อมูลและข้อความเดิมตรง ๆ
 - **`useAdminUserActions.js`:** `handleSaveEdit` เรียงขั้นตอนเอง (~250 → ~60 บรรทัด) ทั้งไฟล์ 511 → 441 บรรทัด โค้ดซ้ำของการอัปเดตทะเบียนพนักงาน (เขียนไว้ 2 จุด) เหลือจุดเดียว

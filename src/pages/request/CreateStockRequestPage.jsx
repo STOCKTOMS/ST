@@ -7,6 +7,7 @@ import { thaiPartName, matchesPart } from '../../lib/stock/partSearch.js';
 import { loadAllActiveParts, loadStockByPart } from '../../lib/stock/parts.js';
 import { mergeDraftItems } from '../../lib/stock/aiDraft.js';
 import { AI_DRAFT_ENABLED, PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
+import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import AiDraftBox from '../../components/request/AiDraftBox.jsx';
 
@@ -317,7 +318,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
       return '';
     } catch (error) {
       console.error('Save request photos error:', error);
-      return ' (แต่แนบรูปไม่สำเร็จ กรุณาแจ้งผู้ดูแลระบบ)';
+      return PHOTO_ATTACH_FAILED_NOTE;
     }
   };
 

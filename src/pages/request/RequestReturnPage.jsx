@@ -4,6 +4,7 @@ import { RequestListStyle, RequestDetailStyle } from '../../components/request/R
 import { clickable } from '../../lib/core/clickable.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
+import { PHOTO_ATTACH_FAILED_NOTE, resolveReturnRefId } from '../../lib/stock/photoLinks.js';
 
 // ใบเบิกที่คืนของได้ = จ่ายวัสดุแล้ว (ครบหรือบางส่วน) และยังคืนไม่ครบ
 const RETURNABLE_STATUSES = ['partially_issued', 'issued', 'partially_returned'];
@@ -506,26 +507,15 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
   }
 
   // ผูกรูปกับใบคืนของที่สร้างแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบคืนล้มเหลว แต่แจ้งผู้ใช้
-  // RPC ส่งเลขที่ใบคืนกลับมาแน่นอน แต่ชื่อฟิลด์ id อาจต่างกัน จึงลองหลายชื่อแล้วค้นจากเลขที่ใบคืนเป็นทางสำรอง
   async function attachReturnPhotos(result) {
     if (!PHOTO_ATTACH_ENABLED || photos.length === 0) return '';
     try {
-      let refId = result?.result_return_request_id || result?.return_request_id || result?.id || null;
-      if (!refId && result?.result_return_request_no) {
-        const { data: found, error: findError } = await supabase
-          .from('stock_return_requests')
-          .select('id')
-          .eq('return_request_no', result.result_return_request_no)
-          .maybeSingle();
-        if (findError) throw findError;
-        refId = found?.id || null;
-      }
-      if (!refId) throw new Error('ไม่พบรหัสใบคืนของสำหรับผูกรูป');
+      const refId = await resolveReturnRefId(supabase, result);
       await savePhotoLinks('return_request', refId, photos);
       return '';
     } catch (error) {
       console.error('Save return photos error:', error);
-      return ' (แต่แนบรูปไม่สำเร็จ กรุณาแจ้งผู้ดูแลระบบ)';
+      return PHOTO_ATTACH_FAILED_NOTE;
     }
   }
 
