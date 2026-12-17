@@ -1,0 +1,18 @@
+/* เมนูด้านข้างแบบจัดหมวดหมู่ */
+.menu-tools { flex: none; display: grid; gap: 8px; padding: 0 2px 10px; }
+.menu-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 38px; border-radius: 10px; background: rgba(255,255,255,.1); color: #b7c7de; }
+.menu-search:focus-within { outline: 2px solid #7fa6cf; }
+.menu-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #fff; font-size: 14px; }
+.menu-search input::placeholder { color: #b7c7de; }
+#root .sidebar .menu-tools .sidebar-item.menu-create { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 40px; border-radius: 10px; background: #1d4ed8; font-weight: 600; }
+#root .sidebar .menu-tools .sidebar-item.menu-create:hover { background: #2563eb; }
+.menu-row { display: flex; align-items: center; gap: 4px; }
+.menu-row > .sidebar-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.sidebar .sidebar-subitem .sidebar-icon { display: inline-flex; flex: 0 0 18px; color: color-mix(in srgb, var(--grp) 40%, #fff); }
+.sidebar .sidebar-parent.current .sidebar-item-label { font-weight: 700; }
+.menu-divider { height: 1px; margin: 8px 6px; background: rgba(255,255,255,.14); }
+.menu-pin, .menu-link { border: 0; background: transparent; color: #b7c7de; }
+.menu-pin { min-width: 32px; min-height: 36px; font-size: 17px; }
+.menu-pin[aria-pressed="true"] { color: #facc15; }
+.menu-link { width: 100%; margin-top: 8px; padding: 8px; font-size: 13px; text-decoration: underline; }
+.menu-empty { margin: 8px 12px; color: #b7c7de; font-size: 13px; }

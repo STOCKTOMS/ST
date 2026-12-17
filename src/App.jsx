@@ -175,6 +175,7 @@ function MainApp() {
 
   // ───── ช่องค้นหารวม (Ctrl+K / ⌘K) ─────
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
   const canUsePalette = Boolean(user) && !signatureLocked;
 
   useEffect(() => {
@@ -182,6 +183,7 @@ function MainApp() {
     const onKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setPaletteQuery('');
         setPaletteOpen((open) => !open);
       }
     };
@@ -371,6 +373,11 @@ function MainApp() {
         userRoleLabel={userRoleLabel}
         handleLogout={handleLogout}
         openPage={openPage}
+        onOpenSearch={(text) => {
+          setPaletteQuery(text);
+          setMobileMenuOpen(false);
+          setPaletteOpen(true);
+        }}
       />
 
       <div className="app-main" data-group={(PAGE_META[activePage] || PAGE_META.dashboard).group}>
@@ -386,6 +393,7 @@ function MainApp() {
         {paletteOpen && canUsePalette && (
           <Suspense fallback={null}>
             <CommandPalette
+              initialQuery={paletteQuery}
               open
               pages={palettePages}
               onClose={() => setPaletteOpen(false)}

@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppSidebar from './AppSidebar.jsx';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 function renderSidebar(overrides = {}) {
   const props = {
@@ -55,6 +58,7 @@ describe('AppSidebar — เมนูตามสิทธิ์', () => {
     expect(has('อนุมัติจ่ายของ')).toBe(true);
     expect(has('ตรวจรับคืนเข้าคลัง')).toBe(true);
     expect(has('สต็อคการ์ด')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /รายงานและวางแผน/ }));
     expect(has('รายงานและสถิติ')).toBe(true);
     expect(has('อนุมัติใบเบิก')).toBe(false);
     expect(has('จัดการผู้ใช้งาน')).toBe(false);
@@ -132,5 +136,28 @@ describe('AppSidebar — การกระทำ', () => {
     });
     const badges = [...document.querySelectorAll('.sidebar-badge, [class*="badge"]')].map((e) => e.textContent.trim());
     expect(badges.some((t) => t === '6')).toBe(true);
+  });
+});
+
+describe('AppSidebar — ค้นหาและเมนูโปรด', () => {
+  const type = (value) => fireEvent.change(screen.getByLabelText('ค้นหาเมนู'), { target: { value } });
+
+  it('ค้นหาเมนูแล้วกด Enter เปิดหน้าแรกที่พบ และไม่แสดงเมนูเกินสิทธิ์', () => {
+    const { props } = renderSidebar();
+    type('สต็อคการ์ด');
+    expect(has('สต็อคการ์ด')).toBe(false);
+    type('draft');
+    fireEvent.keyDown(screen.getByLabelText('ค้นหาเมนู'), { key: 'Enter' });
+    expect(props.openPage).toHaveBeenCalledWith('my-drafts');
+  });
+
+  it('ปักหมุดแล้วจำไว้หลังเปิดใหม่', () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole('button', { name: 'ปักหมุดเมนูโปรด' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ปักหมุด รายการสินค้า' }));
+    cleanup();
+    renderSidebar();
+    expect(screen.getByText('เมนูโปรด')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /รายการสินค้า/ })).toHaveLength(2);
   });
 });

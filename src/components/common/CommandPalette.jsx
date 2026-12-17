@@ -13,7 +13,7 @@ import { matchParts } from '../../lib/stock/partSearch.js';
  */
 const norm = (v) => String(v ?? '').toLocaleLowerCase('th-TH').trim();
 
-export default function CommandPalette({ open, onClose, pages, onOpenPage, onOpenPart, onOpenRequest }) {
+export default function CommandPalette({ open, onClose, initialQuery = '', pages, onOpenPage, onOpenPart, onOpenRequest }) {
   const [query, setQuery] = useState('');
   const [parts, setParts] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -25,7 +25,7 @@ export default function CommandPalette({ open, onClose, pages, onOpenPage, onOpe
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
-    setQuery('');
+    setQuery(initialQuery);
     setActive(0);
     setRequests([]);
     loadAllActiveParts().then((list) => alive && setParts(list)).catch(() => {});
@@ -34,7 +34,7 @@ export default function CommandPalette({ open, onClose, pages, onOpenPage, onOpe
       alive = false;
       clearTimeout(t);
     };
-  }, [open]);
+  }, [open, initialQuery]);
 
   // ค้นเลขที่ใบเบิก (หน่วงเล็กน้อยระหว่างพิมพ์ ไม่ยิงฐานข้อมูลทุกตัวอักษร)
   useEffect(() => {
