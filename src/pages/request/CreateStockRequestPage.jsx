@@ -1,5 +1,6 @@
 import Icon from '../../components/common/Icon.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import './createStockRequest.css';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/core/supabase.js';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
@@ -240,11 +241,15 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     return parts.filter((part) => matchesPart(part, partSearch)).slice(0, 50);
   }, [parts, partSearch]);
 
+  const searchRef = useRef(null);
+  const qtyRef = useRef(null);
+
   const pickFromSearch = (part) => {
     setCategory(categoryOf(part));
     setPartId(part.id);
     setPartSearch('');
     setSearchOpen(false);
+    qtyRef.current?.focus();
   };
 
   const selectedPart = useMemo(
@@ -279,6 +284,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     });
     setPartId('');
     setQuantityText('');
+    searchRef.current?.focus();
   };
 
   const updateItem = (id, patch) =>
@@ -447,6 +453,14 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
 
   const canAdd = !submitting && category && partId && quantityText;
 
+  const missing = [
+    !jobName.trim() && 'ชื่องาน',
+    !jobNo.trim() && 'เลขที่งาน',
+    !customerName.trim() && 'ชื่อลูกค้า',
+    items.length === 0 && 'รายการวัสดุ',
+  ].filter(Boolean);
+  const overStock = selectedPart && parseQuantity(quantityText) > stockSummary(selectedPart).available;
+
   const exportCreatedPdf = async () => {
     if (!createdRequest || exporting) return;
     setExporting(true);
@@ -462,7 +476,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
   };
 
   return (
-    <section className="parts-panel" style={{ padding: 20 }}>
+    <section className="parts-panel create-request" style={{ padding: 20 }}>
       <div className="parts-heading">
         <div>
           <h3>สร้างใบเบิกวัสดุ</h3>
@@ -536,6 +550,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             <div className="form-row" style={{ ...label, position: 'relative' }}>
               <span>ค้นหาสินค้า (พิมพ์รหัสหรือชื่อสินค้า)</span>
               <input
+                ref={searchRef}
                 type="search"
                 style={input}
                 value={partSearch}
@@ -587,9 +602,11 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                 </div>
               )}
             </div>
-            <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+            <details className="cr-browse">
+              <summary>หรือเลือกจากประเภทหลัก</summary>
+            <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
               <label className="form-row" style={label}>
-                <span>1) ประเภทหลัก</span>
+                <span>ประเภทหลัก</span>
                 <select
                   style={input}
                   value={category}
@@ -607,23 +624,32 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
               </label>
 
               <label className="form-row" style={label}>
-                <span>2) รายการสินค้า</span>
+                <span>รายการสินค้า</span>
                 <select style={input} value={partId} onChange={(e) => setPartId(e.target.value)} disabled={submitting || !category}>
                   <option value="">{category ? '— เลือกรายการสินค้า —' : 'เลือกประเภทหลักก่อน'}</option>
                   {partsInCategory.map((part) => (
                     <option key={part.id} value={part.id}>{part.part_code} — {part.part_name} · {stockSummary(part).text}</option>
                   ))}
                 </select>
-                {selectedPart && (
-                  <small style={{ display: 'block', marginTop: 4, fontWeight: 700, color: stockSummary(selectedPart).available > 0 ? '#166534' : '#b91c1c' }}>
-                    {stockSummary(selectedPart).text}
-                  </small>
-                )}
               </label>
+            </div>
+            </details>
 
+            <div className="cr-add">
+              <div className="cr-selected" aria-live="polite">
+                {selectedPart ? (
+                  <>
+                    <b>{selectedPart.part_code}</b> {selectedPart.part_name}
+                    <small className={stockSummary(selectedPart).available > 0 ? 'cr-ok' : 'cr-warn'}>{stockSummary(selectedPart).text}</small>
+                  </>
+                ) : (
+                  <span>ค้นหาแล้วกด Enter เพื่อเลือกสินค้า</span>
+                )}
+              </div>
               <label className="form-row" style={label}>
-                <span>3) จำนวนเบิก {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
+                <span>จำนวนเบิก {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
                 <input
+                  ref={qtyRef}
                   type="text"
                   inputMode="decimal"
                   style={input}
@@ -639,11 +665,10 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                   disabled={submitting}
                 />
               </label>
-            </div>
-            <div>
-              <button type="button" className="refresh-button" onClick={addItem} disabled={!canAdd}>
+              <button type="button" className="btn btn-primary" onClick={addItem} disabled={!canAdd}>
                 <Icon name="plus" size={16} /> เพิ่มลงใบเบิก
               </button>
+              {overStock && <small className="cr-warn cr-full">จำนวนที่ขอมากกว่ายอดที่เบิกได้ตอนนี้</small>}
             </div>
           </div>
 
@@ -651,7 +676,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
           <div>
             <h4 style={{ margin: '0 0 8px' }}>รายการในใบเบิก ({items.length})</h4>
             {items.length === 0 ? (
-              <p className="empty-state">ยังไม่มีรายการ เลือกประเภทหลัก สินค้า และจำนวน แล้วกด “เพิ่มลงใบเบิก”</p>
+              <p className="empty-state">ยังไม่มีรายการ ค้นหาสินค้าด้านบน ใส่จำนวน แล้วกด Enter</p>
             ) : (
               <div>
                 <div className="table-wrap">
@@ -721,7 +746,10 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className="cr-actions">
+            <p className={pageError ? 'cr-status cr-warn' : 'cr-status'}>
+              {pageError || (missing.length ? `ยังต้องกรอก: ${missing.join(', ')}` : `พร้อมส่ง ${items.length} รายการ`)}
+            </p>
             <button className="btn btn-primary"
        type="submit"
        disabled={submitting || items.length === 0} >
