@@ -184,6 +184,14 @@ describe('buildAllProductsWorkbook', () => {
     h.loadStockCards.mockRejectedValue(new Error('โหลดไม่ได้'));
     await expect(buildAllProductsWorkbook({ parts: [{}], stockMap: {} })).rejects.toThrow('โหลดไม่ได้');
   });
+
+  it('เรียกโดยไม่ส่ง argument (หรือส่ง {}) → ไม่ throw TypeError ใช้รายการสินค้าว่าง', async () => {
+    h.loadStockCards.mockResolvedValue([]);
+    await expect(buildAllProductsWorkbook()).resolves.toBeTruthy();
+    expect(h.loadStockCards.mock.calls[0][0]).toEqual([]);
+    await expect(buildAllProductsWorkbook({})).resolves.toBeTruthy();
+    expect(h.loadStockCards.mock.calls[1][0]).toEqual([]);
+  });
 });
 
 /* ---------------------------- exportAllProductsXlsx ---------------------------- */
@@ -219,6 +227,12 @@ describe('exportAllProductsXlsx', () => {
   it('ไม่ส่ง onProgress ก็ทำงานได้', async () => {
     h.loadStockCards.mockResolvedValue([card('A-1')]);
     await expect(exportAllProductsXlsx({ parts: [{}], stockMap: {} })).resolves.toBeUndefined();
+    expect(h.saved).toHaveLength(1);
+  });
+
+  it('เรียกโดยไม่ส่ง argument → ไม่ throw และบันทึกไฟล์ว่าง 1 ไฟล์', async () => {
+    h.loadStockCards.mockResolvedValue([]);
+    await expect(exportAllProductsXlsx()).resolves.toBeUndefined();
     expect(h.saved).toHaveLength(1);
   });
 

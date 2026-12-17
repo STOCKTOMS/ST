@@ -688,7 +688,7 @@ export async function exportStockCardXlsx(args) {
 /* ====================== รายการสินค้าทั้งหมด = สต็อคการ์ดของทุกสินค้ารวมเป็นไฟล์เดียว ====================== */
 
 /** args: { parts, stockMap, onProgress } — โหลดความเคลื่อนไหวของทุกสินค้าแล้วรวมเป็น workbook เดียว */
-export async function buildAllProductsWorkbook({ parts, stockMap, onProgress }) {
+export async function buildAllProductsWorkbook({ parts = [], stockMap, onProgress } = {}) {
   const cards = await loadStockCards(parts, stockMap, onProgress);
   return buildStockCardsWorkbook(cards, { onProgress });
 }
