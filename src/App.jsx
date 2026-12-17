@@ -10,8 +10,6 @@ import AppSidebar from './components/layout/AppSidebar.jsx';
 import AppTopbar from './components/layout/AppTopbar.jsx';
 import AppPages from './components/layout/AppPages.jsx';
 import {
-  ROLE_DISPLAY_LABELS,
-  ROLE_DISPLAY_ORDER,
   PAGE_TITLES,
   PAGE_META,
   PAGE_SUBTITLES,
@@ -21,6 +19,10 @@ import { LoginPage } from './pages/auth/LoginForm.jsx';
 import useDashboardCounts from './hooks/useDashboardCounts.js';
 import useSidebarBadges from './hooks/useSidebarBadges.js';
 import useNotifications from './hooks/useNotifications.js';
+import useAuthSession from './hooks/useAuthSession.js';
+import useSignatureGate from './hooks/useSignatureGate.js';
+import useUserAccess from './hooks/useUserAccess.js';
+import useSpecialApproval from './hooks/useSpecialApproval.js';
 import { installActivityTracking, setActivityListener } from './lib/core/activityLog.js';
 import { notify } from './lib/core/toast.js';
 
@@ -34,27 +36,16 @@ const CommandPalette = lazyPage(() => import('./components/common/CommandPalette
 // ติดตามการเพิ่ม/แก้ไข/ลบข้อมูลทุกอย่างผ่าน supabase แล้วส่งเป็นการแจ้งเตือน (ติดตั้งครั้งเดียว)
 installActivityTracking(supabase);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 function MainApp() {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  // บังคับมีลายเซ็น: null = กำลังตรวจ, true = มีแล้ว, false = ยังไม่มี (ล็อกทุกหน้าที่ไม่ใช่หน้าลายเซ็น)
-  const [hasSignature, setHasSignature] = useState(null);
-  const [signatureCheckError, setSignatureCheckError] = useState('');
-  const [signatureRecheck, setSignatureRecheck] = useState(0);
-  const signatureLocked = Boolean(user) && hasSignature !== true;
+  const { user, loading, error, clearError } = useAuthSession();
+  // บังคับมีลายเซ็น: hasSignature null = กำลังตรวจ, true = มีแล้ว, false = ยังไม่มี (ล็อกทุกหน้าที่ไม่ใช่หน้าลายเซ็น)
+  const {
+    setHasSignature,
+    hasSignature,
+    signatureCheckError,
+    signatureLocked,
+    retrySignatureCheck,
+  } = useSignatureGate(user);
   // หน้าปัจจุบันมาจาก URL (เช่น /approvals/<id>) ทำให้รีเฟรช/Back/ลิงก์ตรงใช้งานได้
   const location = useLocation();
   const navigate = useNavigate();
@@ -70,44 +61,6 @@ function MainApp() {
   const focusId = !signatureLocked && KNOWN_PAGES.includes(effectivePage) ? pathEntityId : '';
   const [liveRefreshKey, setLiveRefreshKey] = useState(0);
 
-  // ตรวจว่าผู้ใช้มีลายเซ็นหรือยัง (ตรวจตอนเข้าระบบ และตรวจซ้ำเมื่อกลับมาที่หน้าต่างนี้)
-  useEffect(() => {
-    if (!user?.id) {
-      setHasSignature(null);
-      setSignatureCheckError('');
-      return undefined;
-    }
-    let cancelled = false;
-
-    const check = async (silent) => {
-      const { data, error } = await supabase
-        .from('user_signatures')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (cancelled) return;
-      if (error) {
-        // ตรวจซ้ำเงียบ ๆ แล้วพลาด ให้คงสถานะเดิมไว้ ไม่ล็อกผู้ใช้เพราะเน็ตหลุดชั่วคราว
-        if (!silent) setSignatureCheckError(error.message || 'ตรวจสอบลายเซ็นไม่สำเร็จ');
-        return;
-      }
-      setSignatureCheckError('');
-      setHasSignature(Boolean(data));
-    };
-
-    check(false);
-    const recheck = () => {
-      if (document.visibilityState === 'visible') check(true);
-    };
-    window.addEventListener('focus', recheck);
-    document.addEventListener('visibilitychange', recheck);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('focus', recheck);
-      document.removeEventListener('visibilitychange', recheck);
-    };
-  }, [user?.id, signatureRecheck]);
-
   function setActivePage(page, entityId, query) {
     const path = page === 'dashboard' ? '/' : `/${page}${entityId ? `/${entityId}` : ''}`;
     const search = query ? `?${query}` : '';
@@ -121,21 +74,23 @@ function MainApp() {
   // เปิดฉบับร่างใบคืนของจากหน้า "ฉบับร่างของฉัน" : { requestId, draftId }
   const [returnFocus, setReturnFocus] = useState(null);
 
-  // ข้อความและการรีเฟรช
-  const [error, setError] = useState('');
+  // การรีเฟรช
   const [reloadKey, setReloadKey] = useState(0);
 
-  // จัดการแผนก
-  const [departments, setDepartments] = useState([]);
-  const [departmentLoading, setDepartmentLoading] = useState(false);
-  const [departmentError, setDepartmentError] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isStoreHead, setIsStoreHead] = useState(false);
-  const [isApprover, setIsApprover] = useState(false);
-  // ถูกกำหนดเป็นผู้อนุมัติกรณีพิเศษของใบเบิกที่ยังรออนุมัติ (ไม่ต้องมีบทบาทผู้อนุมัติ)
-  const [hasSpecialApproval, setHasSpecialApproval] = useState(false);
-  const [userFullName, setUserFullName] = useState('');
-  const [userRoleLabel, setUserRoleLabel] = useState('');
+  // บทบาท ชื่อผู้ใช้ และแผนก — logic ทั้งหมดอยู่ใน hooks/useUserAccess.js
+  const {
+    departments,
+    setDepartments,
+    departmentLoading,
+    departmentError,
+    clearDepartmentError,
+    reloadDepartments,
+    isAdmin,
+    isStoreHead,
+    isApprover,
+    userFullName,
+    userRoleLabel,
+  } = useUserAccess(user);
 
   // การแจ้งเตือน (ปุ่มกระดิ่งมุมขวาบน) — logic ทั้งหมดอยู่ใน hooks/useNotifications.js
   const notif = useNotifications({
@@ -165,161 +120,6 @@ function MainApp() {
   // ผู้อนุมัติล้วน (ไม่ใช่ admin/คลัง): ไม่แสดงข้อมูลใบคืนของ/จ่ายของ/รับคืนในแดชบอร์ด
   const hideStoreCards = isApprover && !isAdmin && !isStoreHead;
 
-  const [departmentReloadKey, setDepartmentReloadKey] = useState(0);
-
-  // เชิญพนักงาน
-
-  // --------------------------------------------------
-  // 1. ตรวจสอบสถานะการเข้าสู่ระบบ
-  // --------------------------------------------------
-  useEffect(() => {
-    let active = true;
-
-    async function loadSession() {
-      try {
-        const { data, error } = await supabase.auth.getSession();
-
-        if (!active) return;
-
-        if (error) {
-          setError('ตรวจสอบสถานะเข้าสู่ระบบไม่สำเร็จ');
-        } else {
-          setUser(data.session?.user ?? null);
-        }
-      } catch (err) {
-        console.error('Load session error:', err);
-
-        if (active) {
-          setError('เชื่อมต่อ Supabase ไม่สำเร็จ');
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    loadSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) {
-        setUser(session?.user ?? null);
-        setLoading(false);
-      }
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  // --------------------------------------------------
-  // 2. โหลดบทบาทผู้ใช้และข้อมูลแผนก
-  // --------------------------------------------------
-  useEffect(() => {
-    if (!user) {
-      setDepartments([]);
-      setIsAdmin(false);
-      setIsStoreHead(false);
-      setIsApprover(false);
-      setDepartmentError('');
-      setDepartmentLoading(false);
-      return;
-    }
-
-    let active = true;
-
-    async function loadDepartments() {
-      setDepartmentLoading(true);
-      setDepartmentError('');
-
-      try {
-        const { data: roleData, error: roleError } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id);
-
-        if (roleError) throw roleError;
-        if (!active) return;
-
-        const admin = (roleData ?? []).some(
-          (item) => item.role === 'admin'
-        );
-
-        setIsAdmin(admin);
-        // หัวหน้าสโตร์ (store_head) เท่านั้นที่จ่ายของ/รับคืนได้ (นอกจาก admin)
-        // บทบาท store_head แสดงชื่อว่า "ผู้อนุมัติจ่ายของหรือรับคืน" (storekeeper เลิกใช้แล้ว)
-        setIsStoreHead((roleData ?? []).some((item) => item.role === 'store_head'));
-        setIsApprover(
-          (roleData ?? []).some(
-            (item) => item.role === 'approver' || item.role === 'department_approver'
-          )
-        );
-
-        // ชื่อ-นามสกุลและบทบาทสำหรับแสดงในเมนูซ้ายล่าง (ถ้าโหลดไม่ได้ จะไม่ขัดขวางส่วนอื่น)
-        const roleValues = (roleData ?? []).map((item) => item.role);
-        const topRole = ROLE_DISPLAY_ORDER.find((role) => roleValues.includes(role));
-        setUserRoleLabel(topRole ? ROLE_DISPLAY_LABELS[topRole] : '');
-
-        const { data: ownProfile } = await supabase
-          .from('profiles')
-          .select('full_name, must_change_password')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        if (!active) return;
-        setUserFullName(ownProfile?.full_name?.trim() || '');
-
-        // บังคับเปลี่ยนรหัสผ่านที่ผู้ดูแลตั้งให้ ทุกครั้งที่เปิดแอป (เดิมบังคับแค่ตอนกดล็อกอิน เปิดหน้าอื่นข้ามได้)
-        // ธงจะถูกล้างโดย trigger ในฐานข้อมูลเมื่อเปลี่ยนรหัสสำเร็จ (20261113_security_hardening.sql)
-        // ตัวกันวนซ้ำ: ถ้าเปลี่ยนรหัสสำเร็จในเซสชันนี้แล้ว จะไม่เด้งกลับอีก
-        if (ownProfile?.must_change_password === true) {
-          let changed = false;
-          try { changed = sessionStorage.getItem('toms_pw_changed') === '1'; } catch { /* ใช้ sessionStorage ไม่ได้ */ }
-          if (!changed) {
-            window.location.assign('/set-password?force=1');
-            return;
-          }
-        }
-
-        let query = supabase
-          .from('departments')
-          .select('id, name, is_active')
-          .order('name', { ascending: true });
-
-        if (!admin) {
-          query = query.eq('is_active', true);
-        }
-
-        const { data, error } = await query;
-
-        if (error) throw error;
-        if (!active) return;
-
-        setDepartments(data ?? []);
-      } catch (err) {
-        console.error('Load departments error:', err);
-
-        if (active) {
-          setDepartmentError(
-            `โหลดแผนกไม่สำเร็จ: ${
-              err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS ใน Supabase'
-            }`
-          );
-        }
-      } finally {
-        if (active) setDepartmentLoading(false);
-      }
-    }
-
-    loadDepartments();
-
-    return () => {
-      active = false;
-    };
-  }, [user, departmentReloadKey]);
-
   // --------------------------------------------------
   // 6. โหลดข้อมูล Dashboard (แยกไปอยู่ใน hooks/useDashboardCounts.js)
   // --------------------------------------------------
@@ -343,30 +143,7 @@ function MainApp() {
   });
 
   // ผู้ที่ถูกกำหนดเป็นผู้อนุมัติกรณีพิเศษ ต้องเห็นเมนู "อนุมัติใบเบิก" แม้ไม่มีบทบาทผู้อนุมัติ
-  // (ถ้ายังไม่ได้รัน migration 20261119 คอลัมน์จะไม่มี → ถือว่าไม่มี ไม่กระทบส่วนอื่น)
-  useEffect(() => {
-    if (!user?.id) {
-      setHasSpecialApproval(false);
-      return undefined;
-    }
-    let active = true;
-    (async () => {
-      try {
-        const { count, error: specialError } = await supabase
-          .from('stock_requests')
-          .select('id', { count: 'exact', head: true })
-          .eq('special_approval', true)
-          .eq('special_approver_id', user.id)
-          .in('status', ['pending_department', 'pending_final']);
-        if (active) setHasSpecialApproval(!specialError && (count ?? 0) > 0);
-      } catch {
-        if (active) setHasSpecialApproval(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [user?.id, reloadKey, liveRefreshKey]);
+  const hasSpecialApproval = useSpecialApproval(user, reloadKey, liveRefreshKey);
 
   // --------------------------------------------------
   // 7. ฟังก์ชันทั่วไป
@@ -388,8 +165,8 @@ function MainApp() {
         // ไม่มีผลต่อการออกจากระบบ
       }
       notif.resetNotifications();
-      setError('');
-      setDepartmentError('');
+      clearError();
+      clearDepartmentError();
       setActivePage('dashboard');
       setMobileMenuOpen(false);
       setUsersMenuOpen(false);
@@ -477,14 +254,11 @@ function MainApp() {
     }
 
     if (targetPage === 'departments') {
-      setDepartmentError('');
+      clearDepartmentError();
     }
-
   }
 
-  function handleDepartmentRefresh() {
-    setDepartmentReloadKey((current) => current + 1);
-  }
+  const handleDepartmentRefresh = reloadDepartments;
 
   function openFromCard(target) {
     const map = {
@@ -530,10 +304,7 @@ function MainApp() {
               <button
                 type="button"
                 className="refresh-button"
-                onClick={() => {
-                  setSignatureCheckError('');
-                  setSignatureRecheck((key) => key + 1);
-                }}
+                onClick={retrySignatureCheck}
               >
                 ลองใหม่
               </button>

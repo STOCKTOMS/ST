@@ -154,6 +154,11 @@ docs/
 | `useDashboardCounts.js` | นับจำนวนรายการสำหรับ Dashboard |
 | `useDashboardExtras.js` | โหลดข้อมูลเสริม Dashboard |
 | `useSidebarBadges.js` | คำนวณ badge ตัวเลขบนเมนู |
+| `useNotifications.js` | การแจ้งเตือนของกระดิ่งมุมขวาบน |
+| `useAuthSession.js` | เซสชันเข้าสู่ระบบ: `user`, `loading`, `error` |
+| `useUserAccess.js` | บทบาท (admin/หัวหน้าสโตร์/ผู้อนุมัติ), ชื่อผู้ใช้, รายการแผนก, บังคับเปลี่ยนรหัสผ่านที่ผู้ดูแลตั้งให้ |
+| `useSignatureGate.js` | บังคับมีลายเซ็นก่อนใช้งานส่วนอื่น (`signatureLocked`) |
+| `useSpecialApproval.js` | เป็นผู้อนุมัติกรณีพิเศษของใบเบิกที่ค้างอยู่หรือไม่ (ให้เห็นเมนูอนุมัติ) |
 
 ## 7) Logic / Services (`src/lib/<หมวด>/`)
 
