@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { supabase } from '../../lib/core/supabase.js';
 import SignatureManager from '../../components/user/SignatureManager.jsx';
+import EditUserPanel from '../../components/admin/EditUserPanel.jsx';
+import CreatedLoginPanel from '../../components/admin/CreatedLoginPanel.jsx';
+import CreateLoginPanel from '../../components/admin/CreateLoginPanel.jsx';
+import PasswordPanel from '../../components/admin/PasswordPanel.jsx';
 import '../../styles/admin-users.css';
 import {
   getDisplayName,
@@ -389,11 +393,6 @@ export default function AdminUsers() {
 
 
 
-   function updateEditField(field, value) {
-
-      setEditForm((current) => ({ ...current, [field]: value }));
-
-   }
 
 
 
@@ -1729,336 +1728,39 @@ export default function AdminUsers() {
             </div>
          )}
 
-         {editingUser && (
-
-            <div className="parts-panel admin-user-form-panel">
-
-               <h3>{editingUser.isDirectoryOnly ? 'แก้ไขข้อมูลทะเบียนพนักงาน' : 'แก้ไขข้อมูลผู้ใช้งาน'}</h3>
-
-               <p className="admin-user-form-subtitle">{getDisplayName(editingUser)}</p>
-
-
-
-               {editError && <p className="error-message">{editError}</p>}
-
-
-
-               <form onSubmit={handleSaveEdit} className="admin-user-form-grid">
-
-                  <label htmlFor="admin-user-full-name">ชื่อ-นามสกุล</label>
-
-                  <input
-
-                     id="admin-user-full-name"
-
-                     type="text"
-
-                                          value={editForm.full_name}
-
-                     onChange={(event) => {
-                        const nextName = event.target.value;
-                        setEditForm((current) => {
-                           const oldDefault = makeDefaultUsername(current.full_name, editingUser?.employee_code);
-                           const shouldRefreshUsername = !current.username || current.username === oldDefault;
-                           return { ...current, full_name: nextName, ...(shouldRefreshUsername ? { username: makeDefaultUsername(nextName, editingUser?.employee_code) } : {}) };
-                        });
-                     }}
-
-                     required
-
-                  />
-
-
-
-                  <label htmlFor="admin-user-username">Username สำหรับเข้าสู่ระบบ</label>
-                  <input
-                     id="admin-user-username"
-                     type="text"
-                     autoComplete="off"
-                     value={editForm.username}
-                     onChange={(event) => updateEditField('username', event.target.value)}
-                     placeholder="ระบบสร้างจากชื่อภาษาไทยให้อัตโนมัติ เช่น somchai"
-                     minLength={3}
-                     maxLength={40}
-                     required
-                  />
-                  <small className="description">ระบบถอดเสียงชื่อ-นามสกุลภาษาไทยเป็นอักษรอังกฤษให้อัตโนมัติ สามารถแก้ไขได้ และต้องไม่ซ้ำกับพนักงานคนอื่น</small>
-
-
-
-                  <label>แผนกที่มีสิทธิ์ (เลือกได้มากกว่า 1 แผนก)</label>
-                  <div className="admin-user-department-multi" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '8px', maxHeight: '220px', overflowY: 'auto' }}>
-                     {departments.filter((department) => department.is_active !== false || (editForm.department_ids || []).includes(String(department.id))).map((department) => {
-                        const id = String(department.id);
-                        const checked = (editForm.department_ids || []).includes(id);
-                        return (
-                           <label key={id} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 400 }}>
-                              <input type="checkbox" checked={checked} onChange={(event) => {
-                                 const next = event.target.checked
-                                    ? [...new Set([...(editForm.department_ids || []), id])]
-                                    : (editForm.department_ids || []).filter((value) => value !== id);
-                                 updateEditField('department_ids', next);
-                                 updateEditField('department_id', next[0] || '');
-                              }} />
-                              {department.name}{department.is_active === false ? ' (ปิดใช้งาน)' : ''}
-                           </label>
-                        );
-                     })}
-                  </div>
-                  <small className="description">ทั้งผู้ใช้ที่มีบัญชี Login และทะเบียนพนักงานที่ยังไม่มีบัญชี Login สามารถเลือกได้หลายแผนก</small>
-
-                  <label htmlFor="admin-user-position">ตำแหน่ง</label>
-
-                  <input
-
-                     id="admin-user-position"
-
-                     type="text"
-
-                                          value={editForm.position}
-
-                     onChange={(event) => updateEditField('position', event.target.value)}
-
-                  />
-
-
-
-                  <label htmlFor="admin-user-role">บทบาท</label>
-
-                  <select
-
-                     id="admin-user-role"
-
-                                          value={editForm.role}
-
-                     onChange={(event) => updateEditField('role', event.target.value)}
-
-                     required
-
-                  >
-
-                     {ROLE_OPTIONS.map((option) => (
-
-                        <option key={option.value} value={option.value}>
-
-                           {option.label}
-
-                        </option>
-
-                     ))}
-
-                  </select>
-
-
-
-                  <div className="admin-user-form-actions">
-
-                     <button
-
-                        type="submit"
-
-                        className="refresh-button"
-
-                        disabled={savingEdit}
-
-                     >
-
-                        {savingEdit ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
-
-                     </button>
-
-
-
-                     <button
-
-                        type="button"
-
-                        className="btn btn-neutral"
-
-                        onClick={cancelEdit}
-
-                        disabled={savingEdit}
-
-                     >
-
-                        ยกเลิก
-
-                     </button>
-
-                  </div>
-
-               </form>
-
-            </div>
-
-         )}
-
-
-
-         {createdLogin && (
-            <div className="parts-panel admin-user-form-panel">
-               <h3>สร้างบัญชี Login สำเร็จ</h3>
-               <p className="admin-user-form-subtitle">{createdLogin.name}</p>
-               <p className="description">Username: <strong>{createdLogin.username}</strong></p>
-               <p className="description">รหัสผ่านชั่วคราว: <strong>{createdLogin.password}</strong></p>
-               <p className="description">
-                  คัดลอกเก็บไว้ตอนนี้ เมื่อปิดหน้าต่างนี้จะดูรหัสชั่วคราวนี้อีกไม่ได้
-                  (ถ้าหายให้กด "จัดการรหัสผ่าน" เพื่อสร้างใหม่) ผู้ใช้จะถูกบังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก
-               </p>
-               <div className="admin-user-form-actions">
-                  <button
-                     type="button"
-                     className="refresh-button"
-                     onClick={() => {
-                        try {
-                           navigator.clipboard?.writeText(`Username: ${createdLogin.username}\nรหัสผ่านชั่วคราว: ${createdLogin.password}`);
-                        } catch {
-                           /* คัดลอกไม่ได้ ให้ผู้ดูแลคัดลอกเอง */
-                        }
-                     }}
-                  >
-                     คัดลอก
-                  </button>
-                  <button type="button" className="refresh-button" onClick={() => setCreatedLogin(null)}>
-                     ปิด
-                  </button>
-               </div>
-            </div>
-         )}
-         {loginUser && (
-            <div className="parts-panel admin-user-form-panel">
-               <h3>สร้างบัญชี Login</h3>
-               <p className="admin-user-form-subtitle">{getDisplayName(loginUser)}</p>
-               <p className="description">
-                  พนักงานคนนี้อยู่ในทะเบียนแต่ยังเข้าสู่ระบบไม่ได้ ระบบจะสร้างบัญชีโดยใช้ข้อมูลเดิมในทะเบียน
-                  (ชื่อ แผนก บทบาท) และบังคับให้เปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก
-               </p>
-               <form onSubmit={handleCreateLogin} className="admin-user-form-grid">
-                  <label htmlFor="admin-login-username">Username (ใช้เข้าสู่ระบบ)</label>
-                  <input
-                     id="admin-login-username"
-                     type="text"
-                     autoComplete="off"
-                     value={loginUsername}
-                     onChange={(event) => setLoginUsername(event.target.value)}
-                     minLength={3}
-                     maxLength={40}
-                     required
-                  />
-                  <label htmlFor="admin-login-password">รหัสผ่านชั่วคราว</label>
-                  <input
-                     id="admin-login-password"
-                     type="text"
-                     autoComplete="new-password"
-                     value={loginPassword}
-                     onChange={(event) => setLoginPassword(event.target.value)}
-                     minLength={8}
-                     maxLength={72}
-                     required
-                  />
-                  <div className="admin-user-form-actions">
-                     <button
-                        type="button"
-                        className="refresh-button"
-                        onClick={() => setLoginPassword(generateTempPassword())}
-                        disabled={creatingLogin}
-                     >
-                        สุ่มรหัสใหม่
-                     </button>
-                     <button type="submit" className="btn btn-primary" disabled={creatingLogin}>
-                        {creatingLogin ? 'กำลังสร้าง...' : 'สร้างบัญชี Login'}
-                     </button>
-                     <button type="button" className="btn btn-neutral" onClick={cancelLoginCreate} disabled={creatingLogin}>
-                        ยกเลิก
-                     </button>
-                  </div>
-               </form>
-               {loginError && <p className="error-message">{loginError}</p>}
-            </div>
-         )}
-         {passwordUser && (
-
-            <div className="parts-panel admin-user-form-panel">
-
-               <h3>สร้างรหัสผ่านชั่วคราว</h3>
-               <p className="admin-user-form-subtitle">ระบบจะบังคับให้ผู้ใช้เปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก</p>
-               <button type="button" className="refresh-button" onClick={() => setNewPassword(generateTempPassword())}>สร้างรหัสผ่านชั่วคราวอัตโนมัติ</button>
-
-               <p className="admin-user-form-subtitle">{getDisplayName(passwordUser)}</p>
-               <p className="description">
-                  Username ที่ใช้เข้าสู่ระบบ: <strong>{passwordUser.login_username || 'ยังไม่ได้ตั้ง (กรุณาแก้ไขและกำหนด Username ก่อน)'}</strong>
-               </p>
-
-
-
-
-               <form onSubmit={handleSavePassword} className="admin-user-form-grid">
-
-                  <label htmlFor="admin-new-password">รหัสผ่านใหม่</label>
-
-                  <input
-
-                     id="admin-new-password"
-
-                     type="text"
-
-                     autoComplete="new-password"
-
-                     value={newPassword}
-
-                     onChange={(event) => setNewPassword(event.target.value)}
-
-                     minLength={8}
-
-                     maxLength={72}
-
-                     required
-
-                  />
-
-
-
-                  <div className="admin-user-form-actions">
-
-                     <button
-
-                        type="submit"
-
-                        className="refresh-button"
-
-                        disabled={savingPassword}
-
-                     >
-
-                        {savingPassword ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่าน'}
-
-                     </button>
-
-
-
-                     <button
-
-                        type="button"
-
-                        className="btn btn-neutral"
-
-                        onClick={cancelPasswordEdit}
-
-                        disabled={savingPassword}
-
-                     >
-
-                        ยกเลิก
-
-                     </button>
-
-                  </div>
-
-               </form>
-
-            </div>
-
-         )}
+<EditUserPanel
+            user={editingUser}
+            form={editForm}
+            setForm={setEditForm}
+            departments={departments}
+            saving={savingEdit}
+            error={editError}
+            onSubmit={handleSaveEdit}
+            onCancel={cancelEdit}
+         />
+
+
+
+<CreatedLoginPanel createdLogin={createdLogin} onClose={() => setCreatedLogin(null)} />
+<CreateLoginPanel
+            user={loginUser}
+            username={loginUsername}
+            password={loginPassword}
+            creating={creatingLogin}
+            error={loginError}
+            onUsernameChange={setLoginUsername}
+            onPasswordChange={setLoginPassword}
+            onSubmit={handleCreateLogin}
+            onCancel={cancelLoginCreate}
+         />
+<PasswordPanel
+            user={passwordUser}
+            password={newPassword}
+            saving={savingPassword}
+            onPasswordChange={setNewPassword}
+            onSubmit={handleSavePassword}
+            onCancel={cancelPasswordEdit}
+         />
 
       </section>
 
