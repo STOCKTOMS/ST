@@ -1,0 +1,62 @@
+/* สไตล์ของหน้าจัดการผู้ใช้ (ย้ายมาจาก <style> ใน pages/admin/AdminUsers.jsx) */
+.admin-users-filters {
+   display: grid;
+   grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+   align-items: center;
+   gap: 12px 20px;
+   max-width: 820px;
+   margin-bottom: 12px;
+}
+.admin-users-filters label { margin: 0; font-weight: 600; text-align: left; }
+.admin-users-filters .search-input { margin: 0; }
+.admin-user-form-panel {
+   background: #fff;
+   color: #111827;
+   border: 1px solid #dbe3ee;
+   border-radius: 12px;
+   padding: 20px;
+   margin-top: 20px;
+   text-align: left;
+}
+.admin-user-form-panel h3 { margin: 0 0 4px; color: #111827; }
+.admin-user-form-panel .admin-user-form-subtitle {
+   margin: 0 0 4px;
+   color: #475569;
+}
+.admin-user-form-grid {
+   display: grid;
+   grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+   align-items: center;
+   gap: 12px 20px;
+   max-width: 820px;
+   margin-top: 16px;
+}
+.admin-user-form-grid label {
+   margin: 0;
+   font-weight: 600;
+   text-align: left;
+   color: #111827;
+}
+.admin-user-form-grid input,
+.admin-user-form-grid select {
+   width: 100%;
+   box-sizing: border-box;
+   margin: 0;
+   padding: 10px 12px;
+   border: 1px solid #cbd5e1;
+   border-radius: 8px;
+   background: #fff;
+   color: #111827;
+   font: inherit;
+}
+.admin-user-form-actions {
+   grid-column: 2;
+   display: flex;
+   gap: 8px;
+   flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+   .admin-users-filters { grid-template-columns: 1fr; }
+   .admin-user-form-grid { grid-template-columns: 1fr; gap: 6px; }
+   .admin-user-form-actions { grid-column: 1; margin-top: 8px; }
+}

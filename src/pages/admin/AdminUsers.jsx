@@ -3,8 +3,19 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { supabase } from '../../lib/core/supabase.js';
-import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import SignatureManager from '../../components/user/SignatureManager.jsx';
+import '../../styles/admin-users.css';
+import {
+  getDisplayName,
+  getPosition,
+  isUserActive,
+  mergePeople,
+  makeRowRoles,
+  filterPeople,
+  countByDepartment,
+  countByRole,
+  buildDepartmentFilterOptions,
+} from '../../lib/admin/peopleView.js';
 
 
 
@@ -366,45 +377,15 @@ export default function AdminUsers() {
 
 
 
-   function getDisplayName(profile) {
-
-      return (
-
-         profile.full_name ||
-
-         profile.name ||
-
-
-         profile.user_id ||
-
-         '-'
-
-      );
-
-   }
 
 
 
 
 
 
-   function getPosition(profile) {
-
-      return profile.position || profile.job_title || '-';
-
-   }
 
 
 
-   function isUserActive(profile) {
-
-      // รองรับกรณีข้อมูลเก่าที่ยังไม่มีค่า is_active:
-
-      // จะไม่แสดงว่าปิดใช้งาน เว้นแต่ฐานข้อมูลระบุ false ชัดเจน
-
-      return profile.is_active !== false;
-
-   }
 
 
 
@@ -1139,151 +1120,20 @@ export default function AdminUsers() {
 
 
 
-   const normalizedSearch = search.trim().toLowerCase();
 
-  // จับคู่ทะเบียนกับบัญชีด้วย employee_code เท่านั้น เพื่อไม่รวมคนชื่อเหมือนกัน
-  const directoryByCode = new Map();
-  employeeDirectory.forEach((employee) => {
-    const code = String(employee.employee_code || '').trim().toLowerCase();
-    if (code) directoryByCode.set(code, [...(directoryByCode.get(code) || []), employee]);
-  });
-  const matchedDirectoryIds = new Set();
-  const combinedUsers = users.map((profile) => {
-    const code = String(profile.employee_code || '').trim().toLowerCase();
-    const matches = code ? directoryByCode.get(code) || [] : [];
-    const directoryRecord = matches.length === 1 ? matches[0] : null;
-    if (directoryRecord) matchedDirectoryIds.add(directoryRecord.id);
-    return {
-      ...profile,
-      full_name: profile.full_name || directoryRecord?.full_name || profile.name || '',
-      username: (profile.username && profile.username !== profile.employee_code) ? profile.username : makeDefaultUsername(profile.full_name || directoryRecord?.full_name || profile.name || '', profile.employee_code || directoryRecord?.employee_code),
-      department_id: profile.department_id || directoryRecord?.department_id || null,
-      position: profile.position || directoryRecord?.position || '',
-      role: profile.role || directoryRecord?.role || 'requester',
-      directoryRecord,
-      // Username ที่เก็บจริงในตาราง profiles = ค่าเดียวที่ใช้ล็อกอินได้ (ค่า username ด้านบนอาจเป็นชื่อที่ระบบแนะนำ)
-      login_username: String(profile.username || '').trim(),
-      directory_username: String(directoryRecord?.username || '').trim().toLowerCase(),
-      directory_id: directoryRecord?.id || null,
-      isDirectoryOnly: false,
-    };
-  });
-  const directoryOnlyUsers = employeeDirectory
-    .filter((employee) => !matchedDirectoryIds.has(employee.id))
-    .map((employee) => ({
-      user_id: null,
-      full_name: employee.full_name || `${employee.first_name || ''} ${employee.last_name || ''}`.trim(),
-      username: (employee.username && employee.username !== employee.employee_code) ? employee.username : makeDefaultUsername(employee.full_name || `${employee.first_name || ''} ${employee.last_name || ''}`, employee.employee_code),
-      department_id: employee.department_id || null,
-      department_ids: employee.department_ids?.length ? employee.department_ids : (employee.department_id ? [String(employee.department_id)] : []),
-      position: employee.position || '',
-      is_active: employee.is_active !== false,
-      role: employee.role || 'requester',
-      directoryRecord: employee,
-      directory_id: employee.id,
-      isDirectoryOnly: true,
-    }));
-  const allPeople = [...combinedUsers, ...directoryOnlyUsers];
-
-  const getRowRoles = (person) => person.user_id
-    ? getVisibleRoles(person.user_id)
-    : (person.role && !RETIRED_ROLES.includes(person.role) ? [person.role] : []);
-
-  const filteredUsers = allPeople.filter((profile) => {
-    const userRoles = getRowRoles(profile)
-      .map((role) => ROLE_LABELS[role] || role)
-      .join(' ');
-    const values = [
-      getDisplayName(profile),
-      profile.username || profile.employee_code || '',
-      profile.login_username || '',
-      getPosition(profile),
-      getDepartmentName(profile.department_id),
-      userRoles,
-      profile.isDirectoryOnly ? 'ยังไม่มีบัญชี login' : 'มีบัญชี login',
-      isUserActive(profile) ? 'เปิดใช้งาน ใช้งานอยู่ active' : 'ปิดใช้งาน ไม่ใช้งาน inactive',
-    ];
-    const matchesSearch = matchesAllTerms(values, normalizedSearch);
-    const matchesStatus = statusFilter === 'all' ||
-      (statusFilter === 'active' && isUserActive(profile)) ||
-      (statusFilter === 'inactive' && !isUserActive(profile));
-    const matchesDepartment = departmentFilter === 'all' ||
-      (departmentFilter === 'none' && !profile.department_id) ||
-      String(profile.department_id) === departmentFilter;
-    const profileRoles = getRowRoles(profile);
-    const matchesRole = roleFilter === 'all' ||
-      (roleFilter === 'none' && profileRoles.length === 0) ||
-      profileRoles.includes(roleFilter);
-    return matchesSearch && matchesStatus && matchesDepartment && matchesRole;
-  });
-   // จำนวนผู้ใช้งานในแต่ละแผนก (นับจากผู้ใช้ทั้งหมด) ไว้แสดงในตัวเลือก
-
-   const departmentCounts = {};
-
-   let noDepartmentCount = 0;
-
-   allPeople.forEach((profile) => {
-
-      if (!profile.department_id) {
-
-         noDepartmentCount += 1;
-
-      } else {
-
-         const key = String(profile.department_id);
-
-         departmentCounts[key] = (departmentCounts[key] || 0) + 1;
-
-      }
-
+   const { allPeople } = mergePeople(users, employeeDirectory);
+   const getRowRoles = makeRowRoles(getVisibleRoles);
+   const filteredUsers = filterPeople(allPeople, {
+      search,
+      statusFilter,
+      departmentFilter,
+      roleFilter,
+      getRowRoles,
+      getDepartmentName,
    });
-
-
-
-   // จำนวนผู้ใช้งานในแต่ละบทบาท (ผู้ใช้ 1 คนอาจมีหลายบทบาท จึงนับซ้ำได้)
-
-   const roleCounts = {};
-
-   let noRoleCount = 0;
-
-   allPeople.forEach((profile) => {
-
-      const profileRoles = profile.user_id ? getVisibleRoles(profile.user_id) : (profile.role ? [profile.role] : []);
-
-      if (profileRoles.length === 0) {
-
-         noRoleCount += 1;
-
-      } else {
-
-         profileRoles.forEach((role) => {
-
-            roleCounts[role] = (roleCounts[role] || 0) + 1;
-
-         });
-
-      }
-
-   });
-
-
-
-   const departmentFilterOptions = [...departments]
-
-      .filter(
-
-         (department) =>
-
-            department.is_active !== false ||
-
-            departmentCounts[String(department.id)] > 0
-
-      )
-
-      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
-
-
-
+   const { departmentCounts, noDepartmentCount } = countByDepartment(allPeople);
+   const { roleCounts, noRoleCount } = countByRole(allPeople, getVisibleRoles);
+   const departmentFilterOptions = buildDepartmentFilterOptions(departments, departmentCounts);
    const hasActiveFilter =
 
       search.trim() !== '' ||
@@ -1374,131 +1224,6 @@ export default function AdminUsers() {
 
 
 
-         <style>{`
-
-            .admin-users-filters {
-
-               display: grid;
-
-               grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
-
-               align-items: center;
-
-               gap: 12px 20px;
-
-               max-width: 820px;
-
-               margin-bottom: 12px;
-
-            }
-
-            .admin-users-filters label { margin: 0; font-weight: 600; text-align: left; }
-
-            .admin-users-filters .search-input { margin: 0; }
-
-            .admin-user-form-panel {
-
-               background: #fff;
-
-               color: #111827;
-
-               border: 1px solid #dbe3ee;
-
-               border-radius: 12px;
-
-               padding: 20px;
-
-               margin-top: 20px;
-
-               text-align: left;
-
-            }
-
-            .admin-user-form-panel h3 { margin: 0 0 4px; color: #111827; }
-
-            .admin-user-form-panel .admin-user-form-subtitle {
-
-               margin: 0 0 4px;
-
-               color: #475569;
-
-            }
-
-            .admin-user-form-grid {
-
-               display: grid;
-
-               grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
-
-               align-items: center;
-
-               gap: 12px 20px;
-
-               max-width: 820px;
-
-               margin-top: 16px;
-
-            }
-
-            .admin-user-form-grid label {
-
-               margin: 0;
-
-               font-weight: 600;
-
-               text-align: left;
-
-               color: #111827;
-
-            }
-
-            .admin-user-form-grid input,
-
-            .admin-user-form-grid select {
-
-               width: 100%;
-
-               box-sizing: border-box;
-
-               margin: 0;
-
-               padding: 10px 12px;
-
-               border: 1px solid #cbd5e1;
-
-               border-radius: 8px;
-
-               background: #fff;
-
-               color: #111827;
-
-               font: inherit;
-
-            }
-
-            .admin-user-form-actions {
-
-               grid-column: 2;
-
-               display: flex;
-
-               gap: 8px;
-
-               flex-wrap: wrap;
-
-            }
-
-            @media (max-width: 640px) {
-
-               .admin-users-filters { grid-template-columns: 1fr; }
-
-               .admin-user-form-grid { grid-template-columns: 1fr; gap: 6px; }
-
-               .admin-user-form-actions { grid-column: 1; margin-top: 8px; }
-
-            }
-
-         `}</style>
 
 
 
