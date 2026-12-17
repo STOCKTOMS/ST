@@ -9,10 +9,10 @@ import EditUserPanel from '../../components/admin/EditUserPanel.jsx';
 import CreatedLoginPanel from '../../components/admin/CreatedLoginPanel.jsx';
 import CreateLoginPanel from '../../components/admin/CreateLoginPanel.jsx';
 import PasswordPanel from '../../components/admin/PasswordPanel.jsx';
+import UsersTable from '../../components/admin/UsersTable.jsx';
 import '../../styles/admin-users.css';
 import {
   getDisplayName,
-  getPosition,
   isUserActive,
   mergePeople,
   makeRowRoles,
@@ -174,25 +174,6 @@ export default function AdminUsers() {
 
 
 
-   function formatLinkedAt(value) {
-
-      if (!value) return '';
-
-      const date = new Date(value);
-
-      if (Number.isNaN(date.getTime())) return '';
-
-      return date.toLocaleDateString('th-TH', {
-
-         day: 'numeric',
-
-         month: 'short',
-
-         year: '2-digit',
-
-      });
-
-   }
 
 
 
@@ -1223,310 +1204,22 @@ export default function AdminUsers() {
 
 
 
-         <div className="table-wrap table-wrap-sticky">
-
-            <table className="parts-table">
-
-               <thead>
-
-                  <tr>
-
-                     <th>ชื่อ-นามสกุล</th>
-
-                     <th>Username</th>
-
-
-                     <th>แผนก</th>
-
-                     <th>ตำแหน่ง</th>
-
-                     <th>บทบาท</th>
-
-                     <th style={{ whiteSpace: 'nowrap', minWidth: 130 }}>สถานะ</th>
-                    <th>บัญชี Login</th>
-
-                     <th style={{ minWidth: 170 }}>การเชื่อมต่อ LINE</th>
-
-                     <th>จัดการ</th>
-
-                  </tr>
-
-               </thead>
-
-
-
-               <tbody>
-
-                  {filteredUsers.map((profile) => {
-
-                     const userRoles = profile.user_id ? getVisibleRoles(profile.user_id) : (profile.role && !RETIRED_ROLES.includes(profile.role) ? [profile.role] : []);
-
-                     const active = isUserActive(profile);
-
-                     const busy = Boolean(profile.user_id) && statusBusyUserId === profile.user_id;
-
-                     const isSelf = Boolean(profile.user_id) && profile.user_id === currentUserId;
-
-                     const lineLink = profile.user_id ? getLineLink(profile.user_id) : null;
-
-
-
-                     return (
-
-                        <tr key={profile.user_id || `directory-${profile.directory_id}`}>
-
-                           <td>{getDisplayName(profile)}</td>
-
-                           <td>
-                               {profile.isDirectoryOnly
-                                  ? (profile.username || profile.employee_code || '-')
-                                  : (profile.login_username || <span className="description">ยังไม่ได้ตั้ง Username</span>)}
-                               {!profile.isDirectoryOnly && profile.directory_username && profile.directory_username !== String(profile.login_username || '').trim().toLowerCase() && (
-                                  <div>
-                                     <small className="description">ในทะเบียน: {profile.directory_username}</small>{' '}
-                                     <button
-                                        type="button"
-                                        className="btn btn-link btn-sm"
-                                        disabled={busy}
-                                        onClick={() => handleSyncUsernameFromDirectory(profile)}
-                                     >
-                                        ใช้ชื่อนี้ในการ Login
-                                     </button>
-                                  </div>
-                               )}
-                            </td>
-
-
-                           <td>{getDepartmentName(profile.department_id)}</td>
-
-                           <td>{getPosition(profile)}</td>
-
-                           <td>
-
-                              {userRoles.length
-
-                                 ? userRoles
-
-                                       .map((role) => ROLE_LABELS[role] || role)
-
-                                       .join(', ')
-
-                                 : 'ยังไม่ได้กำหนดบทบาท'}
-
-                           </td>
-
-                           <td style={{ whiteSpace: 'nowrap', minWidth: 130 }}>
-
-                              <span
-
-                                 className={active ? 'message' : 'error-message'}
-
-                                 style={{ display: 'inline-block', whiteSpace: 'nowrap' }}
-
-                              >
-
-                                 {active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
-
-                              </span>
-
-                           </td>
-
-                           <td>{profile.isDirectoryOnly ? 'ยังไม่มีบัญชี Login' : 'มีบัญชี Login'}</td>
-
-                           <td style={{ minWidth: 170 }}>
-
-                              {lineLink ? (
-
-                                 <>
-
-                                    <span
-
-                                       className="message"
-
-                                       style={{ display: 'inline-block', whiteSpace: 'nowrap' }}
-
-                                    >
-
-                                       เชื่อมต่อแล้ว
-
-                                    </span>
-
-                                    <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
-
-                                       {lineLink.display_name ? `${lineLink.display_name} · ` : ''}
-
-                                       {lineLink.enabled ? 'เปิดรับแจ้งเตือน' : 'ปิดรับแจ้งเตือนชั่วคราว'}
-
-                                    </div>
-
-                                    {formatLinkedAt(lineLink.linked_at) && (
-
-                                       <div style={{ fontSize: 12, color: '#64748b' }}>
-
-                                          เชื่อมต่อเมื่อ {formatLinkedAt(lineLink.linked_at)}
-
-                                       </div>
-
-                                    )}
-
-                                 </>
-
-                              ) : (
-
-                                 <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>
-
-                                    ยังไม่ได้เชื่อมต่อ
-
-                                 </span>
-
-                              )}
-
-                           </td>
-
-                           <td>
-
-                              <div className="action-buttons">
-
-                                 <button
-
-                                    type="button"
-
-                                    className="refresh-button"
-
-                                    onClick={() => startEdit(profile)}
-
-                                 >
-
-                                    แก้ไขข้อมูล
-
-                                 </button>
-                                 {(profile.user_id || profile.directory_id) && (
-                                    <button type="button" className="refresh-button" onClick={() => setSignatureUser(profile)} title="เพิ่มหรือแก้ไขลายเซ็นแทนพนักงาน">
-                                       จัดการลายเซ็น
-                                    </button>
-                                 )}
-
-                                 <button
-                                    type="button"
-                                    className="danger-button"
-                                    onClick={() => handleDeleteUser(profile)}
-                                    disabled={busy || (profile.user_id && profile.user_id === currentUserId)}
-                                    title={profile.user_id === currentUserId ? 'ไม่สามารถลบบัญชีตนเองได้' : 'ลบข้อมูลผู้ใช้งาน'}
-                                 >
-                                    ลบข้อมูล
-                                 </button>
-
-
-
-                                 {profile.isDirectoryOnly && profile.directory_id && (
-                                    <button
-                                       type="button"
-                                       className="refresh-button"
-                                       onClick={() => startLoginCreate(profile)}
-                                       title="พนักงานคนนี้ยังไม่มีบัญชี Login ต้องสร้างบัญชีพร้อมตั้งรหัสผ่านก่อน จึงจะเปลี่ยนรหัสผ่านได้"
-                                    >
-                                       สร้างบัญชี Login / ตั้งรหัสผ่าน
-                                    </button>
-                                 )}
-                                 {profile.user_id && (
-                                 <>
-<button
-
-                                    type="button"
-
-                                    className="refresh-button"
-
-                                    onClick={() => startPasswordEdit(profile)}
-
-                                 >
-
-                                    จัดการรหัสผ่าน
-
-                                 </button>
-
-
-
-                                 <button
-
-                                    type="button"
-
-                                    className={active ? 'danger-button' : 'refresh-button'}
-
-                                    onClick={() => handleToggleStatus(profile)}
-
-                                    disabled={busy || isSelf}
-
-                                    title={
-
-                                       isSelf
-
-                                          ? 'ไม่สามารถเปลี่ยนสถานะบัญชีของตนเองได้'
-
-                                          : ''
-
-                                    }
-
-                                 >
-
-                                    {busy
-
-                                       ? 'กำลังดำเนินการ...'
-
-                                       : active
-
-                                          ? 'ปิดใช้งาน'
-
-                                          : 'เปิดใช้งาน'}
-
-                                 </button>
-                                 </>
-                              )}
-
-                              </div>
-
-                              {isSelf && (
-
-                                 <small className="description">
-
-                                    บัญชีที่กำลังใช้งานอยู่
-
-                                 </small>
-
-                              )}
-
-                           </td>
-
-                        </tr>
-
-                     );
-
-                  })}
-
-
-
-                  {filteredUsers.length === 0 && (
-
-                     <tr>
-
-                        <td colSpan={9} className="empty-state">
-
-                           {error
-
-                              ? 'ไม่สามารถโหลดข้อมูลได้ กรุณาตรวจสอบข้อความผิดพลาดด้านบน'
-
-                              : 'ไม่พบข้อมูลผู้ใช้งาน'}
-
-                        </td>
-
-                     </tr>
-
-                  )}
-
-               </tbody>
-
-            </table>
-
-         </div>
+         <UsersTable
+            rows={filteredUsers}
+            error={error}
+            currentUserId={currentUserId}
+            statusBusyUserId={statusBusyUserId}
+            getDepartmentName={getDepartmentName}
+            getVisibleRoles={getVisibleRoles}
+            getLineLink={getLineLink}
+            onEdit={startEdit}
+            onManageSignature={setSignatureUser}
+            onDelete={handleDeleteUser}
+            onCreateLogin={startLoginCreate}
+            onEditPassword={startPasswordEdit}
+            onToggleStatus={handleToggleStatus}
+            onSyncUsername={handleSyncUsernameFromDirectory}
+         />
 
 
 
