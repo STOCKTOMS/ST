@@ -357,7 +357,7 @@ export default function BlankReturnPage() {
               <p className="empty-state">ยังไม่มีรายการ เลือกประเภทหลัก สินค้า (หรือค้นหาด้วยรหัส/ชื่อ) และจำนวน แล้วกด “เพิ่มลงใบคืนของ”</p>
             ) : (
               <div className="table-wrap">
-                <table className="parts-table">
+                <table className="parts-table stack-table">
                   <thead>
                     <tr>
                       <th>ลำดับ</th><th>รหัสวัสดุ</th><th>รายละเอียดวัสดุ</th><th>จำนวนคืน</th><th>หน่วย</th><th>หมายเหตุ</th><th />
@@ -366,10 +366,10 @@ export default function BlankReturnPage() {
                   <tbody>
                     {items.map((row, index) => (
                       <tr key={row.part.id}>
-                        <td>{index + 1}</td>
-                        <td>{row.part.part_code}</td>
-                        <td style={{ minWidth: 180 }}>{row.part.part_name}</td>
-                        <td>
+                        <td data-label="ลำดับ">{index + 1}</td>
+                        <td data-label="รหัสวัสดุ">{row.part.part_code}</td>
+                        <td data-label="รายละเอียดวัสดุ" style={{ minWidth: 180 }}>{row.part.part_name}</td>
+                        <td data-label="จำนวนคืน">
                           <input
                             type="text"
                             inputMode="decimal"
@@ -380,8 +380,8 @@ export default function BlankReturnPage() {
                             aria-label={`จำนวนคืน ${row.part.part_code}`}
                           />
                         </td>
-                        <td>{row.part.unit || '—'}</td>
-                        <td>
+                        <td data-label="หน่วย">{row.part.unit || '—'}</td>
+                        <td data-label="หมายเหตุ">
                           <input
                             type="text"
                             value={row.note}
