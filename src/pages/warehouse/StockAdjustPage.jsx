@@ -149,6 +149,9 @@ export default function StockAdjustPage({ openPage }) {
       if (newCode.trim().length < CATEGORY_LENGTH) return `รหัสสินค้าต้องยาวอย่างน้อย ${CATEGORY_LENGTH} ตัวอักษร (ประเภทหลักใช้ ${CATEGORY_LENGTH} ตัวแรกของรหัส)`;
     } else if (!part) return 'กรุณาเลือกสินค้า';
     if (!warehouseId) return 'กรุณาเลือกคลัง';
+    // ระหว่างโหลด onHand ยังเป็นยอดของสินค้าตัวก่อนหน้า และถ้าโหลดพลาด onHand เป็น null → ส่วนต่าง/หน้าต่างยืนยันจะผิด
+    if (!newMode && balanceLoading) return 'กำลังโหลดยอดคงเหลือ กรุณารอสักครู่แล้วกดบันทึกอีกครั้ง';
+    if (!newMode && mode === 'adjust' && onHand == null) return 'ยังไม่ทราบยอดคงเหลือในระบบ จึงปรับยอดไม่ได้ กรุณาเลือกสินค้า/คลังใหม่อีกครั้งเพื่อโหลดยอด';
     if (qty == null || Number.isNaN(qty)) return 'กรุณากรอกจำนวน';
     if (mode === 'receive' && qty <= 0) return 'จำนวนรับเข้าต้องมากกว่า 0';
     if (mode === 'adjust' && qty < 0) return 'ยอดที่นับได้ต้องไม่ติดลบ';
