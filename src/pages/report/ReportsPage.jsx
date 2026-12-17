@@ -6,6 +6,7 @@ import { prefetchPdfExport, exportReportPdf } from '../../lib/export/exportPdfLa
 import { exportRowsToXlsx } from '../../lib/export/excel.js';
 import useStoredHours from '../../hooks/useStoredHours.js';
 import { STALL_DEFAULTS, STALL_STORAGE_KEYS, buildStalledRows, findStalledRequests, formatWait, topRequesters } from '../../lib/stock/reportStats.js';
+import DateRangeChips from '../../components/common/DateRangeChips.jsx';
 
 /**
  * รายงานและสถิติ
@@ -286,6 +287,8 @@ export default function ReportsPage() {
       </div>
 
       {error && <p className="error-message">{error}</p>}
+
+      <DateRangeChips from={dateFrom} to={dateTo} onPick={(f, t) => { setDateFrom(f); setDateTo(t); }} />
 
       <div className="rp-filters">
         <label>ตั้งแต่<input type="date" value={dateFrom} max={dateTo} onChange={(e) => e.target.value && setDateFrom(e.target.value)} /></label>

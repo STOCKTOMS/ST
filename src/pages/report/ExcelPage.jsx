@@ -5,6 +5,7 @@ import { exportRowsToXlsx, readXlsxRows, prefetchExcelLib } from '../../lib/expo
 import { notify } from '../../lib/core/toast.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 import { localYmd } from '../../lib/core/localDate.js';
+import DateRangeChips from '../../components/common/DateRangeChips.jsx';
 
 /**
  * นำเข้า/ส่งออก Excel (admin และหัวหน้าคลัง)
@@ -21,7 +22,7 @@ export default function ExcelPage({ canReset = false }) {
   const partsInputRef = useRef(null);
   const countInputRef = useRef(null);
   const [error, setError] = useState('');
-  const [from, setFrom] = useState(() => localYmd(new Date(Date.now() - 30 * 86400000)));
+  const [from, setFrom] = useState(() => localYmd(new Date(Date.now() - 29 * 86400000)));
   const [to, setTo] = useState(() => localYmd());
   const [preview, setPreview] = useState(null); // { kind, rows: [...], warehouseId }
   const [warehouses, setWarehouses] = useState(null);
@@ -193,6 +194,7 @@ export default function ExcelPage({ canReset = false }) {
       <div className="parts-heading"><div><h3>นำเข้า / ส่งออก Excel</h3><p className="description">ส่งออกสินค้า ยอดคงเหลือ และความเคลื่อนไหว หรือนำเข้าจุดขั้นต่ำและยอดนับจากไฟล์ .xlsx</p></div></div>
       {error && <p className="error-message" role="alert">{error}</p>}
       <h4>ส่งออก</h4>
+      <DateRangeChips from={from} to={to} onPick={(f, t) => { setFrom(f); setTo(t); }} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {btn('ส่งออกสินค้า', exportParts)}{btn('ส่งออกยอดคงเหลือ', exportBalances)}
         <input type="date" className="search-input" style={{ width: 'auto', minHeight: 40, margin: 0, padding: '0 12px' }} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="ตั้งแต่วันที่" /> ถึง <input type="date" className="search-input" style={{ width: 'auto', minHeight: 40, margin: 0, padding: '0 12px' }} value={to} onChange={(e) => setTo(e.target.value)} aria-label="ถึงวันที่" />

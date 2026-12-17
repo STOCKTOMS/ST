@@ -73,6 +73,14 @@ afterEach(() => {
 const stalledCard = async () => (await screen.findByRole('heading', { name: 'ใบเบิกที่ค้างนาน' })).closest('.rp-card');
 
 describe('ReportsPage', () => {
+  it('กด "ปีนี้" แล้วช่องวันที่เริ่มเป็น 1 ม.ค.', async () => {
+    render(<ReportsPage />);
+    await stalledCard();
+    fireEvent.click(screen.getByRole('button', { name: 'ปีนี้' }));
+    expect(screen.getByLabelText('ตั้งแต่').value).toBe(`${new Date().getFullYear()}-01-01`);
+    expect(screen.getByRole('button', { name: 'ปีนี้' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('รายการเบิกเกิน 1,000 แถวต้องนับครบ ไม่ถูกตัด', async () => {
     const part = { part_code: 'B2', part_name: 'น็อต', unit: 'ตัว' };
     mocks.items = Array.from({ length: 1205 }, () => ({ request_id: 'r4', part_id: 'p2', quantity_requested: 1, quantity_issued: 1, part }));
