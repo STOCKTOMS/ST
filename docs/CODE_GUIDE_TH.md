@@ -168,6 +168,7 @@ docs/
 | `core/constants.js` | ค่าคงที่ของระบบ |
 | `core/workflow.js` | กติกาสถานะ/ลำดับ workflow |
 | `stock/parts.js` | โหลด/จัดการข้อมูลสินค้า |
+| `stock/requestHistoryView.js` | ตรรกะกรอง/นับ/ค้นหาของหน้าประวัติใบเบิก-ใบคืนของ และกติกา "ใบคืนที่เกี่ยวกับฉัน" |
 | `stock/partSearchAliases.js` | คำพ้อง/alias สำหรับค้นหาสินค้า |
 | `core/activityLog.js` | บันทึกกิจกรรมและติดตามการเปลี่ยนแปลง |
 | `core/toast.js` | API แสดงข้อความแจ้งเตือน |

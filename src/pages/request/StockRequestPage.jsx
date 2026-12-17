@@ -9,8 +9,19 @@ import { prefetchPdfExport, exportStockRequestPdf, exportReturnRequestPdf, expor
 import { exportStockRequestXlsx, exportReturnRequestXlsx, exportBlankReturnXlsx } from '../../lib/export/exportForms.js';
 import { loadBlankReturnHistory } from '../../lib/stock/blankReturn.js';
 import { RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
-import { STEPS, classifyRequest } from '../../lib/core/workflow.js';
-import { matchesAllTerms } from '../../lib/stock/textSearch.js';
+import { STEPS } from '../../lib/core/workflow.js';
+import {
+  buildRequestFlow,
+  countRequestStages,
+  filterRequests,
+  indexRequestsById,
+  requestStatusOptions,
+  countReturnStages,
+  returnStatusOptions as returnStatusOptionsOf,
+  filterReturns,
+  makeRelatedToMe,
+  mergeBlankReturns,
+} from '../../lib/stock/requestHistoryView.js';
 import { lastModifiedValue } from '../../lib/stock/dashboardData.js';
 import { RequestOwnerActions } from '../../components/request/RequestOwnerActions.jsx';
 
@@ -114,19 +125,12 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
         myDepartmentId = me?.department_id || null;
       }
       const departmentByRequest = new Map((data ?? []).map((row) => [row.id, row.department_id]));
-      const isRelatedToMe = (header) => {
-        if (!restrictReturnsToMine) return true;
-        if (!currentUserId) return false;
-        if (
-          header.requester_id === currentUserId ||
-          header.created_by === currentUserId ||
-          header.approval_by === currentUserId
-        ) {
-          return true;
-        }
-        const department = header._blank ? header.department_id : departmentByRequest.get(header.request_id);
-        return Boolean(myDepartmentId) && department === myDepartmentId;
-      };
+      const isRelatedToMe = makeRelatedToMe({
+        restrict: restrictReturnsToMine,
+        currentUserId,
+        myDepartmentId,
+        departmentByRequest,
+      });
 
       // ประวัติใบคืนของ (ทุกสถานะ) — ถ้าโหลดไม่สำเร็จจะไม่กระทบประวัติใบเบิก
       try {
@@ -149,9 +153,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       try {
         const blankRows = (await loadBlankReturnHistory()).filter(isRelatedToMe);
         if (blankRows.length) {
-          setReturnHeaders((current) =>
-            [...current, ...blankRows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-          );
+          setReturnHeaders((current) => mergeBlankReturns(current, blankRows));
         }
       } catch (blankError) {
         console.warn('Load blank return history error:', blankError);
@@ -174,90 +176,19 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
   }, [loadRequests, refreshKey]);
 
   // ความคืบหน้าของแต่ละใบเบิก (เบิก → อนุมัติ → จ่าย → คืน)
-  const flowById = useMemo(() => {
-    const pendingReturn = new Set(
-      returnHeaders.filter((h) => !h._blank && (h.status === 'pending' || h.status === 'pending_approval')).map((h) => h.request_id)
-    );
-    return Object.fromEntries(
-      requests.map((request) => [request.id, classifyRequest(request, pendingReturn.has(request.id))])
-    );
-  }, [requests, returnHeaders]);
-
-  const stageCounts = useMemo(() => {
-    const counts = {};
-    Object.values(flowById).forEach((flow) => {
-      const key = requestStageOf(flow.stage);
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    return counts;
-  }, [flowById]);
-
-  const filteredRequests = useMemo(() => {
-    return requests.filter((request) => {
-      if (statusFilter !== 'all' && request.status !== statusFilter) {
-        return false;
-      }
-
-      if (stageFilter !== 'all' && requestStageOf(flowById[request.id]?.stage) !== stageFilter) {
-        return false;
-      }
-
-      return matchesAllTerms(
-        [
-          request.request_no,
-          request.status,
-          STATUS_LABELS[request.status],
-          request.requester?.full_name,
-          request.requester?.position,
-          request.department?.name,
-          request.job_name,
-          request.job_no,
-          request.customer_name,
-          request.purpose,
-        ],
-        search
-      );
-    });
-  }, [requests, search, statusFilter, stageFilter, flowById]);
-
-  const requestById = useMemo(
-    () => Object.fromEntries(requests.map((row) => [row.id, row])),
-    [requests]
+  const flowById = useMemo(() => buildRequestFlow(requests, returnHeaders), [requests, returnHeaders]);
+  const stageCounts = useMemo(() => countRequestStages(flowById), [flowById]);
+  const filteredRequests = useMemo(
+    () => filterRequests({ requests, flowById, search, statusFilter, stageFilter }),
+    [requests, search, statusFilter, stageFilter, flowById]
   );
-
-  const returnStageCounts = useMemo(() => {
-    const counts = {};
-    RETURN_STAGES.forEach((stage) => {
-      counts[stage.key] = returnHeaders.filter((header) => stage.statuses.includes(header.status)).length;
-    });
-    return counts;
-  }, [returnHeaders]);
-
-  const returnStatusOptions = useMemo(() => {
-    const found = new Set(returnHeaders.map((header) => header.status).filter(Boolean));
-    return Object.keys(RETURN_STATUS_LABELS).filter((status) => found.has(status));
-  }, [returnHeaders]);
-
-  const filteredReturns = useMemo(() => {
-    const stage = RETURN_STAGES.find((item) => item.key === returnStageFilter);
-
-    return returnHeaders.filter((header) => {
-      if (stage && !stage.statuses.includes(header.status)) return false;
-      if (returnStatusFilter !== 'all' && header.status !== returnStatusFilter) return false;
-      const request = requestById[header.request_id];
-      return matchesAllTerms(
-        [
-          returnNoOf(header),
-          header._blank ? 'ใบคืนของเปล่า' : request?.request_no,
-          RETURN_STATUS_LABELS[header.status],
-          header._blank ? header.requesterName : request?.requester?.full_name,
-          header._blank ? header.departmentName : request?.department?.name,
-          header.reason,
-        ],
-        search
-      );
-    });
-  }, [returnHeaders, requestById, search, returnStageFilter, returnStatusFilter]);
+  const requestById = useMemo(() => indexRequestsById(requests), [requests]);
+  const returnStageCounts = useMemo(() => countReturnStages(returnHeaders), [returnHeaders]);
+  const returnStatusOptions = useMemo(() => returnStatusOptionsOf(returnHeaders), [returnHeaders]);
+  const filteredReturns = useMemo(
+    () => filterReturns({ returnHeaders, requestById, search, returnStageFilter, returnStatusFilter }),
+    [returnHeaders, requestById, search, returnStageFilter, returnStatusFilter]
+  );
 
   // เปลี่ยนคำค้น/ตัวกรอง → กลับไปแสดงชุดแรก
   useEffect(() => {
@@ -385,15 +316,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
     }
   };
 
-  const statusOptions = useMemo(() => {
-    const found = new Set(
-      requests.map((request) => request.status).filter(Boolean)
-    );
-
-    return Object.keys(STATUS_LABELS).filter((status) =>
-      found.has(status)
-    );
-  }, [requests]);
+  const statusOptions = useMemo(() => requestStatusOptions(requests), [requests]);
 
   const exportSelectedPdf = async (requestId) => {
     if (exportingPdf) return;
