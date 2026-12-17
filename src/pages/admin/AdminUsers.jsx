@@ -9,6 +9,7 @@ import EditUserPanel from '../../components/admin/EditUserPanel.jsx';
 import CreatedLoginPanel from '../../components/admin/CreatedLoginPanel.jsx';
 import CreateLoginPanel from '../../components/admin/CreateLoginPanel.jsx';
 import PasswordPanel from '../../components/admin/PasswordPanel.jsx';
+import UsersFilterBar from '../../components/admin/UsersFilterBar.jsx';
 import UsersTable from '../../components/admin/UsersTable.jsx';
 import '../../styles/admin-users.css';
 import {
@@ -25,9 +26,7 @@ import {
 
 
 import {
-  ROLE_LABELS,
   RETIRED_ROLES,
-  ROLE_OPTIONS,
   makeDefaultUsername,
   getErrorMessage,
   readFunctionError,
@@ -1022,185 +1021,26 @@ export default function AdminUsers() {
 
 
 
-         <div className="admin-users-filters">
-
-         <label htmlFor="admin-users-search">ค้นหาผู้ใช้งาน</label>
-
-         <input
-
-            id="admin-users-search"
-
-            type="search"
-
-            className="search-input"
-
-            placeholder="ค้นหาชื่อ Username แผนก หรือบทบาท"
-
-            value={search}
-
-            onChange={(event) => setSearch(event.target.value)}
-
+         <UsersFilterBar
+            search={search}
+            departmentFilter={departmentFilter}
+            roleFilter={roleFilter}
+            statusFilter={statusFilter}
+            onSearchChange={setSearch}
+            onDepartmentFilterChange={setDepartmentFilter}
+            onRoleFilterChange={setRoleFilter}
+            onStatusFilterChange={setStatusFilter}
+            totalCount={allPeople.length}
+            resultCount={filteredUsers.length}
+            departmentFilterOptions={departmentFilterOptions}
+            departmentCounts={departmentCounts}
+            noDepartmentCount={noDepartmentCount}
+            roleCounts={roleCounts}
+            noRoleCount={noRoleCount}
+            getDepartmentName={getDepartmentName}
+            hasActiveFilter={hasActiveFilter}
+            onClear={clearFilters}
          />
-
-
-
-         <label htmlFor="admin-users-department-filter">กรองตามแผนก</label>
-
-         <select
-
-            id="admin-users-department-filter"
-
-            className="search-input"
-
-            value={departmentFilter}
-
-            onChange={(event) => setDepartmentFilter(event.target.value)}
-
-         >
-
-            <option value="all">ทุกแผนก ({allPeople.length} คน)</option>
-
-            {departmentFilterOptions.map((department) => (
-
-               <option key={department.id} value={String(department.id)}>
-
-                  {department.name} ({departmentCounts[String(department.id)] || 0} คน)
-
-                  {department.is_active === false ? ' (ปิดใช้งาน)' : ''}
-
-               </option>
-
-            ))}
-
-            <option value="none">ไม่ระบุแผนก ({noDepartmentCount} คน)</option>
-
-         </select>
-
-
-
-         <label htmlFor="admin-users-role-filter">กรองตามบทบาท</label>
-
-         <select
-
-            id="admin-users-role-filter"
-
-            className="search-input"
-
-            value={roleFilter}
-
-            onChange={(event) => setRoleFilter(event.target.value)}
-
-         >
-
-            <option value="all">ทุกบทบาท</option>
-
-            {ROLE_OPTIONS.map((option) => (
-
-               <option key={option.value} value={option.value}>
-
-                  {option.label} ({roleCounts[option.value] || 0} คน)
-
-               </option>
-
-            ))}
-
-            <option value="none">ยังไม่ได้กำหนดบทบาท ({noRoleCount} คน)</option>
-
-         </select>
-
-
-
-         <label htmlFor="admin-users-status-filter">กรองตามสถานะบัญชี</label>
-
-         <select
-
-            id="admin-users-status-filter"
-
-            className="search-input"
-
-            value={statusFilter}
-
-            onChange={(event) => setStatusFilter(event.target.value)}
-
-         >
-
-            <option value="all">ทุกสถานะ</option>
-
-            <option value="active">เปิดใช้งาน</option>
-
-            <option value="inactive">ปิดใช้งาน</option>
-
-         </select>
-
-         </div>
-
-
-
-         <p className="description">
-
-            พบพนักงานและผู้ใช้งาน {filteredUsers.length} รายการ
-
-            {departmentFilter !== 'all' && (
-
-               <>
-
-                  {' '}
-
-                  ในแผนก{' '}
-
-                  {departmentFilter === 'none'
-
-                     ? 'ที่ไม่ระบุแผนก'
-
-                     : getDepartmentName(departmentFilter)}
-
-               </>
-
-            )}
-
-            {roleFilter !== 'all' && (
-
-               <>
-
-                  {' '}
-
-                  บทบาท{' '}
-
-                  {roleFilter === 'none'
-
-                     ? 'ที่ยังไม่ได้กำหนด'
-
-                     : ROLE_LABELS[roleFilter] || roleFilter}
-
-               </>
-
-            )}
-
-            {hasActiveFilter && (
-
-               <>
-
-                  {' '}
-
-                  <button
-
-                     type="button"
-
-                     className="refresh-button"
-
-                     onClick={clearFilters}
-
-                  >
-
-                     ล้างตัวกรอง
-
-                  </button>
-
-               </>
-
-            )}
-
-         </p>
 
 
 
