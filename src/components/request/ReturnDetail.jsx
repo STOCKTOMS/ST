@@ -144,7 +144,7 @@ export default function ReturnDetail({
           <p className="empty-state">ไม่พบรายการในใบคืนของนี้</p>
         ) : (
           <div className="table-wrap">
-            <table className="parts-table">
+            <table className="parts-table stack-table">
               <thead>
                 <tr>
                   <th>ลำดับ</th>
@@ -157,11 +157,11 @@ export default function ReturnDetail({
               <tbody>
                 {lines.map((line, index) => (
                   <tr key={line.request_item_id}>
-                    <td>{index + 1}</td>
-                    <td>{line.part?.part_code || '—'}</td>
-                    <td>{line.part?.part_name || '—'}</td>
-                    <td>{formatNumber(line.quantity)}</td>
-                    <td>{line.part?.unit || '—'}</td>
+                    <td data-label="ลำดับ">{index + 1}</td>
+                    <td data-label="รหัสวัสดุ">{line.part?.part_code || '—'}</td>
+                    <td data-label="รายละเอียด">{line.part?.part_name || '—'}</td>
+                    <td data-label="จำนวนคืน">{formatNumber(line.quantity)}</td>
+                    <td data-label="หน่วย">{line.part?.unit || '—'}</td>
                   </tr>
                 ))}
               </tbody>

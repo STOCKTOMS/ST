@@ -151,8 +151,8 @@ export default function ChainOfCommandPage() {
           </summary>
           {heads.length === 0 ? <p className="error-message">แผนกนี้ยังไม่มีหัวหน้า (ผู้อนุมัติใบเบิก)</p> : <p className="description">หัวหน้า: {heads.map(personWithPosition).join(', ')}</p>}
           <p className="description">พนักงานทั้งหมด {memberCount} คน · ลูกน้องที่ทำเรื่องเบิกได้ {requesters.length} คน</p>
-          {positions.length > 0 && <div className="table-wrap"><table className="parts-table"><thead><tr><th>ตำแหน่ง</th><th>หัวหน้า</th><th>ทำเรื่องเบิกได้ (คน)</th><th>รายชื่อ</th></tr></thead><tbody>
-            {positions.map(({ position, people }) => <tr key={position}><td>{position}</td><td>{heads.length ? heads.map(personName).join(', ') : '-'}</td><td>{people.length}</td><td>{people.map(personName).join(', ')}</td></tr>)}
+          {positions.length > 0 && <div className="table-wrap"><table className="parts-table stack-table"><thead><tr><th>ตำแหน่ง</th><th>หัวหน้า</th><th>ทำเรื่องเบิกได้ (คน)</th><th>รายชื่อ</th></tr></thead><tbody>
+            {positions.map(({ position, people }) => <tr key={position}><td data-label="ตำแหน่ง">{position}</td><td data-label="หัวหน้า">{heads.length ? heads.map(personName).join(', ') : '-'}</td><td data-label="ทำเรื่องเบิกได้ (คน)">{people.length}</td><td data-label="รายชื่อ">{people.map(personName).join(', ')}</td></tr>)}
           </tbody></table></div>}
           {requesters.length === 0 && <p className="description">ยังไม่มีผู้ขอเบิกในแผนกนี้</p>}
         </details>

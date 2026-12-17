@@ -158,7 +158,7 @@ export function StockHistoryPanel({ part, onClose }) {
       {error && <p className="error-message">{error}</p>}
 
       <div className="table-wrap">
-        <table className="parts-table">
+        <table className="parts-table stack-table">
           <thead>
             <tr>
               <th>วันที่เวลา</th>
@@ -185,15 +185,15 @@ export function StockHistoryPanel({ part, onClose }) {
               const label = TYPE_LABELS[row.transaction_type] || (delta < 0 ? 'ตัดสต็อก' : 'เพิ่มสต็อก');
               return (
                 <tr key={row.id || row.idempotency_key}>
-                  <td>{dateText(row.created_at || row.performed_at || row.transaction_at)}</td>
-                  <td>{label}</td>
-                  <td style={{ fontWeight: 700, color: delta < 0 ? '#b91c1c' : '#15803d' }}>
+                  <td data-label="วันที่เวลา">{dateText(row.created_at || row.performed_at || row.transaction_at)}</td>
+                  <td data-label="ประเภท">{label}</td>
+                  <td data-label="จำนวน" style={{ fontWeight: 700, color: delta < 0 ? '#b91c1c' : '#15803d' }}>
                     {delta > 0 ? '+' : ''}
                     {numberText(delta)} {part.unit || ''}
                   </td>
-                  <td>{row.reference_no || '-'}</td>
-                  <td>{names[row.performed_by] || '-'}</td>
-                  <td>{row.note || '-'}</td>
+                  <td data-label="เลขที่อ้างอิง">{row.reference_no || '-'}</td>
+                  <td data-label="ผู้ทำรายการ">{names[row.performed_by] || '-'}</td>
+                  <td data-label="หมายเหตุ">{row.note || '-'}</td>
                 </tr>
               );
             })}

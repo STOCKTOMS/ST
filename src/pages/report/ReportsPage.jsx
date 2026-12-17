@@ -357,19 +357,19 @@ export default function ReportsPage() {
                   <p className="empty-state">ไม่มีใบเบิกค้างนานในช่วงที่เลือก</p>
                 ) : (
                   <>
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className="rp-stalled">
+                  <div className="table-wrap" style={{ overflowX: 'auto' }}>
+                    <table className="rp-stalled stack-table">
                       <thead>
                         <tr><th>เลขที่</th><th>ผู้เบิก</th><th>แผนก</th><th>สถานะ</th><th>ค้างมาแล้ว</th></tr>
                       </thead>
                       <tbody>
                         {stalled.map((r) => (
                           <tr key={r.id}>
-                            <td>{r.request_no}</td>
-                            <td>{r.requester || '-'}</td>
-                            <td>{r.department || '-'}</td>
-                            <td>{STATUS_LABELS[r.status] || r.status}</td>
-                            <td><b>{formatWait(r.waitHours)}</b></td>
+                            <td data-label="เลขที่">{r.request_no}</td>
+                            <td data-label="ผู้เบิก">{r.requester || '-'}</td>
+                            <td data-label="แผนก">{r.department || '-'}</td>
+                            <td data-label="สถานะ">{STATUS_LABELS[r.status] || r.status}</td>
+                            <td data-label="ค้างมาแล้ว"><b>{formatWait(r.waitHours)}</b></td>
                           </tr>
                         ))}
                       </tbody>
