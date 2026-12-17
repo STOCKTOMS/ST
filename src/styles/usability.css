@@ -110,7 +110,7 @@
   #root .stack-table :is(tbody, tr, td) { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
   #root .stack-table thead { display: none; }
   #root .stack-table tr { padding: 8px 12px; border-bottom: 1px solid var(--border, #e3e8ee); }
-  #root .stack-table td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  #root .stack-table td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: right; white-space: normal !important; overflow-wrap: anywhere; }
   #root .stack-table td[data-label]::before { content: attr(data-label); flex: none; color: #64748b; font-weight: 400; text-align: left; }
   #root .stack-table td:not([data-label]) { display: block; text-align: left; }
   #root .stack-table td { align-items: center; }

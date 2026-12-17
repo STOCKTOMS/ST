@@ -178,14 +178,14 @@ export default function ReturnApprovalSection({ search = '', refreshKey = 0, onC
                 <div style={{ fontSize: 13 }}><strong>เหตุผลที่คืน:</strong> {row.reason || '—'}</div>
                 {detailLoadingId === row.id || !lines ? <div className="empty-state">กำลังโหลดรายการ…</div> : (
                   <div className="table-wrap">
-                    <table className="parts-table">
+                    <table className="parts-table stack-table">
                       <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>จ่ายแล้ว</th><th>ขอคืน</th></tr></thead>
                       <tbody>
                         {lines.map((line) => (
                           <tr key={line.request_item_id}>
-                            <td><strong>{line.item?.part?.part_code || '—'}</strong> {line.item?.part?.part_name || ''}</td>
-                            <td>{fmtQty(line.item?.quantity_issued)} {line.item?.part?.unit || ''}</td>
-                            <td><strong>{fmtQty(line.quantity)}</strong> {line.item?.part?.unit || ''}</td>
+                            <td data-label="วัสดุ"><strong>{line.item?.part?.part_code || '—'}</strong> {line.item?.part?.part_name || ''}</td>
+                            <td data-label="จ่ายแล้ว">{fmtQty(line.item?.quantity_issued)} {line.item?.part?.unit || ''}</td>
+                            <td data-label="ขอคืน"><strong>{fmtQty(line.quantity)}</strong> {line.item?.part?.unit || ''}</td>
                           </tr>
                         ))}
                       </tbody>

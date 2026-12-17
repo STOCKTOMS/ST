@@ -296,7 +296,7 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
         <p className="empty-state">ยังไม่มีประวัติการแจ้งเตือน</p>
       ) : (
         <div className="table-wrap table-wrap-sticky">
-          <table className="parts-table">
+          <table className="parts-table stack-table">
             <thead>
               <tr>
                 <th style={{ whiteSpace: 'nowrap' }}>วันเวลา</th>
@@ -307,20 +307,24 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
             <tbody>
               {visibleItems.map((item) => (
                 <tr key={item.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td data-label="วันเวลา" style={{ whiteSpace: 'nowrap' }}>
                     {formatDateTime(item.created_at)}
                   </td>
                   {showAll && (
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <strong>{item._name}</strong>
-                      {item._role && (
-                        <div style={{ color: '#667487', fontSize: 12 }}>{item._role}</div>
-                      )}
+                    <td data-label="ผู้ทำรายการ" style={{ whiteSpace: 'nowrap' }}>
+                      <div>
+                        <strong>{item._name}</strong>
+                        {item._role && (
+                          <div style={{ color: '#667487', fontSize: 12 }}>{item._role}</div>
+                        )}
+                      </div>
                     </td>
                   )}
-                  <td>
-                    {CATEGORY_ICONS[item.category] || CATEGORY_ICONS.info}{' '}
-                    {translateMessage(item.message)}
+                  <td data-label="รายการ">
+                    <span>
+                      {CATEGORY_ICONS[item.category] || CATEGORY_ICONS.info}{' '}
+                      {translateMessage(item.message)}
+                    </span>
                   </td>
                 </tr>
               ))}

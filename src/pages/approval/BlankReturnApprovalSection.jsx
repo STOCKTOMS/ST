@@ -133,14 +133,14 @@ export default function BlankReturnApprovalSection({ search = '', refreshKey = 0
                   {row.job_name ? ` · งาน ${row.job_name}` : ''}{row.job_no ? ` (${row.job_no})` : ''}{row.customer_name ? ` · ลูกค้า ${row.customer_name}` : ''}
                 </div>
                 <div className="table-wrap">
-                  <table className="parts-table">
+                  <table className="parts-table stack-table">
                     <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>ขอคืน</th><th>หมายเหตุ</th></tr></thead>
                     <tbody>
                       {(row.items ?? []).map((it, i) => (
                         <tr key={i}>
-                          <td><strong>{it.part?.part_code || '—'}</strong> {it.part?.part_name || ''}</td>
-                          <td><strong>{numberText(it.quantity)}</strong> {it.part?.unit || ''}</td>
-                          <td>{it.note || '—'}</td>
+                          <td data-label="วัสดุ"><strong>{it.part?.part_code || '—'}</strong> {it.part?.part_name || ''}</td>
+                          <td data-label="ขอคืน"><strong>{numberText(it.quantity)}</strong> {it.part?.unit || ''}</td>
+                          <td data-label="หมายเหตุ">{it.note || '—'}</td>
                         </tr>
                       ))}
                     </tbody>

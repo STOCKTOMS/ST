@@ -218,20 +218,20 @@ export default function ForecastPage({ openPage }) {
 
       {loading ? <p className="empty-state">กำลังคำนวณ...</p> : visible.length === 0 ? <p className="empty-state">ไม่มีสินค้าที่ถึงจุดสั่งซื้อ</p> : (
         <div className="table-wrap table-wrap-sticky">
-          <table className="parts-table">
+          <table className="parts-table stack-table">
             <thead><tr><th /><th>รหัส</th><th>ชื่อสินค้า</th><th className="num">พร้อมเบิก</th><th className="num">ใช้/วัน</th><th>พยากรณ์</th><th className="num">จุดสั่งซื้อ</th><th className="num">ควรสั่ง</th><th /></tr></thead>
             <tbody>
               {visible.map((r) => {
                 const tone = r.available <= 0 ? 'red' : r.left == null ? 'gray' : r.left <= leadTime ? 'red' : r.left <= leadTime + safety ? 'amber' : 'green';
                 return (
                   <tr key={r.id} {...clickable(() => openPage?.('stock-card', r.id), { role: null, label: `ดูสต็อคการ์ด ${r.part_code}` })}>
-                    <td><input type="checkbox" checked={selected.has(r.id)} disabled={r.qty <= 0} onChange={() => toggle(r.id)} aria-label={`เลือก ${r.part_code}`} /></td>
-                    <td>{r.part_code}</td><td>{r.part_name}</td>
-                    <td className="num"><b>{fmt(r.available)}</b> {r.unit}</td>
-                    <td className="num">{fmt(r.avgDaily)}</td>
-                    <td><span className={`fc-pill ${tone}`}>{r.left == null ? 'ไม่มีข้อมูลการใช้' : r.available <= 0 ? 'หมดแล้ว' : `หมดใน ${r.left} วัน`}</span><div style={{ fontSize: 12, color: '#667487' }}>{r.text}{method === 'robust' && r.spike && <span className="fc-tag" title="มีสัปดาห์ที่เบิกสูงผิดปกติ ระบบตัดส่วนเกินออกก่อนคำนวณ">ตัดค่าสูงผิดปกติ</span>}{r.confidence === 'low' && r.avgDaily > 0 && <span className="fc-tag" title="มีรายการเบิกน้อยกว่า 3 ครั้งในช่วงที่ดู ค่าพยากรณ์ยังไม่แน่นอน">ข้อมูลน้อย</span>}</div></td>
-                    <td className="num">{fmt(r.rop)}</td>
-                    <td className="num"><b>{r.qty > 0 ? Math.ceil(r.qty).toLocaleString('th-TH') : '-'}</b></td>
+                    <td data-label="เลือก"><input type="checkbox" checked={selected.has(r.id)} disabled={r.qty <= 0} onChange={() => toggle(r.id)} aria-label={`เลือก ${r.part_code}`} /></td>
+                    <td data-label="รหัส">{r.part_code}</td><td data-label="ชื่อสินค้า">{r.part_name}</td>
+                    <td data-label="พร้อมเบิก" className="num"><b>{fmt(r.available)}</b> {r.unit}</td>
+                    <td data-label="ใช้/วัน" className="num">{fmt(r.avgDaily)}</td>
+                    <td data-label="พยากรณ์"><div><span className={`fc-pill ${tone}`}>{r.left == null ? 'ไม่มีข้อมูลการใช้' : r.available <= 0 ? 'หมดแล้ว' : `หมดใน ${r.left} วัน`}</span><div style={{ fontSize: 12, color: '#667487' }}>{r.text}{method === 'robust' && r.spike && <span className="fc-tag" title="มีสัปดาห์ที่เบิกสูงผิดปกติ ระบบตัดส่วนเกินออกก่อนคำนวณ">ตัดค่าสูงผิดปกติ</span>}{r.confidence === 'low' && r.avgDaily > 0 && <span className="fc-tag" title="มีรายการเบิกน้อยกว่า 3 ครั้งในช่วงที่ดู ค่าพยากรณ์ยังไม่แน่นอน">ข้อมูลน้อย</span>}</div></div></td>
+                    <td data-label="จุดสั่งซื้อ" className="num">{fmt(r.rop)}</td>
+                    <td data-label="ควรสั่ง" className="num"><b>{r.qty > 0 ? Math.ceil(r.qty).toLocaleString('th-TH') : '-'}</b></td>
                     <td><button className="refresh-button btn-sm" type="button" onClick={() => openPage?.('stock-card', r.id)}>การ์ด</button></td>
                   </tr>
                 );
