@@ -655,7 +655,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             ) : (
               <div>
                 <div className="table-wrap">
-                  <table className="parts-table">
+                  <table className="parts-table stack-table">
                     <thead>
                       <tr>
                         <th>ลำดับ</th>
@@ -671,10 +671,10 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                     <tbody>
                       {items.map((row, index) => (
                         <tr key={row.part.id}>
-                          <td>{index + 1}</td>
-                          <td>{row.part.part_code}</td>
-                          <td style={{ minWidth: 180 }}>{row.description || '—'}</td>
-                          <td>
+                          <td data-label="ลำดับ">{index + 1}</td>
+                          <td data-label="รหัสวัสดุ">{row.part.part_code}</td>
+                          <td data-label="รายละเอียดวัสดุ" style={{ minWidth: 180 }}>{row.description || '—'}</td>
+                          <td data-label="รายละเอียดเพิ่มเติม">
                             <input
                               type="text"
                               value={row.extra}
@@ -685,7 +685,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                               aria-label={`รายละเอียดเพิ่มเติม ${row.part.part_code}`}
                             />
                           </td>
-                          <td>
+                          <td data-label="จำนวนเบิก">
                             <input
                               type="text"
                               inputMode="decimal"
@@ -696,8 +696,8 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                               aria-label={`จำนวนเบิก ${row.part.part_code}`}
                             />
                           </td>
-                          <td>{row.part.unit || '—'}</td>
-                          <td>
+                          <td data-label="หน่วย">{row.part.unit || '—'}</td>
+                          <td data-label="หมายเหตุ">
                             <input
                               type="text"
                               value={row.note}

@@ -114,4 +114,7 @@
   #root .stack-table td[data-label]::before { content: attr(data-label); flex: none; color: #64748b; font-weight: 400; text-align: left; }
   #root .stack-table td:not([data-label]) { display: block; text-align: left; }
   #root .stack-table td { align-items: center; }
+  /* ช่องกรอกในการ์ด: ยืดเต็มความกว้างที่เหลือ แม้ตั้ง width/minWidth ไว้ในสไตล์ inline (ยกเว้นช่องติ๊ก) */
+  #root .stack-table td input:not([type='checkbox'], [type='radio']),
+  #root .stack-table td select { flex: 1 1 auto; min-width: 0 !important; width: auto !important; max-width: 100%; text-align: right; }
 }
