@@ -1,3 +1,8 @@
+## 2026-12-17 — แถบเตือนเมื่อเน็ตหลุด
+- เพิ่ม `components/common/OfflineBanner.jsx` แสดงทุกหน้าเมื่อเครื่องไม่มีการเชื่อมต่อ
+- ตรวจได้เฉพาะกรณีเครื่องรู้ว่าไม่มีเครือข่าย ไม่ครอบคลุมกรณีต่อ Wi-Fi อยู่แต่ออกเน็ตไม่ได้
+- ไม่ต้องรัน migration หรือ deploy Edge Function
+
 ## 2026-12-17 — แบ่งหน้าข้อมูลให้ลำดับคงที่
 - ทุกจุดที่ดึง `stock_balances` ทีละหน้า เรียงด้วย part_id, warehouse_id, location_id
 - `stock_transactions`, `stock_count_records`, `user_notifications` เรียงเพิ่มด้วย `id`

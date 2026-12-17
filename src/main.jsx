@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './styles/index.css';
 import ToastHost from './components/common/ToastHost.jsx';
+import OfflineBanner from './components/common/OfflineBanner.jsx';
 import App from './App.jsx';
 
 const boxStyle = {
@@ -72,6 +73,7 @@ root.render(
         <App />
       </BrowserRouter>
       <ToastHost />
+      <OfflineBanner />
     </ErrorBoundary>
   </StrictMode>
 );
