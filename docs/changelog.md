@@ -1,3 +1,14 @@
+## 2026-12-17 (เพิ่ม 53) — เทสต์ส่งออก Excel ของสต็อคการ์ด (REV.54)
+- **`lib/export/exportForms.stockCard.test.js` (ใหม่, 17 ตัว):** ครอบ `exportStockCardXlsx`, `buildAllProductsWorkbook`, `exportAllProductsXlsx` ที่ REV.50 ระบุว่ายังไม่มีเทสต์ระดับเรียกใช้ ไม่แก้โค้ดในไฟล์ จำลอง `loadStockCards`, `saveWorkbook`, `localYmd`
+  - `exportStockCardXlsx`: ชื่อไฟล์ `สต็อคการ์ด-<รหัส>`, ไม่โหลดข้อมูลซ้ำ, เนื้อหาชีต (ชื่อ/รหัส/หน่วย, ยอดยกมา, รายการจ่าย รับเข้าเป็น N/A, ยอดคงเหลือต่อแถว), Min/Max (ไม่ตั้ง → N/A), ไม่มีรายการ → 1 หน้า, เกิน 15 แถว (รวมยอดยกมา) → ขึ้นหน้า 2 พร้อมตัวแบ่งหน้า, พอดี 15 แถว → หน้าเดียว, กัน formula injection, ไม่มี `part` → throw ไม่บันทึกไฟล์
+  - `buildAllProductsWorkbook`: ส่ง `parts`/`stockMap`/`onProgress` ต่อให้ `loadStockCards`, รวมหลายสินค้าในชีตเดียวตำแหน่งหน้าถูกต้อง (หน้าละ 22 แถว), ความคืบหน้าขั้น build ครบ, ไม่มีสินค้า → workbook ว่างไม่ล้ม, โหลดพลาด → ส่งต่อ error
+  - `exportAllProductsXlsx`: ชื่อไฟล์ `สต็อคการ์ด-รายการสินค้าทั้งหมด-<วันที่>`, ขั้น save (1/1) รายงานครั้งเดียวและเป็นอันสุดท้าย หลัง build ก่อนบันทึก, ไม่ส่ง `onProgress` ก็ทำงาน, โหลดพลาด → ไม่บันทึกไฟล์และไม่รายงาน save
+- **ลองใส่บั๊กจงใจ 16 แบบ** (ชื่อไฟล์ผิด, ลบขั้น save, แถวต่อหน้า/ความสูงหน้าผิด, Min/Max ไม่ตรวจค่า, ไม่ใช้ `safeCell`, ไม่ส่ง `stockMap`/`onProgress`, ไม่ใส่ตัวแบ่งหน้า, ยอดยกมา/เลขหน้า/รหัสสินค้าผิดช่อง ฯลฯ) จับได้ครบ 16/16
+- **ไม่พบบั๊กในโค้ดเดิม** เทสต์ผ่านกับโค้ดเดิมทั้งหมด
+- **ข้อสังเกต (ไม่ได้แก้):** `exportAllProductsXlsx()` ที่เรียกโดยไม่ส่ง argument จะ throw TypeError เพราะ `buildAllProductsWorkbook` แตก object ทันที (โค้ดเดียวที่เรียกคือ `StockCardPage` ซึ่งส่ง argument เสมอ จึงไม่กระทบ)
+- **ยังไม่ได้ทำ:** ไม่ได้เปิดไฟล์ที่ได้ใน Excel จริง (ตรวจโครงสร้างเซลล์ผ่าน exceljs เท่านั้น ไม่ได้ตรวจหน้าตา/การพิมพ์) และ `loadStockCards` ไม่ได้ทดสอบกับ Supabase จริง
+- ไม่ต้องรัน migration หรือ deploy Edge Function ตรวจแล้ว: lint + test (1,128) + build ผ่าน
+
 ## 2026-12-17 (เพิ่ม 52) — การ์ดมือถือ: ตารางที่เหลือ (REV.53)
 - จอกว้างไม่เกิน 600px แสดงเป็นการ์ด (คลาส `stack-table` + `data-label` ไม่เปลี่ยนตรรกะ):
   - `UsersTable` (รายชื่อผู้ใช้งาน), `DepartmentsPage` (จัดการแผนก), `InviteEmployeePage` (ทะเบียนพนักงานทั้งหมด), `SignatureManager` (ตารางลายเซ็นฝั่งผู้ดูแล), `RequestOwnerActions` (แก้ไขรายการในใบเบิก), `StockCardPage` (ความเคลื่อนไหวสต็อก)
