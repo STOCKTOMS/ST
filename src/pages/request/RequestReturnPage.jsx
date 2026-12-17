@@ -165,6 +165,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
   const [pageMessage, setPageMessage] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const submittingRef = useRef(false);
+  const [dirty, setDirty] = useState(false); // มีข้อมูลที่กรอกแล้วแต่ยังไม่บันทึก/ส่ง
   // ฉบับร่างใบคืนของ (ไม่ตัด/ไม่เพิ่มสต็อกจนกว่าจะกดส่งจริง)
   const [drafts, setDrafts] = useState([]);
   const [draftId, setDraftId] = useState('');
@@ -332,6 +333,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
     setDraftId('');
     setDrafts([]);
     setPhotos([]);
+    setDirty(false);
     if (requestId) {
       loadItems(requestId);
       loadDrafts(requestId);
@@ -378,6 +380,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       if (error) throw error;
       const savedId = typeof data === 'string' ? data : '';
       setDraftId(savedId);
+      setDirty(false);
       let photoNote = '';
       if (PHOTO_ATTACH_ENABLED && savedId && (photos.length > 0 || draftId)) {
         try {
@@ -401,6 +404,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
     setPageError('');
     setPageMessage('');
     setDraftId(draft.id);
+    setDirty(false);
     setReason(draft.reason || '');
     setQuantities(
       Object.fromEntries((draft.items ?? []).map((item) => [item.request_item_id, String(Number(item.quantity))]))
@@ -537,7 +541,10 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
 
   const returnableRows = rows.filter((row) => row.outstanding > 0);
 
+  const chosenCount = returnableRows.filter((row) => parseQuantity(quantities[row.id]) > 0).length;
+
   function fillAll() {
+    setDirty(true);
     setQuantities(Object.fromEntries(returnableRows.map((row) => [row.id, String(row.outstanding)])));
   }
 
@@ -613,6 +620,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       setReason('');
       setPhotos([]);
       setQuantities({});
+      setDirty(false);
       if (draftId) {
         // ส่งจริงจากฟอร์มที่โหลดมาจากฉบับร่าง: ลบฉบับร่างนั้นทิ้ง
         await supabase.rpc('delete_return_draft', { p_draft_id: draftId });
@@ -646,6 +654,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
               type="button"
               className="history-back-button"
               onClick={() => {
+                if (dirty && !window.confirm('ข้อมูลที่กรอกยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่?')) return;
                 selectRequest('');
                 setPageError('');
                 // กลับหน้ารายการแล้วโหลดใหม่ เผื่อใบเบิกนี้คืนครบแล้ว จะได้หายจากรายการ
@@ -708,7 +717,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
         </section>
 
         {pageMessage && <p className="success-message" role="status">{pageMessage}</p>}
-        {pageError && <p className="error-message" role="alert">{pageError}</p>}
+        {pageError && (itemsLoading || returnableRows.length === 0) && <p className="error-message" role="alert">{pageError}</p>}
 
         {drafts.length > 0 && (
           <section className="history-detail-shell" style={{ display: 'grid', gap: 10 }}>
@@ -796,12 +805,24 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
                               if (!Number.isNaN(parsed) && parsed > row.outstanding) {
                                 value = String(row.outstanding);
                               }
+                              setDirty(true);
                               setQuantities((current) => ({ ...current, [row.id]: value }));
                             }}
                             disabled={submitting || row.outstanding <= 0}
                             aria-label={`จำนวนคืน ${row.part?.part_name || ''}`}
                           />
                         </label>
+                        {row.outstanding > 0 && (
+                          <button
+                            type="button"
+                            className="text-action"
+                            onClick={() => { setDirty(true); setQuantities((current) => ({ ...current, [row.id]: String(row.outstanding) })); }}
+                            disabled={submitting}
+                            aria-label={`คืนครบ ${row.part?.part_name || ''}`}
+                          >
+                            คืนครบ
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}
@@ -821,7 +842,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
                     type="text"
                     style={inputStyle}
                     value={reason}
-                    onChange={(event) => setReason(event.target.value)}
+                    onChange={(event) => { setDirty(true); setReason(event.target.value); }}
                     placeholder="เช่น งานเสร็จแล้วมีวัสดุเหลือ / เบิกเกินความจำเป็น"
                     disabled={submitting}
                   />
@@ -834,9 +855,16 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
                   </div>
                 )}
 
+                {pageError && <p className="error-message" role="alert">{pageError}</p>}
+                <p style={{ margin: 0, fontWeight: 600 }}>
+                  {chosenCount ? `เลือกคืน ${chosenCount} รายการ${reason.trim() ? '' : ' · ยังไม่ได้ระบุเหตุผล'}` : 'ยังไม่ได้ระบุจำนวนคืน'}
+                </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <button type="button" className="refresh-button" onClick={fillAll} disabled={submitting}>
                     คืนทั้งหมดที่คืนได้
+                  </button>
+                  <button type="button" className="refresh-button" onClick={() => { setDirty(true); setQuantities({}); }} disabled={submitting || chosenCount === 0}>
+                    ล้างจำนวน
                   </button>
                   <button type="button" className="refresh-button" onClick={saveDraft} disabled={submitting || draftBusy}>
                     {draftBusy ? 'กำลังบันทึก...' : draftId ? 'บันทึกการแก้ไขฉบับร่าง' : 'บันทึกฉบับร่าง'}
