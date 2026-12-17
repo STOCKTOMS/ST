@@ -33,3 +33,8 @@
 @media (min-width: 900px) {
   .admin-users-filters { grid-template-columns: 2fr 1fr 1fr 1fr; grid-template-rows: auto auto; grid-auto-flow: column; max-width: none; gap: 4px 12px; }
 }
+/* มือถือ: ปุ่มและแท็บกดง่าย */
+@media (max-width: 760px) {
+  .chip, .admin-tabs button { min-height: 44px; }
+  .list-tools .search-input { flex-basis: 100%; }
+}

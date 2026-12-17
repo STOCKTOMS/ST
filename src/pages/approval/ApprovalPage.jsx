@@ -34,6 +34,8 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
   const [comments, setComments] = useState({});
   const [submittingId, setSubmittingId] = useState('');
   const [search, setSearch] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [now] = useState(() => Date.now()); // เวลาตอนเปิดหน้า ใช้คำนวณใบค้าง
   const [statusFilter, setStatusFilter] = useState('all');
   const [approvedDoc, setApprovedDoc] = useState(null); // { id, request_no } ใบเบิกที่เพิ่งอนุมัติ
   const [exporting, setExporting] = useState(false);
@@ -194,7 +196,10 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
   };
 
   const statusOptions = [...new Set(requests.map((row) => row.status).filter(Boolean))];
+  const isOverdue = (row) => now - new Date(row.submitted_at || row.created_at).getTime() > 3 * 86400000;
+  const overdueCount = requests.filter(isOverdue).length;
   const filteredRequests = requests.filter((row) => {
+    if (overdueOnly && !isOverdue(row)) return false;
     if (statusFilter !== 'all' && row.status !== statusFilter) return false;
     return matchesAllTerms(
       [row.request_no, row.requester?.full_name, row.job_no, row.job_name, row.customer_name, row.purpose],
@@ -403,6 +408,10 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
             ))}
           </select>
         </label>
+      </div>
+
+      <div className="list-tools">
+        <button type="button" className="chip" aria-pressed={overdueOnly} onClick={() => setOverdueOnly((v) => !v)}>ค้างเกิน 3 วัน {overdueCount}</button>
       </div>
 
       {messages}

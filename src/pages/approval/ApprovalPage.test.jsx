@@ -154,3 +154,17 @@ describe('ApprovalPage', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('ไม่มีสิทธิ์อนุมัติใบเบิกนี้');
   });
 });
+
+describe('ApprovalPage — ใบค้าง', () => {
+  it('ปุ่มค้างเกิน 3 วันแสดงเฉพาะใบที่ค้างนาน', async () => {
+    mocks.pending = [
+      { ...req('1', 'REQ-OLD', 'ก', 'งาน'), submitted_at: new Date(Date.now() - 5 * 86400000).toISOString() },
+      { ...req('2', 'REQ-NEW', 'ข', 'งาน'), submitted_at: new Date().toISOString() },
+    ];
+    render(<ApprovalPage />);
+    await screen.findByText('REQ-NEW');
+    fireEvent.click(screen.getByRole('button', { name: 'ค้างเกิน 3 วัน 1' }));
+    expect(screen.queryByText('REQ-NEW')).toBeNull();
+    expect(screen.getByText('REQ-OLD')).toBeTruthy();
+  });
+});

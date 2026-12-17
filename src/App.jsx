@@ -191,6 +191,20 @@ function MainApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, [canUsePalette]);
 
+  // กด "/" เพื่อไปที่ช่องค้นหาของหน้าปัจจุบันทันที
+  useEffect(() => {
+    const onSlash = (event) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const box = document.querySelector('#main-content input[type="search"]');
+      if (!box) return;
+      event.preventDefault();
+      box.focus();
+    };
+    window.addEventListener('keydown', onSlash);
+    return () => window.removeEventListener('keydown', onSlash);
+  }, []);
+
   // เมนูที่ค้นหาได้ = เฉพาะหน้าที่ผู้ใช้คนนี้เข้าได้ (ตรงกับเมนูด้านข้าง)
   const palettePages = useMemo(() => {
     const labels = {

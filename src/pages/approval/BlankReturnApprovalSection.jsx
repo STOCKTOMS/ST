@@ -1,3 +1,4 @@
+import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
@@ -12,7 +13,7 @@ const errorText = (e) => e?.message || 'เกิดข้อผิดพลา�
  * - อนุมัติแล้วส่งต่อให้คลังตรวจรับ สต็อกยังไม่เพิ่มจนกว่าคลังจะรับคืน
  * - สิทธิ์จริงตรวจซ้ำที่ฐานข้อมูลใน decide_blank_return_approval
  */
-export default function BlankReturnApprovalSection({ refreshKey = 0, onChanged, onCountChange }) {
+export default function BlankReturnApprovalSection({ search = '', refreshKey = 0, onChanged, onCountChange }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -80,12 +81,15 @@ export default function BlankReturnApprovalSection({ refreshKey = 0, onChanged, 
   if (!loading && rows.length === 0 && !message && !error) return null;
 
   const chip = BLANK_RETURN_STATUS.pending_approval;
+  const shown = rows.filter((row) => matchesAllTerms([row.slip_no, row.requesterName, row.job_name, row.job_no, row.customer_name], search));
+
   return (
     <section id="blank-return-approvals" className="history-detail-shell" style={{ marginTop: 0, scrollMarginTop: 16 }} aria-label="ใบคืนของเปล่าที่รออนุมัติ">
       {message && <p className="success-message" role="status">{message}</p>}
       {error && <p className="error-message" role="alert">{error}</p>}
 
-      {rows.map((row) => {
+      {search && rows.length > 0 && shown.length === 0 && <p className="empty-state">ไม่พบใบคืนของที่ตรงกับคำค้นหา</p>}
+      {shown.map((row) => {
         const busy = busyId === row.id;
         const open = expandedId === row.id;
         return (

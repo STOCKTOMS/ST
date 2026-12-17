@@ -7,6 +7,7 @@ import BlankReturnApprovalSection from './BlankReturnApprovalSection.jsx';
 export default function ReturnApprovalPage({ refreshKey = 0 }) {
   const [localKey, setLocalKey] = useState(0);
   const [blankCount, setBlankCount] = useState(0);
+  const [search, setSearch] = useState('');
 
   return (
     <section className="parts-panel stock-request-history request-list-page">
@@ -25,8 +26,12 @@ export default function ReturnApprovalPage({ refreshKey = 0 }) {
         </button>
       </header>
 
-      <ReturnApprovalSection standalone extraCount={blankCount} refreshKey={`${refreshKey}-${localKey}`} />
-      <BlankReturnApprovalSection refreshKey={`${refreshKey}-${localKey}`} onCountChange={setBlankCount} />
+      <div className="list-tools">
+        <input type="search" className="search-input" aria-label="ค้นหาใบคืนของ" placeholder="ค้นหาเลขที่ใบคืน ใบเบิก หรือชื่อผู้ขอคืน" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+
+      <ReturnApprovalSection search={search} standalone extraCount={blankCount} refreshKey={`${refreshKey}-${localKey}`} />
+      <BlankReturnApprovalSection search={search} refreshKey={`${refreshKey}-${localKey}`} onCountChange={setBlankCount} />
     </section>
   );
 }

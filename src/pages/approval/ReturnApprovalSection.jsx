@@ -1,3 +1,4 @@
+import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
@@ -15,7 +16,7 @@ const errorText = (e) => e?.message || 'เกิดข้อผิดพลา�
  * - สิทธิ์จริงตรวจซ้ำที่ฐานข้อมูลใน decide_return_approval
  * - อนุมัติแล้วใบคืนจะไปรอคลัง (ผู้รับคืน) ตรวจรับในหน้ารับคืนวัสดุ ยังไม่เพิ่มสต็อก
  */
-export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, standalone = false, extraCount = 0 }) {
+export default function ReturnApprovalSection({ search = '', refreshKey = 0, onCountChange, standalone = false, extraCount = 0 }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -102,6 +103,8 @@ export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, s
     }
   };
 
+  const shown = rows.filter((row) => matchesAllTerms([row.return_request_no, row.requesterName, row.request?.request_no], search));
+
   return (
     <section id="return-approvals" className="history-detail-shell" style={{ marginTop: standalone ? 0 : 18, scrollMarginTop: 16 }} aria-label="ใบคืนของที่รออนุมัติ">
       {standalone ? (
@@ -119,7 +122,8 @@ export default function ReturnApprovalSection({ refreshKey = 0, onCountChange, s
       {error && <p className="error-message" role="alert">{error}</p>}
       {!loading && rows.length === 0 && extraCount === 0 && !error && <div className="history-empty">ไม่มีใบคืนของที่รออนุมัติ</div>}
 
-      {rows.map((row) => {
+      {search && rows.length > 0 && shown.length === 0 && <p className="empty-state">ไม่พบใบคืนของที่ตรงกับคำค้นหา</p>}
+      {shown.map((row) => {
         const open = expandedId === row.id;
         const lines = details[row.id];
         const busy = busyId === row.id;
