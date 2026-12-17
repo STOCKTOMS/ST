@@ -38,7 +38,7 @@ export default function UsersTable({
 }) {
   return (
       <div className="table-wrap table-wrap-sticky">
-         <table className="parts-table">
+         <table className="parts-table stack-table">
             <thead>
                <tr>
                   <th>ชื่อ-นามสกุล</th>
@@ -61,10 +61,8 @@ export default function UsersTable({
                   const lineLink = profile.user_id ? getLineLink(profile.user_id) : null;
                   return (
                      <tr key={profile.user_id || `directory-${profile.directory_id}`}>
-                        <td>{getDisplayName(profile)}</td>
-                        <td>
-                            {profile.isDirectoryOnly
-                               ? (profile.username || profile.employee_code || '-')
+                        <td data-label="ชื่อ-นามสกุล">{getDisplayName(profile)}</td>
+                        <td data-label="Username"><div> {profile.isDirectoryOnly ? (profile.username || profile.employee_code || '-')
                                : (profile.login_username || <span className="description">ยังไม่ได้ตั้ง Username</span>)}
                             {!profile.isDirectoryOnly && profile.directory_username && profile.directory_username !== String(profile.login_username || '').trim().toLowerCase() && (
                                <div>
@@ -77,19 +75,13 @@ export default function UsersTable({
                                   >
                                      ใช้ชื่อนี้ในการ Login
                                   </button>
-                               </div>
-                            )}
-                         </td>
-                        <td>{getDepartmentName(profile.department_id)}</td>
-                        <td>{getPosition(profile)}</td>
-                        <td>
-                           {userRoles.length
+                               </div> )} </div></td> <td data-label="แผนก">{getDepartmentName(profile.department_id)}</td> <td data-label="ตำแหน่ง">{getPosition(profile)}</td> <td data-label="บทบาท"> {userRoles.length
                               ? userRoles
                                     .map((role) => ROLE_LABELS[role] || role)
                                     .join(', ')
                               : 'ยังไม่ได้กำหนดบทบาท'}
                         </td>
-                        <td style={{ whiteSpace: 'nowrap', minWidth: 130 }}>
+                        <td data-label="สถานะ" style={{ whiteSpace: 'nowrap', minWidth: 130 }}>
                            <span
                               className={active ? 'message' : 'error-message'}
                               style={{ display: 'inline-block', whiteSpace: 'nowrap' }}
@@ -97,9 +89,8 @@ export default function UsersTable({
                               {active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
                            </span>
                         </td>
-                        <td>{profile.isDirectoryOnly ? 'ยังไม่มีบัญชี Login' : 'มีบัญชี Login'}</td>
-                        <td style={{ minWidth: 170 }}>
-                           {lineLink ? (
+                        <td data-label="บัญชี Login">{profile.isDirectoryOnly ? 'ยังไม่มีบัญชี Login' : 'มีบัญชี Login'}</td>
+                        <td data-label="การเชื่อมต่อ LINE" style={{ minWidth: 170 }}><div> {lineLink ? (
                               <>
                                  <span
                                     className="message"
@@ -119,10 +110,7 @@ export default function UsersTable({
                               </>
                            ) : (
                               <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                                 ยังไม่ได้เชื่อมต่อ
-                              </span>
-                           )}
-                        </td>
+                                 ยังไม่ได้เชื่อมต่อ </span> )} </div></td>
                         <td>
                            <div className="action-buttons">
                               <button

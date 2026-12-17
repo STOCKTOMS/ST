@@ -840,11 +840,7 @@ export default function SignatureManager({
             )}
           </p>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th>ชื่อ–นามสกุล</th>
+          <div className="table-wrap" style={{ overflowX: 'auto' }}> <table className="data-table stack-table" style={{ width: '100%' }}> <thead> <tr> <th>ชื่อ–นามสกุล</th>
                   <th>ตำแหน่ง</th>
                   <th>แผนก</th>
                   <th>บทบาท</th>
@@ -856,24 +852,13 @@ export default function SignatureManager({
               </thead>
               <tbody>
                 {filteredAdminRows.map((row) => (
-                  <tr key={row.key}>
-                    <td>
-                      {row.full_name || '—'}
-                      {!row.is_active && <small style={{ color: '#94a3b8' }}> (ปิดใช้งาน)</small>}
-                    </td>
-                    <td>{row.position || '—'}</td>
-                    <td>{row.departmentName || '—'}</td>
-                    <td>
-                      {row.roles.length > 0
+                  <tr key={row.key}> <td data-label="ชื่อ–นามสกุล"> <span> {row.full_name || '—'} {!row.is_active && <small style={{ color: '#94a3b8' }}> (ปิดใช้งาน)</small>} </span> </td> <td data-label="ตำแหน่ง">{row.position || '—'}</td> <td data-label="แผนก">{row.departmentName || '—'}</td> <td data-label="บทบาท"> {row.roles.length > 0
                         ? row.roles.map((role) => ROLE_LABELS[role] || role).join(', ')
                         : '—'}
                     </td>
-                    <td style={{ color: row.hasAccount ? '#047857' : '#92400e' }}>
+                    <td data-label="บัญชีเข้าสู่ระบบ" style={{ color: row.hasAccount ? '#047857' : '#92400e' }}>
                       {row.hasAccount ? 'มีบัญชี' : 'ยังไม่มีบัญชี'}
-                    </td>
-                    <td>
-                      {row.signedAt ? (
-                        <div style={{ display: 'grid', gap: 4, justifyItems: 'start' }}>
+                    </td> <td data-label="ลายเซ็น"> {row.signedAt ? ( <div style={{ display: 'grid', gap: 4, justifyItems: 'start' }}>
                           <span style={{ color: '#047857', fontWeight: 600 }}>มีแล้ว</span>
                           {row.signatureData && (
                             <img
@@ -887,7 +872,7 @@ export default function SignatureManager({
                         <span style={{ color: '#b91c1c', fontWeight: 600 }}>ยังไม่มี</span>
                       )}
                     </td>
-                    <td>{row.signedAt ? formatDateTime(row.signedAt) : '—'}</td>
+                    <td data-label="อัปเดตล่าสุด">{row.signedAt ? formatDateTime(row.signedAt) : '—'}</td>
                     <td>
                       {row.signedAt && (
                         <button type="button" className="text-action" onClick={() => adminRemove(row)} disabled={adminBusyId === row.key}>

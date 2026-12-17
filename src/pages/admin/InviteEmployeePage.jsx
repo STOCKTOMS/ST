@@ -474,19 +474,17 @@ export default function InviteEmployeePage({ isAdmin, departments, departmentLoa
           </div>
           {employeeDirectoryError && <p className="error-message">{employeeDirectoryError}</p>}
           {employeeDirectoryLoading ? <p className="description">กำลังโหลดทะเบียนพนักงาน...</p> : (
-            <div style={{ overflowX: 'auto', marginTop: 14 }}>
-              <table className="data-table" style={{ width: '100%' }}>
-                <thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>แผนก</th><th>ตำแหน่ง</th><th>บทบาท</th><th>สถานะ</th></tr></thead>
+            <div className="table-wrap" style={{ overflowX: 'auto', marginTop: 14 }}> <table className="data-table stack-table" style={{ width: '100%' }}> <thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>แผนก</th><th>ตำแหน่ง</th><th>บทบาท</th><th>สถานะ</th></tr></thead>
                 <tbody>
                   {employeeDirectory.map((employee, index) => {
                     const department = departments.find((item) => String(item.id) === String(employee.department_id));
                     return <tr key={employee.id}>
-                      <td>{index + 1}</td>
-                      <td>{employee.full_name || `${employee.first_name || ''} ${employee.last_name || ''}`.trim()}</td>
-                      <td>{department?.name || '-'}</td>
-                      <td>{employee.position || '-'}</td>
-                      <td>{({ requester: 'ผู้ขอเบิก', approver: 'หัวหน้า/ผู้อนุมัติ', store_head: 'หัวหน้าคลัง', admin: 'ผู้ดูแลระบบ' }[employee.role] || 'ผู้ขอเบิก')}</td>
-                      <td>{employee.is_active ? 'ปฏิบัติงาน' : 'ไม่ปฏิบัติงาน'}</td>
+                      <td data-label="ลำดับ">{index + 1}</td>
+                      <td data-label="ชื่อ-นามสกุล">{employee.full_name || `${employee.first_name || ''} ${employee.last_name || ''}`.trim()}</td>
+                      <td data-label="แผนก">{department?.name || '-'}</td>
+                      <td data-label="ตำแหน่ง">{employee.position || '-'}</td>
+                      <td data-label="บทบาท">{({ requester: 'ผู้ขอเบิก', approver: 'หัวหน้า/ผู้อนุมัติ', store_head: 'หัวหน้าคลัง', admin: 'ผู้ดูแลระบบ' }[employee.role] || 'ผู้ขอเบิก')}</td>
+                      <td data-label="สถานะ">{employee.is_active ? 'ปฏิบัติงาน' : 'ไม่ปฏิบัติงาน'}</td>
                     </tr>;
                   })}
                   {!employeeDirectory.length && <tr><td colSpan="6" className="empty-state">ยังไม่มีรายชื่อพนักงานในทะเบียน</td></tr>}

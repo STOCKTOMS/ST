@@ -362,10 +362,7 @@ throw new Error(
             ))}
           </div>
           <div className="table-wrap table-wrap-sticky">
-            <table className="parts-table">
-              <thead>
-                <tr>
-                  <th>ชื่อแผนก</th>
+            <table className="parts-table stack-table"> <thead> <tr> <th>ชื่อแผนก</th>
                   <th>สถานะ</th>
                   <th>จัดการ</th>
                 </tr>
@@ -380,9 +377,7 @@ throw new Error(
                     departmentDeactivatingId === department.id;
 
                   return (
-                    <tr key={department.id}>
-                      <td>
-                        {editing ? (
+                    <tr key={department.id}> <td data-label="ชื่อแผนก"> {editing ? (
                           <input
                             className="search-input inline-edit-input"
                             aria-label="ชื่อแผนก"
@@ -407,11 +402,7 @@ throw new Error(
                         )}
                       </td>
 
-                      <td>
-                        {department.is_active
-                          ? 'เปิดใช้งาน'
-                          : 'ปิดใช้งาน'}
-                      </td>
+                      <td data-label="สถานะ"> {department.is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'} </td>
 
                       <td className="action-cell">
                         {editing ? (

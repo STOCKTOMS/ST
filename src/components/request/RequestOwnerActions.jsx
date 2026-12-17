@@ -239,10 +239,7 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
           </div>
 
           <div className="table-wrap">
-            <table className="parts-table">
-              <thead>
-                <tr>
-                  <th>วัสดุ</th>
+            <table className="parts-table stack-table"> <thead> <tr> <th>วัสดุ</th>
                   <th>จำนวนเบิก</th>
                   <th>หน่วย</th>
                   <th>หมายเหตุ</th>
@@ -252,11 +249,7 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id} style={{ opacity: row.keep ? 1 : 0.45 }}>
-                    <td style={{ minWidth: 180 }}>{row.label || '—'}</td>
-                    <td>
-                      <input
-                        type="text"
-                        inputMode="decimal"
+                    <td data-label="วัสดุ" style={{ minWidth: 180 }}>{row.label || '—'}</td> <td data-label="จำนวนเบิก"> <input type="text" inputMode="decimal"
                         style={{ ...input, width: 90, padding: 8 }}
                         value={row.quantity}
                         onChange={(e) => patchRow(row.id, { quantity: sanitizeQuantity(e.target.value) })}
@@ -264,11 +257,7 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
                         aria-label={`จำนวนเบิก ${row.label}`}
                       />
                     </td>
-                    <td>{row.unit || '—'}</td>
-                    <td>
-                      <input
-                        type="text"
-                        style={{ ...input, minWidth: 130, padding: 8 }}
+                    <td data-label="หน่วย">{row.unit || '—'}</td> <td data-label="หมายเหตุ"> <input type="text" style={{ ...input, minWidth: 130, padding: 8 }}
                         value={row.note}
                         onChange={(e) => patchRow(row.id, { note: e.target.value })}
                         disabled={busy || !row.keep}

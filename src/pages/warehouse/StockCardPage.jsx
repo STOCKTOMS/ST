@@ -952,7 +952,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
           <h4>ประวัติ</h4>
           <h4 style={{ fontSize: 14, margin: '10px 0 8px' }}>ความเคลื่อนไหวสต็อก (เก่าสุด → ใหม่สุด)</h4>
           <div className="table-wrap table-wrap-sticky">
-            <table className="parts-table sc-table">
+            <table className="parts-table sc-table stack-table">
               <thead>
                 <tr>
                   <th>วันที่เวลา</th>
@@ -970,13 +970,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 )}
                 {!loading && (
                   <tr className="sc-open">
-                    <td></td>
-                    <td style={{ textAlign: 'left' }}>ยอดยกมา</td>
-                    <td></td>
-                    <td className="num"></td>
-                    <td className="num"></td>
-                    <td className="num">
-                      {openingEdit ? (
+                    <td></td> <td data-label="รายการ" style={{ textAlign: 'left' }}>ยอดยกมา</td> <td></td> <td className="num"></td> <td className="num"></td> <td className="num" data-label="คงเหลือ"> {openingEdit ? (
                         <span className="sc-edit">
                           <input
                             type="number"
@@ -1020,9 +1014,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                 {!loading &&
                   view.rows.map((row) => (
                     <tr key={row.id || row.idempotency_key || `${row.created_at}-${row.reference_no}`} className={isReceiveRow(row) ? 'sc-recv' : undefined}>
-                      <td>{fmtDateTime(row.created_at)}</td>
-                      <td>
-                        {editId === row.id ? (
+                      <td data-label="วันที่เวลา">{fmtDateTime(row.created_at)}</td>
+                      <td data-label="รายการ"> {editId === row.id ? (
                           <span className="sc-edit">
                             <input
                               type="text"
@@ -1059,12 +1052,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                           </span>
                         )}
                       </td>
-                      <td>{refText(row)}</td>
-                      <td className="num sc-in">{row.count_row ? row.count_in ?? 'N/A' : row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
-                      <td className="num sc-out">{row.count_row ? row.count_out ?? 'N/A' : row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
-                      <td className="num sc-bal">{row.count_row && row.count_bal != null ? row.count_bal : fmtQty(row.balanceAfter)}</td>
-                      <td>
-                        {noteEditId === row.id ? (
+                      <td data-label="เลขที่อ้างอิง">{refText(row)}</td>
+                      <td className="num sc-in" data-label="รับเข้า">{row.count_row ? row.count_in ?? 'N/A' : row.qtyIn ? `+${fmtQty(row.qtyIn)}` : 'N/A'}</td>
+                      <td className="num sc-out" data-label="จ่ายออก">{row.count_row ? row.count_out ?? 'N/A' : row.qtyOut ? `-${fmtQty(row.qtyOut)}` : 'N/A'}</td>
+                      <td className="num sc-bal" data-label="คงเหลือ">{row.count_row && row.count_bal != null ? row.count_bal : fmtQty(row.balanceAfter)}</td>
+                      <td data-label="หมายเหตุ"> {noteEditId === row.id ? (
                           <span className="sc-edit">
                             <input
                               type="text"
@@ -1102,10 +1094,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   extraRows.map((row, idx) =>
                     extraForm?.id === row.id ? null : (
                       <tr key={row.id} className={hasQtyIn(row.qty_in) ? 'sc-extra sc-recv' : 'sc-extra'}>
-                        <td>{row.row_date ? fmtDate(row.row_date) : ''}</td>
-                        <td>
-                          <span className="sc-label">
-                            {row.list_label}
+                        <td data-label="วันที่เวลา">{row.row_date ? fmtDate(row.row_date) : ''}</td>
+                        <td data-label="รายการ"> <span className="sc-label"> {row.list_label}
                             <button type="button" className="sc-edit-btn" title="แก้ไขบรรทัดนี้" aria-label="แก้ไขบรรทัดนี้" onClick={() => openExtraForm(row)}>
                               <Icon name="edit" size={13} />
                             </button>
@@ -1114,11 +1104,11 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                             </button>
                           </span>
                         </td>
-                        <td>{row.reference_no || ''}</td>
-                        <td className="num sc-in">{row.qty_in ?? ''}</td>
-                        <td className="num sc-out">{row.qty_out ?? ''}</td>
-                        <td className="num sc-bal">{extraBalances[idx]}</td>
-                        <td>{row.note || ''}</td>
+                        <td data-label="เลขที่อ้างอิง">{row.reference_no || ''}</td>
+                        <td className="num sc-in" data-label="รับเข้า">{row.qty_in ?? ''}</td>
+                        <td className="num sc-out" data-label="จ่ายออก">{row.qty_out ?? ''}</td>
+                        <td className="num sc-bal" data-label="คงเหลือ">{extraBalances[idx]}</td>
+                        <td data-label="หมายเหตุ">{row.note || ''}</td>
                       </tr>
                     )
                   )}
