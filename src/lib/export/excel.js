@@ -33,7 +33,7 @@ export async function exportRowsToXlsx(baseName, sheetName, rows) {
   head.font = { bold: true };
   head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F0FA' } };
   ws.views = [{ state: 'frozen', ySplit: 1 }];
-  ws.columns.forEach((col) => {
+  (ws.columns || []).forEach((col) => { // ไม่มีแถวเลย → ws.columns เป็น null
     let max = 8;
     col.eachCell({ includeEmpty: false }, (c) => { max = Math.max(max, Math.min(String(c.value ?? '').length + 2, 48)); });
     col.width = max;
