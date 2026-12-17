@@ -33,7 +33,7 @@
 
 ## 4. โค้ดที่ยังไม่ถูกเรียกใช้
 ลบ `docs/archive/` (`ProductDetailPage`, `RequestCancellationPanel`, `WorkflowStatusPage`, `DashboardHero`, `RequestStatusDonut`) และ `docs/reference/` ออกแล้ว (7 ธ.ค. 2026) ถ้าต้องการกลับมาใช้ ให้ดึงจาก git history หรือ zip เดิม
-`PushToggle` และ `PhotoAttach` เชื่อมแล้ว (REV.19) แต่ปิดไว้เป็นค่าเริ่มต้น เปิดด้วย `VITE_VAPID_PUBLIC_KEY` / `VITE_PHOTO_ATTACH=1` และ REV.20 เชื่อมการแสดงรูปฝั่งอนุมัติ/คลังกับแนบรูปในใบคืนของแล้ว **การแนบรูปในใบคืนของเปล่าและฉบับร่างใบคืนของ ทำแล้ว (REV.39)** ด้วย migration `20270101_request_photos_blank_return.sql` (เพิ่ม `ref_type` = `blank_return`, `return_draft`) ต้องรัน migration นี้ก่อนเปิด `VITE_PHOTO_ATTACH=1` ในส่วนนี้ ยังเหลือการแนบรูปในฉบับร่างของ **ใบเบิก** (`MyDraftsPage`)
+`PushToggle` และ `PhotoAttach` เชื่อมแล้ว (REV.19) แต่ปิดไว้เป็นค่าเริ่มต้น เปิดด้วย `VITE_VAPID_PUBLIC_KEY` / `VITE_PHOTO_ATTACH=1` และ REV.20 เชื่อมการแสดงรูปฝั่งอนุมัติ/คลังกับแนบรูปในใบคืนของแล้ว **การแนบรูปในใบคืนของเปล่าและฉบับร่างใบคืนของ ทำแล้ว (REV.39)** ด้วย migration `20270101_request_photos_blank_return.sql` (เพิ่ม `ref_type` = `blank_return`, `return_draft`) ต้องรัน migration นี้ก่อนเปิด `VITE_PHOTO_ATTACH=1` ในส่วนนี้ ฉบับร่างของ **ใบเบิก** ผูกรูปได้อยู่แล้ว แต่ `MyDraftsPage` ยังไม่แสดงรูปในรายการ
 
 ## 5. งานปรับปรุงโครงสร้าง (ไม่เร่งด่วน)
 ยังไม่ได้ทำ เพราะเสี่ยงสูงถ้าไม่มี build/test จริงรองรับ:

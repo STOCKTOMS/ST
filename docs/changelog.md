@@ -1,9 +1,18 @@
+## 2026-12-17 (เพิ่ม 39) — เทสต์ตัวโหลดข้อมูลใบคืนของเปล่า (REV.40)
+- **`lib/stock/blankReturn.test.js` (ใหม่, 13 ตัว):** ไฟล์นี้ดึงใบคืนของเปล่าสำหรับหน้าอนุมัติ หน้าคลังตรวจรับ ตัวเลขแจ้งเตือนเมนู และประวัติ และไม่เคยมีเทสต์ ไม่แก้โค้ดในไฟล์
+  - ตรวจ: ตัวกรองสถานะ (`pending_approval` / `pending`) และลำดับเรียง, ใส่ชื่อผู้ขอและชื่อแผนก (ไม่พบแผนก → null), คิวรีโปรไฟล์ครั้งเดียวด้วยรายชื่อไม่ซ้ำ, ไม่คิวรีเมื่อไม่มีใบ, แปลงเป็นรูปเดียวกับใบคืนของปกติ (`_blank`, `return_request_no`, `request` null), `count` เป็น null → 0, คิวรีพลาด → รายการว่าง/0 (ยังไม่รัน migration), ประวัติเกิน 1,000 แถวไม่ตกหล่น
+- **ลองใส่บั๊กจงใจ 6 แบบ** (ตัวกรองสถานะ, `count ?? 0`, `responded_at`, ทิศทางเรียง, ฟิลด์ `request`, ขนาดหน้า) จับได้ครบ
+- **แก้เอกสาร REV.39:** ฉบับร่างใบเบิกผูกรูปได้อยู่แล้ว (ที่เขียนไว้ว่ายังไม่ผูกคือผิด) เหลือเพียง `MyDraftsPage` ที่ยังไม่แสดงรูปในรายการ
+- **ข้อสังเกต:** รันชุดเต็มครั้งหนึ่งมี 1 เทสต์ล้มโดยไม่ทราบชื่อ แล้วรันซ้ำ 3 รอบผ่านหมด ไม่สามารถทำซ้ำได้ น่าจะเป็นเทสต์หน้าจอที่ไวต่อเวลา ถ้าเจอใน CI ให้จดชื่อเทสต์
+- **ยังไม่ได้ทำ:** ไฟล์ใน `lib/` ที่ยังไม่มีเทสต์: `exportForms.js`, `activityLog.js`, `exportPdf.js`, `requestRefs.js`, `dashboardData.js`
+- ตรวจแล้ว: `npm run lint` + `npm test` (705) + `npm run build` ผ่าน
+
 ## 2026-12-17 (เพิ่ม 38) — แนบรูปในใบคืนของเปล่าและฉบับร่างใบคืนของ (REV.39)
 - **migration `20270101_request_photos_blank_return.sql` (ใหม่):** ขยาย check ของ `request_photos.ref_type` เป็น `stock_request`, `return_request`, `blank_return`, `return_draft` (หา constraint เดิมจากนิยาม ไม่ผูกกับชื่อ) เพิ่มนโยบาย update (เจ้าของย้ายรูปจาก `return_draft` → `return_request` ได้เท่านั้น) และ delete (เจ้าของลบรูปที่ยังเป็น `return_draft`) นโยบาย select/insert เดิมครอบคลุมชนิดใหม่แล้ว รันซ้ำได้ ต้องรัน `20261230_request_photos.sql` ก่อน
 - **ใบคืนของเปล่า:** `BlankReturnPage` มีช่องแนบรูป (เมื่อ `VITE_PHOTO_ATTACH=1`) ผูกด้วย `out_slip_id` จาก `create_blank_return` ถ้าผูกไม่สำเร็จใบคืนยังถูกส่งและแจ้งข้อความเดิม ฝั่งผู้อนุมัติ (`BlankReturnApprovalSection`) และฝั่งคลังตรวจรับ (`ReturnMaterialPage`) แสดงรูปด้วย `PhotoGallery`
 - **ฉบับร่างใบคืนของ:** `lib/stock/photoLinks.js` เพิ่ม `loadDraftPhotos`, `syncDraftPhotos` (ซิงก์ตามส่วนต่าง เพราะ `storage_path` ต้องไม่ซ้ำ), `moveDraftPhotosToReturn` หน้า `RequestReturnPage` ซิงก์รูปตอนบันทึกฉบับร่าง โหลดรูปตอนเปิดฉบับร่าง ย้ายรูปไปผูกใบคืนจริงตอนส่งฉบับร่าง และล้างรูปตอนลบฉบับร่าง `resolveReturnRefId` รับ `return_request_no` (รูปแบบผลของ `submit_return_draft`) ด้วย และล้างรูปในฟอร์มเมื่อสลับใบเบิก
 - **เทสต์ +13 (รวม 692):** `photoLinks.test.js` ซิงก์เฉพาะส่วนต่าง, ไม่แตะฉบับร่างอื่น, ล้างทั้งหมด, error ของ insert/delete/update, ไม่ลบไฟล์ใน storage เมื่อลบแถวพลาด
-- **ยังไม่ได้ทำ:** ยังไม่ได้ลองบนเบราว์เซอร์/Supabase จริง ไม่มีเทสต์เรนเดอร์ของ `BlankReturnPage` และ `RequestReturnPage` ต้องตรวจบน staging: (1) ชื่อ role ผู้อนุมัติแผนกใน policy select ตรงกับฐานจริง (2) `submit_return_draft` ส่ง `return_request_no` กลับมา (3) `save_return_draft` ส่ง id ฉบับร่างเป็นข้อความ (โค้ดเดิมสมมติไว้อยู่แล้ว) ฉบับร่างของ **ใบเบิก** (`MyDraftsPage`) ยังไม่ผูกรูป
+- **ยังไม่ได้ทำ:** ยังไม่ได้ลองบนเบราว์เซอร์/Supabase จริง ไม่มีเทสต์เรนเดอร์ของ `BlankReturnPage` และ `RequestReturnPage` ต้องตรวจบน staging: (1) ชื่อ role ผู้อนุมัติแผนกใน policy select ตรงกับฐานจริง (2) `submit_return_draft` ส่ง `return_request_no` กลับมา (3) `save_return_draft` ส่ง id ฉบับร่างเป็นข้อความ (โค้ดเดิมสมมติไว้อยู่แล้ว) ฉบับร่างของ **ใบเบิก** ผูกรูปได้อยู่แล้ว (ฉบับร่างคือแถวใน `stock_requests` และ `CreateStockRequestPage` ผูกรูปตอนบันทึกฉบับร่าง) แต่หน้า `MyDraftsPage` ยังไม่แสดงรูปในรายการ
 - ตรวจแล้ว: `npm run lint` + `npm test` (692) + `npm run build` ผ่าน
 
 ## 2026-12-17 (เพิ่ม 37) — เทสต์ตรรกะยอดคงเหลือของ Stock Card (REV.38)
