@@ -76,19 +76,35 @@ export async function moveDraftPhotosToReturn(client, draftId, returnRefId) {
   if (error) throw error;
 }
 
-// ---------- จำนวนรูปของฉบับร่างหลายใบ (หน้า "ฉบับร่างของฉัน") ----------
-// คิวรีครั้งเดียวต่อชนิดเอกสาร (ไม่คิวรีทีละใบ) คืน { [id เป็นข้อความ]: จำนวนรูป } เฉพาะใบที่มีรูป
-// คิวรีพลาด (เช่น ยังไม่ได้รัน migration) → คืนวัตถุว่าง ไม่ให้กระทบหน้าที่เรียก
-export async function countPhotosByRef(client, refType, ids) {
+// ---------- รูปย่อของฉบับร่างหลายใบ (หน้า "ฉบับร่างของฉัน") ----------
+// คิวรีครั้งเดียวต่อชนิดเอกสาร และขอ signed URL ครั้งเดียวสำหรับรูปที่จะแสดงทั้งหมด (ใบละไม่เกิน perRef รูป)
+// คืน { [id เป็นข้อความ]: { total, urls } } เฉพาะใบที่มีรูป
+// คิวรีพลาด (เช่น ยังไม่ได้รัน migration) → วัตถุว่าง ส่วนขอ signed URL พลาด → ยังคืน total แต่ urls ว่าง ไม่ throw
+export async function loadPhotoThumbs(client, refType, ids, perRef = 3) {
   const refIds = [...new Set((ids ?? []).filter((id) => id !== null && id !== undefined && id !== '').map(String))];
   if (!refIds.length) return {};
   const { data, error } = await client
     .from('request_photos')
-    .select('ref_id')
+    .select('ref_id, storage_path')
     .eq('ref_type', refType)
     .in('ref_id', refIds);
   if (error) return {};
-  const counts = {};
-  for (const row of data ?? []) counts[row.ref_id] = (counts[row.ref_id] || 0) + 1;
-  return counts;
+  const grouped = {};
+  for (const row of data ?? []) (grouped[row.ref_id] ||= []).push(row.storage_path);
+
+  const shown = Object.values(grouped).flatMap((paths) => paths.slice(0, perRef));
+  let urlByPath = {};
+  if (shown.length) {
+    try {
+      const { data: signed } = await client.storage.from(BUCKET).createSignedUrls(shown, 3600);
+      urlByPath = Object.fromEntries((signed ?? []).filter((s) => s?.signedUrl).map((s) => [s.path, s.signedUrl]));
+    } catch {
+      urlByPath = {};
+    }
+  }
+  const result = {};
+  for (const [refId, paths] of Object.entries(grouped)) {
+    result[refId] = { total: paths.length, urls: paths.slice(0, perRef).map((path) => urlByPath[path]).filter(Boolean) };
+  }
+  return result;
 }

@@ -3,7 +3,7 @@ import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle } from '../../components/request/RequestListStyle.jsx';
 import { clickable } from '../../lib/core/clickable.js';
 import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
-import { countPhotosByRef } from '../../lib/stock/photoLinks.js';
+import { loadPhotoThumbs } from '../../lib/stock/photoLinks.js';
 
 // ฉบับร่างที่ไม่ได้แก้ไขเกินจำนวนวันนี้จะถูกลบอัตโนมัติ (ต้องตรงกับค่าใน 4_draft_cleanup.sql)
 const STALE_DAYS = 60;
@@ -43,9 +43,19 @@ const cardStyle = {
   background: '#fff',
 };
 
-function PhotoCount({ count }) {
-  if (!count) return null;
-  return <small style={{ color: '#667487' }}>📷 แนบรูป {count.toLocaleString('th-TH')} รูป</small>;
+function PhotoCount({ info }) {
+  if (!info?.total) return null;
+  const more = info.total - info.urls.length;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      {info.urls.map((url) => (
+        <img key={url} src={url} alt="รูปแนบ" width={40} height={40} style={{ objectFit: 'cover', borderRadius: 8, border: '1px solid #dbe6f3' }} />
+      ))}
+      <small style={{ color: '#667487' }}>
+        📷 แนบรูป {info.total.toLocaleString('th-TH')} รูป{more > 0 && info.urls.length > 0 ? ` (แสดง ${info.urls.length})` : ''}
+      </small>
+    </div>
+  );
 }
 
 function ExpiryNote({ updatedAt }) {
@@ -114,11 +124,11 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
       }
       setReturnDrafts(loadedReturns);
 
-      // จำนวนรูปแนบ (เฉพาะเมื่อเปิดฟีเจอร์แนบรูป) พลาดแล้วแค่ไม่แสดงจำนวน
+      // รูปย่อ/จำนวนรูปแนบ (เฉพาะเมื่อเปิดฟีเจอร์แนบรูป) พลาดแล้วแค่ไม่แสดง
       if (PHOTO_ATTACH_ENABLED) {
         const [request, ret] = await Promise.all([
-          countPhotosByRef(supabase, 'stock_request', loadedRequests.map((d) => d.id)),
-          countPhotosByRef(supabase, 'return_draft', loadedReturns.map((d) => d.id)),
+          loadPhotoThumbs(supabase, 'stock_request', loadedRequests.map((d) => d.id)),
+          loadPhotoThumbs(supabase, 'return_draft', loadedReturns.map((d) => d.id)),
         ]);
         setPhotoCounts({ request, ret });
       }
@@ -230,7 +240,7 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
                 <small style={{ color: '#667487' }}>
                   {(draft.items ?? []).length} รายการ · แก้ล่าสุด {formatDate(draft.updated_at)}
                 </small>
-                <PhotoCount count={photoCounts.request[String(draft.id)]} />
+                <PhotoCount info={photoCounts.request[String(draft.id)]} />
                 <ExpiryNote updatedAt={draft.updated_at} />
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -269,7 +279,7 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
                   {(draft.items ?? []).length} รายการ · {draft.reason || 'ยังไม่ระบุเหตุผล'} · แก้ล่าสุด{' '}
                   {formatDate(draft.updated_at)}
                 </small>
-                <PhotoCount count={photoCounts.ret[String(draft.id)]} />
+                <PhotoCount info={photoCounts.ret[String(draft.id)]} />
                 <ExpiryNote updatedAt={draft.updated_at} />
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

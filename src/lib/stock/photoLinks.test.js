@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PHOTO_ATTACH_FAILED_NOTE,
-  countPhotosByRef,
+  loadPhotoThumbs,
   loadDraftPhotos,
   moveDraftPhotosToReturn,
   resolveReturnRefId,
@@ -211,38 +211,77 @@ describe('moveDraftPhotosToReturn', () => {
   });
 });
 
-describe('countPhotosByRef', () => {
-  function countClient(result) {
+describe('loadPhotoThumbs', () => {
+  function thumbClient(result, { signed, signError } = {}) {
     const calls = [];
     const builder = {
       select(cols) { calls.push(['select', cols]); return builder; },
       eq(col, value) { calls.push(['eq', col, value]); return builder; },
       in(col, values) { calls.push(['in', col, values]); return Promise.resolve(result); },
     };
-    return { calls, from(table) { calls.push(['from', table]); return builder; } };
+    return {
+      calls,
+      from(table) { calls.push(['from', table]); return builder; },
+      storage: {
+        from(bucket) {
+          calls.push(['bucket', bucket]);
+          return {
+            createSignedUrls: async (paths, ttl) => {
+              calls.push(['sign', paths, ttl]);
+              if (signError) throw signError;
+              return { data: signed ?? paths.map((path) => ({ path, signedUrl: `https://u/${path}` })), error: null };
+            },
+          };
+        },
+      },
+    };
   }
+  const rows = (...pairs) => ({ data: pairs.map(([ref_id, storage_path]) => ({ ref_id, storage_path })), error: null });
 
-  it('นับรูปต่อ id ด้วยคิวรีเดียว และ id ซ้ำ/ว่างไม่ถูกส่งไป', async () => {
-    const client = countClient({ data: [{ ref_id: '1' }, { ref_id: '1' }, { ref_id: '2' }], error: null });
-    await expect(countPhotosByRef(client, 'stock_request', [1, 2, 2, null, ''])).resolves.toEqual({ 1: 2, 2: 1 });
+  it('รวมจำนวนต่อ id และขอ signed URL ครั้งเดียว id ซ้ำ/ว่างไม่ถูกส่งไป', async () => {
+    const client = thumbClient(rows(['1', 'a'], ['1', 'b'], ['2', 'c']));
+    await expect(loadPhotoThumbs(client, 'stock_request', [1, 2, 2, null, ''])).resolves.toEqual({
+      1: { total: 2, urls: ['https://u/a', 'https://u/b'] },
+      2: { total: 1, urls: ['https://u/c'] },
+    });
     expect(client.calls).toContainEqual(['eq', 'ref_type', 'stock_request']);
     expect(client.calls).toContainEqual(['in', 'ref_id', ['1', '2']]);
+    expect(client.calls.filter((c) => c[0] === 'sign')).toHaveLength(1);
+    expect(client.calls).toContainEqual(['bucket', 'request-photos']);
+  });
+
+  it('แสดงไม่เกิน perRef รูปต่อใบ แต่ total นับทั้งหมด และขอ URL เฉพาะรูปที่แสดง', async () => {
+    const client = thumbClient(rows(['1', 'a'], ['1', 'b'], ['1', 'c'], ['1', 'd']));
+    const out = await loadPhotoThumbs(client, 'stock_request', [1], 2);
+    expect(out[1]).toEqual({ total: 4, urls: ['https://u/a', 'https://u/b'] });
+    expect(client.calls.find((c) => c[0] === 'sign')[1]).toEqual(['a', 'b']);
   });
 
   it('ไม่มี id → ไม่คิวรี', async () => {
-    const client = countClient({ data: [], error: null });
-    await expect(countPhotosByRef(client, 'return_draft', [])).resolves.toEqual({});
-    await expect(countPhotosByRef(client, 'return_draft', undefined)).resolves.toEqual({});
+    const client = thumbClient(rows());
+    await expect(loadPhotoThumbs(client, 'return_draft', [])).resolves.toEqual({});
+    await expect(loadPhotoThumbs(client, 'return_draft', undefined)).resolves.toEqual({});
     expect(client.calls).toEqual([]);
   });
 
-  it('คิวรีพลาด (ยังไม่รัน migration) → วัตถุว่าง ไม่ throw', async () => {
-    const client = countClient({ data: null, error: new Error('relation does not exist') });
-    await expect(countPhotosByRef(client, 'stock_request', [1])).resolves.toEqual({});
+  it('คิวรีพลาด (ยังไม่รัน migration) → วัตถุว่าง ไม่ throw ไม่ขอ signed URL', async () => {
+    const client = thumbClient({ data: null, error: new Error('relation does not exist') });
+    await expect(loadPhotoThumbs(client, 'stock_request', [1])).resolves.toEqual({});
+    expect(client.calls.some((c) => c[0] === 'sign')).toBe(false);
   });
 
   it('data เป็น null โดยไม่มี error → วัตถุว่าง', async () => {
-    const client = countClient({ data: null, error: null });
-    await expect(countPhotosByRef(client, 'stock_request', [1])).resolves.toEqual({});
+    const client = thumbClient({ data: null, error: null });
+    await expect(loadPhotoThumbs(client, 'stock_request', [1])).resolves.toEqual({});
+  });
+
+  it('ขอ signed URL พลาด → ยังคืน total แต่ไม่มีรูปย่อ ไม่ throw', async () => {
+    const client = thumbClient(rows(['1', 'a']), { signError: new Error('storage down') });
+    await expect(loadPhotoThumbs(client, 'stock_request', [1])).resolves.toEqual({ 1: { total: 1, urls: [] } });
+  });
+
+  it('signed URL บางรูปไม่ได้ → ข้ามรูปนั้น', async () => {
+    const client = thumbClient(rows(['1', 'a'], ['1', 'b']), { signed: [{ path: 'a', signedUrl: 'https://u/a' }, { path: 'b', signedUrl: null }] });
+    await expect(loadPhotoThumbs(client, 'stock_request', [1])).resolves.toEqual({ 1: { total: 2, urls: ['https://u/a'] } });
   });
 });
