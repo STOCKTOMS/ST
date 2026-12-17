@@ -8,7 +8,16 @@ import { supabase } from '../../lib/core/supabase.js';
 export default function BatchApproveBar({ selectedIds, hasSignature, onDone, onClear }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  if (!selectedIds.length) return null;
+  // หลังทำรายการเสร็จ รายการที่เลือกถูกล้าง จึงต้องแสดงผลลัพธ์ต่อแม้ไม่มีใบที่เลือกแล้ว
+  if (!selectedIds.length) {
+    if (!msg) return null;
+    return (
+      <p className="message" role="status">
+        {msg}{' '}
+        <button type="button" className="text-action" onClick={() => setMsg('')}>ปิด</button>
+      </p>
+    );
+  }
 
   async function run(action) {
     if (action === 'approved' && !hasSignature) { setMsg('กรุณาเพิ่มลายเซ็นก่อนอนุมัติ'); return; }

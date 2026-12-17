@@ -207,6 +207,16 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
     );
   });
 
+  // นับเฉพาะใบที่ยังอยู่ในรายการ (ใบที่อนุมัติไปแล้วต้องไม่ค้างในที่เลือก)
+  const activeSelectedIds = selectedIds.filter((id) => requests.some((row) => row.id === id));
+  const hiddenSelected = activeSelectedIds.filter((id) => !filteredRequests.some((row) => row.id === id)).length;
+  const allShownSelected = filteredRequests.length > 0 && filteredRequests.every((row) => selectedIds.includes(row.id));
+  const toggleAllShown = () => {
+    const shown = filteredRequests.map((row) => row.id);
+    setSelectedIds((cur) => (allShownSelected ? cur.filter((id) => !shown.includes(id)) : [...new Set([...cur, ...shown])]));
+  };
+  const waitingDays = (row) => Math.max(0, Math.floor((now - new Date(row.submitted_at || row.created_at).getTime()) / 86400000));
+
   const messages = (
     <>
       {pageError && <p className="error-message" role="alert">{pageError}</p>}
@@ -267,6 +277,10 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
     const isSubmitting = submittingId === request.id;
     const chip = STATUS_COLORS[request.status] || ['#f1f5f9', '#475569'];
 
+    const position = filteredRequests.findIndex((row) => row.id === request.id);
+    const previous = position > 0 ? filteredRequests[position - 1] : null;
+    const next = position >= 0 ? filteredRequests[position + 1] : null;
+
     return (
       <section
         className="parts-panel stock-request-history"
@@ -314,6 +328,14 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
             </div>
           </div>
         </div>
+
+        {position >= 0 && filteredRequests.length > 1 && (
+          <nav aria-label="เลื่อนดูใบเบิก" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="refresh-button" onClick={() => toggleDetails(previous.id)} disabled={!previous || Boolean(submittingId)}>ใบก่อนหน้า</button>
+            <span>{position + 1} จาก {filteredRequests.length}</span>
+            <button type="button" className="refresh-button" onClick={() => toggleDetails(next.id)} disabled={!next || Boolean(submittingId)}>ใบถัดไป</button>
+          </nav>
+        )}
 
         {messages}
 
@@ -412,6 +434,9 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
 
       <div className="list-tools">
         <button type="button" className="chip" aria-pressed={overdueOnly} onClick={() => setOverdueOnly((v) => !v)}>ค้างเกิน 3 วัน {overdueCount}</button>
+        {filteredRequests.length > 0 && (
+          <button type="button" className="chip" aria-pressed={allShownSelected} onClick={toggleAllShown}>เลือกทั้งหมดที่แสดง</button>
+        )}
       </div>
 
       {messages}
@@ -475,6 +500,11 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
                         <span className="request-list-status-dot" />
                         {STATUS_LABELS[request.status] || request.status}
                       </span>
+                      {waitingDays(request) > 0 && (
+                        <span className="request-list-status" style={isOverdue(request) ? { color: '#9b1c1c', background: '#fdecec' } : { color: '#475569', background: '#f1f5f9' }}>
+                          รอมา {waitingDays(request)} วัน
+                        </span>
+                      )}
                       {request.special && (
                         <span className="request-list-status" style={{ color: '#92400e', background: '#fffbeb' }}>
                           อนุมัติกรณีพิเศษ
@@ -504,8 +534,11 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
           })}
         </div>
       )}
+      {hiddenSelected > 0 && (
+        <p className="error-message" role="alert">มี {hiddenSelected} ใบที่เลือกไว้แต่ถูกตัวกรองซ่อนอยู่ การอนุมัติหลายใบจะรวมใบเหล่านั้นด้วย</p>
+      )}
       <BatchApproveBar
-        selectedIds={selectedIds}
+        selectedIds={activeSelectedIds}
         hasSignature={Boolean(mySignature)}
         onDone={loadRequests}
         onClear={() => setSelectedIds([])}
