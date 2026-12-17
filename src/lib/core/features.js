@@ -3,7 +3,8 @@
 export const isAiDraftEnabled = (env = import.meta.env) => String(env?.VITE_AI_DRAFT ?? '').trim() === '1';
 export const AI_DRAFT_ENABLED = isAiDraftEnabled();
 
-// VITE_PHOTO_ATTACH=1 → แสดงปุ่ม "ถ่าย/แนบรูป" ในหน้าสร้างใบเบิก (ต้องรัน migration 20261230_request_photos.sql ก่อน)
+// VITE_PHOTO_ATTACH=1 → แสดงปุ่ม "ถ่าย/แนบรูป" ในหน้าสร้างใบเบิก ใบคืนของ ใบคืนของเปล่า และฉบับร่างใบคืนของ
+// (ต้องรัน migration 20261230_request_photos.sql และ 20270101_request_photos_blank_return.sql ก่อน)
 export const isPhotoAttachEnabled = (env = import.meta.env) => String(env?.VITE_PHOTO_ATTACH ?? '').trim() === '1';
 export const PHOTO_ATTACH_ENABLED = isPhotoAttachEnabled();
 

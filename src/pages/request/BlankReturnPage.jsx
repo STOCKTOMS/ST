@@ -4,6 +4,9 @@ import { loadAllActiveParts } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 import Icon from '../../components/common/Icon.jsx';
+import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
+import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 
 // ใบคืนของเปล่า: คืนของโดยไม่อ้างอิงใบเบิก (เลือกสินค้าเอง เหมือนหน้าสร้างใบเบิก)
 // ขั้นตอน: ส่งให้ผู้อนุมัติของแผนก -> อนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ -> สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น
@@ -65,6 +68,7 @@ export default function BlankReturnPage() {
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
+  const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบคืนของเปล่า
   const submittingRef = useRef(false);
 
   useEffect(() => {
@@ -168,6 +172,20 @@ export default function BlankReturnPage() {
     setSelectedPart(null);
     setPartSearch('');
     setQuantityText('');
+    setPhotos([]);
+  }
+
+  // ผูกรูปกับใบคืนของเปล่าที่สร้างแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบคืนล้มเหลว แต่แจ้งผู้ใช้
+  async function attachPhotos(slipId) {
+    if (!PHOTO_ATTACH_ENABLED || photos.length === 0) return '';
+    try {
+      if (!slipId) throw new Error('ไม่พบรหัสใบคืนของเปล่าสำหรับผูกรูป');
+      await savePhotoLinks('blank_return', slipId, photos);
+      return '';
+    } catch (error) {
+      console.error('Save blank return photos error:', error);
+      return PHOTO_ATTACH_FAILED_NOTE;
+    }
   }
 
   async function submit(event) {
@@ -206,7 +224,8 @@ export default function BlankReturnPage() {
       });
       if (error) throw error;
       const result = Array.isArray(data) ? data[0] : data;
-      setPageMessage(`ส่งใบคืนของเปล่า เลขที่ ${result?.out_slip_no || '—'} ให้ผู้อนุมัติพิจารณาแล้ว — เมื่ออนุมัติจะส่งต่อให้คลังตรวจรับ และสต็อกจะเพิ่มเมื่อคลังรับคืน`);
+      const photoNote = await attachPhotos(result?.out_slip_id);
+      setPageMessage(`ส่งใบคืนของเปล่า เลขที่ ${result?.out_slip_no || '—'} ให้ผู้อนุมัติพิจารณาแล้ว — เมื่ออนุมัติจะส่งต่อให้คลังตรวจรับ และสต็อกจะเพิ่มเมื่อคลังรับคืน${photoNote}`);
       resetForm();
     } catch (error) {
       console.error('Create blank return error:', error);
@@ -383,6 +402,13 @@ export default function BlankReturnPage() {
             )}
           </div>
 
+          {PHOTO_ATTACH_ENABLED && (
+            <div style={{ display: 'grid', gap: 6 }}>
+              <strong>แนบรูปวัสดุที่คืน (ไม่บังคับ)</strong>
+              <PhotoAttach value={photos} onChange={setPhotos} disabled={submitting} />
+            </div>
+          )}
+
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button className="btn btn-primary" type="submit" disabled={submitting || items.length === 0}>
               {submitting ? 'กำลังส่งใบคืนของ...' : 'ส่งใบคืนของให้ผู้อนุมัติ'}
@@ -391,7 +417,7 @@ export default function BlankReturnPage() {
               type="button"
               className="refresh-button"
               onClick={resetForm}
-              disabled={submitting || (items.length === 0 && !reason && !jobName && !jobNo && !customerName)}
+              disabled={submitting || (items.length === 0 && !reason && !jobName && !jobNo && !customerName && photos.length === 0)}
             >
               ล้างแบบฟอร์ม
             </button>

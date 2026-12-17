@@ -2,6 +2,8 @@ import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
+import { PhotoGallery } from '../../components/request/PhotoAttach.jsx';
+import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 import { BLANK_RETURN_STATUS, loadPendingBlankReturnApprovals } from '../../lib/stock/blankReturn.js';
 
 const numberText = (v) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
@@ -144,6 +146,7 @@ export default function BlankReturnApprovalSection({ search = '', refreshKey = 0
                     </tbody>
                   </table>
                 </div>
+                {PHOTO_ATTACH_ENABLED && <PhotoGallery refType="blank_return" refId={row.id} />}
                 <input
                   className="request-list-input"
                   value={comments[row.id] || ''}

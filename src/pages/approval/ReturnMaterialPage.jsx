@@ -573,8 +573,8 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
 
         {messages}
 
-        {PHOTO_ATTACH_ENABLED && !header._blank && (
-          <div style={{ margin: '8px 0' }}><PhotoGallery refType="return_request" refId={header.id} /></div>
+        {PHOTO_ATTACH_ENABLED && (
+          <div style={{ margin: '8px 0' }}><PhotoGallery refType={header._blank ? 'blank_return' : 'return_request'} refId={header.id} /></div>
         )}
 
         <div style={{ minWidth: 0 }}>

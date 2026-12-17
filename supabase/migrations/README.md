@@ -15,3 +15,5 @@
 **เพิ่ม 15 ธ.ค. 2026:** `20261228_performance_indexes.sql` (ดัชนีเร่งคิวรีของ `stock_balances`, `stock_transactions`, `stock_requests`, `stock_return_requests`, `parts`, `user_notifications`) ไม่บังคับ ไม่เปลี่ยนข้อมูลหรือพฤติกรรมของระบบ — สคริปต์ตรวจก่อนว่าตารางและคอลัมน์มีอยู่จริงจึงสร้าง ถ้าไม่มีจะข้ามพร้อมข้อความ NOTICE และใช้ `create index if not exists` จึงรันซ้ำได้ ดูใน Supabase > Advisors > Performance ก่อนว่ามีดัชนีเหล่านี้อยู่แล้วหรือไม่ และรันนอกเวลาทำงานถ้าตารางใหญ่
 
 **เพิ่ม 17 ธ.ค. 2026:** `20261231_copy_directory_signatures.sql` (คัดลอกลายเซ็นในทะเบียนพนักงานไปบัญชีที่จับคู่ด้วย `employee_code` แล้ว ไม่ทับของเดิม รันซ้ำได้ ต้องมีตาราง `employee_directory_signatures` จาก `20261111c` ก่อน)
+
+- `20270101_request_photos_blank_return.sql` — แนบรูปในใบคืนของเปล่า/ฉบับร่างใบคืนของ (ต้องรัน `20261230_request_photos.sql` ก่อน รันซ้ำได้)

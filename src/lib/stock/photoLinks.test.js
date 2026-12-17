@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PHOTO_ATTACH_FAILED_NOTE, resolveReturnRefId } from './photoLinks.js';
+import {
+  PHOTO_ATTACH_FAILED_NOTE,
+  loadDraftPhotos,
+  moveDraftPhotosToReturn,
+  resolveReturnRefId,
+  syncDraftPhotos,
+} from './photoLinks.js';
 
 function fakeClient({ found = null, error = null } = {}) {
   const calls = [];
@@ -80,5 +86,126 @@ describe('resolveReturnRefId', () => {
 describe('PHOTO_ATTACH_FAILED_NOTE', () => {
   it('ขึ้นต้นด้วยช่องว่างเพื่อต่อท้ายข้อความสำเร็จได้', () => {
     expect(PHOTO_ATTACH_FAILED_NOTE.startsWith(' (')).toBe(true);
+  });
+});
+
+// ตาราง request_photos จำลองในหน่วยความจำ รองรับ select/insert/update/delete ตามที่ helper เรียก
+function photoClient(initial = [], { failOn = null } = {}) {
+  const rows = initial.map((r) => ({ ...r }));
+  const removed = [];
+  const match = (filters) => rows.filter((r) => filters.every(([k, op, v]) => (op === 'in' ? v.includes(r[k]) : r[k] === v)));
+  function builder(action, payload) {
+    const filters = [];
+    const b = {
+      eq: (k, v) => { filters.push([k, 'eq', v]); return b; },
+      in: (k, v) => { filters.push([k, 'in', v]); return b; },
+      select: () => b,
+      then: (resolve, reject) => {
+        if (failOn === action) return Promise.resolve({ data: null, error: new Error(`${action} failed`) }).then(resolve, reject);
+        if (action === 'select') return Promise.resolve({ data: match(filters).map((r) => ({ ...r })), error: null }).then(resolve, reject);
+        if (action === 'insert') { rows.push(...payload.map((r) => ({ ...r }))); return Promise.resolve({ error: null }).then(resolve, reject); }
+        if (action === 'update') { match(filters).forEach((r) => Object.assign(r, payload)); return Promise.resolve({ error: null }).then(resolve, reject); }
+        if (action === 'delete') { match(filters).forEach((r) => rows.splice(rows.indexOf(r), 1)); return Promise.resolve({ error: null }).then(resolve, reject); }
+        return Promise.resolve({ error: null }).then(resolve, reject);
+      },
+    };
+    return b;
+  }
+  return {
+    rows,
+    removed,
+    from: () => ({
+      select: () => builder('select'),
+      insert: (payload) => builder('insert', payload),
+      update: (payload) => builder('update', payload),
+      delete: () => builder('delete'),
+    }),
+    storage: { from: () => ({ remove: async (paths) => { removed.push(...paths); return { error: null }; } }) },
+  };
+}
+
+const draftRow = (path, id = 'd1') => ({ ref_type: 'return_draft', ref_id: id, storage_path: path });
+
+describe('resolveReturnRefId (ใบคืนจากฉบับร่าง)', () => {
+  it('ผลของ submit_return_draft มี return_request_no อย่างเดียว → ค้นจากเลขที่นั้น', async () => {
+    const client = fakeClient({ found: { id: 77 } });
+    await expect(resolveReturnRefId(client, { return_request_no: 'RT-9' })).resolves.toBe(77);
+    expect(client.calls[0]).toMatchObject({ table: 'stock_return_requests', col: 'return_request_no', value: 'RT-9' });
+  });
+});
+
+describe('loadDraftPhotos', () => {
+  it('ไม่มี id ฉบับร่าง → [] โดยไม่คิวรี', async () => {
+    const client = photoClient();
+    await expect(loadDraftPhotos(client, '')).resolves.toEqual([]);
+  });
+
+  it('คืนเฉพาะรูปของฉบับร่างนั้นเป็น [{ path }]', async () => {
+    const client = photoClient([draftRow('u/a.jpg'), draftRow('u/b.jpg', 'd2'), { ref_type: 'return_request', ref_id: 'd1', storage_path: 'u/c.jpg' }]);
+    await expect(loadDraftPhotos(client, 'd1')).resolves.toEqual([{ path: 'u/a.jpg' }]);
+  });
+
+  it('คิวรีพลาด → throw', async () => {
+    await expect(loadDraftPhotos(photoClient([], { failOn: 'select' }), 'd1')).rejects.toThrow('select failed');
+  });
+});
+
+describe('syncDraftPhotos', () => {
+  it('เพิ่มเฉพาะรูปใหม่ ไม่ insert ซ้ำรูปที่ผูกอยู่แล้ว (storage_path ต้องไม่ซ้ำ)', async () => {
+    const client = photoClient([draftRow('u/a.jpg')]);
+    await syncDraftPhotos(client, 'd1', [{ path: 'u/a.jpg' }, { path: 'u/b.jpg' }]);
+    expect(client.rows.map((r) => r.storage_path).sort()).toEqual(['u/a.jpg', 'u/b.jpg']);
+    expect(client.rows.find((r) => r.storage_path === 'u/b.jpg')).toMatchObject({ ref_type: 'return_draft', ref_id: 'd1' });
+    expect(client.removed).toEqual([]);
+  });
+
+  it('ลบแถวและไฟล์ของรูปที่ผู้ใช้เอาออก แต่ไม่แตะฉบับร่างอื่น', async () => {
+    const client = photoClient([draftRow('u/a.jpg'), draftRow('u/b.jpg'), draftRow('u/x.jpg', 'd2')]);
+    await syncDraftPhotos(client, 'd1', [{ path: 'u/a.jpg' }]);
+    expect(client.rows.map((r) => r.storage_path).sort()).toEqual(['u/a.jpg', 'u/x.jpg']);
+    expect(client.removed).toEqual(['u/b.jpg']);
+  });
+
+  it('ส่งรายการว่าง = ล้างรูปทั้งหมดของฉบับร่าง', async () => {
+    const client = photoClient([draftRow('u/a.jpg'), draftRow('u/b.jpg')]);
+    await syncDraftPhotos(client, 'd1', []);
+    expect(client.rows).toEqual([]);
+    expect(client.removed.sort()).toEqual(['u/a.jpg', 'u/b.jpg']);
+  });
+
+  it('ไม่มี id ฉบับร่าง → ไม่ทำอะไร', async () => {
+    const client = photoClient([draftRow('u/a.jpg')]);
+    await syncDraftPhotos(client, '', []);
+    expect(client.rows).toHaveLength(1);
+  });
+
+  it('insert พลาด → throw (ผู้เรียกแจ้งผู้ใช้)', async () => {
+    await expect(syncDraftPhotos(photoClient([], { failOn: 'insert' }), 'd1', [{ path: 'u/a.jpg' }])).rejects.toThrow('insert failed');
+  });
+
+  it('delete พลาด → throw และไม่ลบไฟล์ใน storage', async () => {
+    const client = photoClient([draftRow('u/a.jpg')], { failOn: 'delete' });
+    await expect(syncDraftPhotos(client, 'd1', [])).rejects.toThrow('delete failed');
+    expect(client.removed).toEqual([]);
+  });
+});
+
+describe('moveDraftPhotosToReturn', () => {
+  it('เปลี่ยน ref_type/ref_id ของรูปฉบับร่างเป็นใบคืนจริง โดยไม่แตะฉบับร่างอื่น', async () => {
+    const client = photoClient([draftRow('u/a.jpg'), draftRow('u/x.jpg', 'd2')]);
+    await moveDraftPhotosToReturn(client, 'd1', 55);
+    expect(client.rows.find((r) => r.storage_path === 'u/a.jpg')).toMatchObject({ ref_type: 'return_request', ref_id: '55' });
+    expect(client.rows.find((r) => r.storage_path === 'u/x.jpg')).toMatchObject({ ref_type: 'return_draft', ref_id: 'd2' });
+  });
+
+  it('ไม่มี id ฉบับร่างหรือไม่มี id ใบคืน → ไม่ทำอะไร', async () => {
+    const client = photoClient([draftRow('u/a.jpg')]);
+    await moveDraftPhotosToReturn(client, 'd1', null);
+    await moveDraftPhotosToReturn(client, '', 5);
+    expect(client.rows[0].ref_type).toBe('return_draft');
+  });
+
+  it('update พลาด → throw', async () => {
+    await expect(moveDraftPhotosToReturn(photoClient([draftRow('u/a.jpg')], { failOn: 'update' }), 'd1', 5)).rejects.toThrow('update failed');
   });
 });

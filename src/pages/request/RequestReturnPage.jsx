@@ -4,7 +4,7 @@ import { RequestListStyle, RequestDetailStyle } from '../../components/request/R
 import { clickable } from '../../lib/core/clickable.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
-import { PHOTO_ATTACH_FAILED_NOTE, resolveReturnRefId } from '../../lib/stock/photoLinks.js';
+import { PHOTO_ATTACH_FAILED_NOTE, loadDraftPhotos, moveDraftPhotosToReturn, resolveReturnRefId, syncDraftPhotos } from '../../lib/stock/photoLinks.js';
 
 // ใบเบิกที่คืนของได้ = จ่ายวัสดุแล้ว (ครบหรือบางส่วน) และยังคืนไม่ครบ
 const RETURNABLE_STATUSES = ['partially_issued', 'issued', 'partially_returned'];
@@ -331,6 +331,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
     setPageMessage('');
     setDraftId('');
     setDrafts([]);
+    setPhotos([]);
     if (requestId) {
       loadItems(requestId);
       loadDrafts(requestId);
@@ -375,8 +376,18 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
         p_items: items,
       });
       if (error) throw error;
-      setDraftId(typeof data === 'string' ? data : '');
-      setPageMessage('บันทึกฉบับร่างใบคืนของแล้ว (ยังไม่เพิ่มสต็อก — กด "ส่งคืนของ" ในรายการฉบับร่างเมื่อพร้อม)');
+      const savedId = typeof data === 'string' ? data : '';
+      setDraftId(savedId);
+      let photoNote = '';
+      if (PHOTO_ATTACH_ENABLED && savedId && (photos.length > 0 || draftId)) {
+        try {
+          await syncDraftPhotos(supabase, savedId, photos);
+        } catch (photoError) {
+          console.error('Sync draft photos error:', photoError);
+          photoNote = PHOTO_ATTACH_FAILED_NOTE;
+        }
+      }
+      setPageMessage(`บันทึกฉบับร่างใบคืนของแล้ว (ยังไม่เพิ่มสต็อก — กด "ส่งคืนของ" ในรายการฉบับร่างเมื่อพร้อม)${photoNote}`);
       await loadDrafts(selectedRequest.id);
     } catch (error) {
       console.error('Save return draft error:', error);
@@ -394,6 +405,12 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
     setQuantities(
       Object.fromEntries((draft.items ?? []).map((item) => [item.request_item_id, String(Number(item.quantity))]))
     );
+    setPhotos([]);
+    if (PHOTO_ATTACH_ENABLED) {
+      loadDraftPhotos(supabase, draft.id)
+        .then(setPhotos)
+        .catch((photoError) => console.warn('Load draft photos failed:', photoError));
+    }
   }
 
   async function removeDraft(draft) {
@@ -404,10 +421,15 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
     try {
       const { error } = await supabase.rpc('delete_return_draft', { p_draft_id: draft.id });
       if (error) throw error;
+      if (PHOTO_ATTACH_ENABLED) {
+        // เก็บกวาดรูปของฉบับร่างที่ลบ (ไม่บังคับสำเร็จ: ถ้าพลาดจะเหลือรูปค้างโดยไม่กระทบการใช้งาน)
+        await syncDraftPhotos(supabase, draft.id, []).catch((photoError) => console.warn('Cleanup draft photos failed:', photoError));
+      }
       if (draftId === draft.id) {
         setDraftId('');
         setReason('');
         setQuantities({});
+        setPhotos([]);
       }
       setPageMessage(`ลบฉบับร่าง ${draft.draft_no} แล้ว`);
       await loadDrafts(selectedRequest.id);
@@ -463,13 +485,26 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       const { data, error } = await supabase.rpc('submit_return_draft', { p_draft_id: draft.id });
       if (error) throw error;
       const result = Array.isArray(data) ? data[0] : data;
+      let photoNote = '';
+      if (PHOTO_ATTACH_ENABLED) {
+        try {
+          // ถ้าฉบับร่างเปิดอยู่ในฟอร์ม ให้ซิงก์รูปล่าสุดก่อนย้าย (รูปที่เพิ่งแนบแต่ยังไม่ได้กดบันทึกฉบับร่าง)
+          if (draftId === draft.id) await syncDraftPhotos(supabase, draft.id, photos);
+          const refId = await resolveReturnRefId(supabase, result);
+          await moveDraftPhotosToReturn(supabase, draft.id, refId);
+        } catch (photoError) {
+          console.error('Move draft photos error:', photoError);
+          photoNote = PHOTO_ATTACH_FAILED_NOTE;
+        }
+      }
       setPageMessage(
-        `ส่งใบคืนของ เลขที่ ${result?.return_request_no || '—'} เพื่อขออนุมัติแล้ว — สต็อกจะเพิ่มเมื่อผู้อนุมัติอนุมัติและคลังตรวจรับ`
+        `ส่งใบคืนของ เลขที่ ${result?.return_request_no || '—'} เพื่อขออนุมัติแล้ว — สต็อกจะเพิ่มเมื่อผู้อนุมัติอนุมัติและคลังตรวจรับ${photoNote}`
       );
       if (draftId === draft.id) {
         setDraftId('');
         setReason('');
         setQuantities({});
+        setPhotos([]);
       }
       await Promise.all([loadItems(selectedRequest.id), loadDrafts(selectedRequest.id)]);
     } catch (error) {
