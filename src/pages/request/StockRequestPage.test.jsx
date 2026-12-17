@@ -119,6 +119,43 @@ describe('StockRequestPage (ประวัติใบเบิก/ใบคื
     expect(screen.getByText('BL-001')).toBeTruthy();
   });
 
+  it('แท็บใบคืนของ: ปุ่มขั้นและตัวกรองสถานะใช้ชุดของใบคืนของ และกรองได้', async () => {
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: /ประวัติใบคืนของ/ }));
+    expect(await screen.findByText('RET-001')).toBeTruthy();
+    const stage = (label) => screen.getByText(label, { selector: 'span' }).closest('button');
+    expect(within(stage('รอคลังรับ')).getByText('1')).toBeTruthy();
+    expect(within(stage('รับคืนสมบูรณ์')).getByText('1')).toBeTruthy();
+    expect(within(stage('ทั้งหมด')).getByText('2')).toBeTruthy();
+
+    // กดขั้น "รอคลังรับ" เหลือ RET-001 และปุ่มถูกทำเครื่องหมาย กดซ้ำคืนครบ
+    fireEvent.click(stage('รอคลังรับ'));
+    await waitFor(() => expect(screen.queryByText('RET-002')).toBeNull());
+    expect(screen.getByText('RET-001')).toBeTruthy();
+    expect(stage('รอคลังรับ').className).toContain('on');
+    fireEvent.click(stage('รอคลังรับ'));
+    expect(await screen.findByText('RET-002')).toBeTruthy();
+
+    // ตัวกรองสถานะใช้ป้ายของใบคืนของ ไม่ใช่ของใบเบิก
+    const select = screen.getByLabelText('กรองตามสถานะ');
+    const options = within(select).getAllByRole('option').map((o) => o.textContent);
+    expect(options).toEqual(expect.arrayContaining(['ทุกสถานะ', 'รอคลังตรวจรับ', 'สมบูรณ์']));
+    fireEvent.change(select, { target: { value: 'received' } });
+    await waitFor(() => expect(screen.queryByText('RET-001')).toBeNull());
+    expect(screen.getByText('RET-002')).toBeTruthy();
+  });
+
+  it('ตัวกรองของแท็บใบเบิกกับใบคืนของแยกกัน: กรองขั้นใบเบิกแล้วสลับแท็บ ใบคืนของยังเห็นครบ', async () => {
+    await ready();
+    fireEvent.click(screen.getByText('รออนุมัติ', { selector: 'span' }).closest('button'));
+    await waitFor(() => expect(cardLabels()).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText('กรองตามสถานะ'), { target: { value: 'pending_department' } });
+    fireEvent.click(screen.getByRole('tab', { name: /ประวัติใบคืนของ/ }));
+    expect(await screen.findByText('RET-001')).toBeTruthy();
+    expect(screen.getByText('RET-002')).toBeTruthy();
+    expect(screen.getByLabelText('กรองตามสถานะ').value).toBe('all');
+  });
+
   it('ผู้อนุมัติล้วน (restrictReturnsToMine): เห็นเฉพาะใบคืนของใบเบิกในแผนกตัวเอง (D1) ไม่เห็นของแผนกอื่น', async () => {
     await ready({ restrictReturnsToMine: true, currentUserId: 'me' });
     fireEvent.click(screen.getByRole('tab', { name: /ประวัติใบคืนของ/ }));

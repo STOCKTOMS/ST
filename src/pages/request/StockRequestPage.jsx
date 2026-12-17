@@ -3,6 +3,7 @@ import RequestCard from '../../components/request/RequestCard.jsx';
 import RequestDetail from '../../components/request/RequestDetail.jsx';
 import ReturnCard from '../../components/request/ReturnCard.jsx';
 import ReturnDetail from '../../components/request/ReturnDetail.jsx';
+import { CountBar, HistoryTabs, ListToolbar, StageTabs } from '../../components/request/HistoryFilters.jsx';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRequestHistory } from '../../hooks/useRequestHistory.js';
@@ -210,109 +211,53 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       </header>
 
       {showReturnHistory && (
-        <div className="rq-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={historyTab === 'requests'} className={`rq-tab ${historyTab === 'requests' ? 'on' : ''}`} onClick={() => setHistoryTab('requests')}>
-            ประวัติใบเบิก<span>{requests.length.toLocaleString('th-TH')}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={historyTab === 'returns'} className={`rq-tab ${historyTab === 'returns' ? 'on' : ''}`} onClick={() => setHistoryTab('returns')}>
-            ประวัติใบคืนของ<span>{returnHeaders.length.toLocaleString('th-TH')}</span>
-          </button>
-        </div>
+        <HistoryTabs
+          tab={historyTab}
+          requestCount={requests.length}
+          returnCount={returnHeaders.length}
+          onChange={setHistoryTab}
+        />
       )}
 
       {!showReturnHistory || historyTab === 'requests' ? (
         <>
-      <div className="rq-stages">
-        <button type="button" className={`rq-stage ${stageFilter === 'all' ? 'on' : ''}`} onClick={() => setStageFilter('all')}>
-          <b>{requests.length}</b><span>ทั้งหมด</span>
-        </button>
-        {REQUEST_STAGES.map((stage) => (
-          <button
-            key={stage.key}
-            type="button"
-            className={`rq-stage ${stageFilter === stage.key ? 'on' : ''}`}
-            onClick={() => setStageFilter(stageFilter === stage.key ? 'all' : stage.key)}
-          >
-            <b>{stageCounts[stage.key] || 0}</b><span>{stage.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="request-list-toolbar">
-        <label className="request-list-label">
-          ค้นหาใบเบิก
-          <input
-            type="search"
-            className="request-list-input"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="เลขที่ใบเบิก ชื่อผู้เบิก หรือแผนก"
+          <StageTabs
+            total={requests.length}
+            stages={REQUEST_STAGES}
+            counts={stageCounts}
+            value={stageFilter}
+            onChange={setStageFilter}
           />
-        </label>
-
-        <label className="request-list-label">
-          กรองตามสถานะ
-          <select
-            className="request-list-input"
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
-            <option value="all">ทุกสถานะ</option>
-            {statusOptions.map((status) => (
-              <option key={status} value={status}>
-                {STATUS_LABELS[status] || status}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+          <ListToolbar
+            searchLabel="ค้นหาใบเบิก"
+            searchPlaceholder="เลขที่ใบเบิก ชื่อผู้เบิก หรือแผนก"
+            search={search}
+            onSearch={setSearch}
+            status={statusFilter}
+            onStatus={setStatusFilter}
+            statusOptions={statusOptions}
+            statusLabels={STATUS_LABELS}
+          />
         </>
       ) : (
         <>
-          <div className="rq-stages">
-            <button type="button" className={`rq-stage ${returnStageFilter === 'all' ? 'on' : ''}`} onClick={() => setReturnStageFilter('all')}>
-              <b>{returnHeaders.length}</b><span>ทั้งหมด</span>
-            </button>
-            {RETURN_STAGES.map((stage) => (
-              <button
-                key={stage.key}
-                type="button"
-                className={`rq-stage ${returnStageFilter === stage.key ? 'on' : ''}`}
-                onClick={() => setReturnStageFilter(returnStageFilter === stage.key ? 'all' : stage.key)}
-              >
-                <b>{returnStageCounts[stage.key] || 0}</b><span>{stage.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="request-list-toolbar">
-            <label className="request-list-label">
-              ค้นหาใบคืนของ
-              <input
-                type="search"
-                className="request-list-input"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="เลขที่ใบคืน เลขที่ใบเบิก ชื่อผู้ขอคืน หรือแผนก"
-              />
-            </label>
-
-            <label className="request-list-label">
-              กรองตามสถานะ
-              <select
-                className="request-list-input"
-                value={returnStatusFilter}
-                onChange={(event) => setReturnStatusFilter(event.target.value)}
-              >
-                <option value="all">ทุกสถานะ</option>
-                {returnStatusOptions.map((status) => (
-                  <option key={status} value={status}>
-                    {RETURN_STATUS_LABELS[status] || status}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <StageTabs
+            total={returnHeaders.length}
+            stages={RETURN_STAGES}
+            counts={returnStageCounts}
+            value={returnStageFilter}
+            onChange={setReturnStageFilter}
+          />
+          <ListToolbar
+            searchLabel="ค้นหาใบคืนของ"
+            searchPlaceholder="เลขที่ใบคืน เลขที่ใบเบิก ชื่อผู้ขอคืน หรือแผนก"
+            search={search}
+            onSearch={setSearch}
+            status={returnStatusFilter}
+            onStatus={setReturnStatusFilter}
+            statusOptions={returnStatusOptions}
+            statusLabels={RETURN_STATUS_LABELS}
+          />
         </>
       )}
 
@@ -330,14 +275,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
 
       {(!showReturnHistory || historyTab === 'requests') && (
         <>
-      <div className="request-list-count">
-        <span>
-          พบ <strong>{filteredRequests.length.toLocaleString('th-TH')}</strong> ใบเบิก
-        </span>
-        <span>
-          ทั้งหมด {requests.length.toLocaleString('th-TH')} ใบ
-        </span>
-      </div>
+      <CountBar found={filteredRequests.length} total={requests.length} noun="ใบเบิก" />
 
       {loading ? (
         <div className="request-list-empty">
@@ -377,14 +315,7 @@ export default function StockRequestPage({ showReturnHistory = true, currentUser
       {showReturnHistory && historyTab === 'returns' && (
         <>
 
-      <div className="request-list-count">
-        <span>
-          พบ <strong>{filteredReturns.length.toLocaleString('th-TH')}</strong> ใบคืนของ
-        </span>
-        <span>
-          ทั้งหมด {returnHeaders.length.toLocaleString('th-TH')} ใบ
-        </span>
-      </div>
+      <CountBar found={filteredReturns.length} total={returnHeaders.length} noun="ใบคืนของ" />
 
       {loading ? null : filteredReturns.length === 0 ? (
         <div className="request-list-empty">
