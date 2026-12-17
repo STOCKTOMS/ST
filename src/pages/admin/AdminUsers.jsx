@@ -1409,7 +1409,7 @@ export default function AdminUsers() {
 
 
 
-         <div className="table-wrap">
+         <div className="table-wrap table-wrap-sticky">
 
             <table className="parts-table">
 

@@ -8,6 +8,7 @@ import { PAGE_TITLES } from '../../lib/core/pageMeta.js';
 import lazyPage from '../../lib/core/lazyPage.js';
 import DashboardPage from '../../pages/dashboard/DashboardPage.jsx';
 
+import AdminTabs from './AdminTabs.jsx';
 const AdminUsers = lazyPage(() => import('../../pages/admin/AdminUsers.jsx'));
 const DepartmentsPage = lazyPage(() => import('../../pages/admin/DepartmentsPage.jsx'));
 const InviteEmployeePage = lazyPage(() => import('../../pages/admin/InviteEmployeePage.jsx'));
@@ -94,6 +95,8 @@ export default function AppPages({
 
     {/* รายการสินค้า */}
     {activePage === 'parts' && <PartsPage onNavigate={openPage} />}
+
+    {isAdmin && <AdminTabs activePage={activePage} openPage={openPage} />}
 
     {/* จัดการแผนก */}
     {activePage === 'departments' && isAdmin && (

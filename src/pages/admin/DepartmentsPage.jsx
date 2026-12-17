@@ -19,6 +19,14 @@ export default function DepartmentsPage({ departments, loading, loadError, isAdm
   const [departmentSavingEdit, setDepartmentSavingEdit] = useState(false);
   const [departmentDeactivatingId, setDepartmentDeactivatingId] = useState(null);
 
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+  const keyword = search.trim().toLocaleLowerCase('th-TH');
+  const shown = departments.filter((d) =>
+    (status === 'all' || (status === 'active') === Boolean(d.is_active))
+    && String(d.name || '').toLocaleLowerCase('th-TH').includes(keyword));
+  const activeCount = departments.filter((d) => d.is_active).length;
+
   // ข้อผิดพลาดจากการกดปุ่มในหน้านี้ มาก่อนข้อผิดพลาดตอนโหลดรายการ
   const shownError = departmentError || loadError;
 
@@ -346,7 +354,14 @@ throw new Error(
             กำลังโหลดแผนก...
           </p>
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className="list-tools">
+            <input type="search" className="search-input" aria-label="ค้นหาแผนก" placeholder="ค้นหาชื่อแผนก" value={search} onChange={(event) => setSearch(event.target.value)} />
+            {[['all', 'ทั้งหมด', departments.length], ['active', 'ใช้งานอยู่', activeCount], ['inactive', 'ปิดแล้ว', departments.length - activeCount]].map(([key, label, count]) => (
+              <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => setStatus(key)}>{label} {count}</button>
+            ))}
+          </div>
+          <div className="table-wrap table-wrap-sticky">
             <table className="parts-table">
               <thead>
                 <tr>
@@ -357,7 +372,7 @@ throw new Error(
               </thead>
 
               <tbody>
-                {departments.map((department) => {
+                {shown.map((department) => {
                   const editing =
                     departmentEditingId === department.id;
 
@@ -381,6 +396,11 @@ throw new Error(
                               )
                             }
                             maxLength={150}
+                            autoFocus
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') handleSaveDepartmentEdit();
+                              if (event.key === 'Escape') cancelDepartmentEdit();
+                            }}
                           />
                         ) : (
                           department.name
@@ -491,9 +511,13 @@ throw new Error(
                       </td>
                     </tr>
                   )}
+                {departments.length > 0 && shown.length === 0 && (
+                  <tr><td colSpan="3" className="empty-state">ไม่พบแผนกที่ตรงกับการค้นหา</td></tr>
+                )}
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </>

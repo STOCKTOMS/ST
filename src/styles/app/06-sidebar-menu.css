@@ -16,3 +16,20 @@
 .menu-pin[aria-pressed="true"] { color: #facc15; }
 .menu-link { width: 100%; margin-top: 8px; padding: 8px; font-size: 13px; text-decoration: underline; }
 .menu-empty { margin: 8px 12px; color: #b7c7de; font-size: 13px; }
+
+/* หน้าจัดการผู้ใช้/แผนก/สายบังคับบัญชา */
+.admin-tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 14px; border-bottom: 1px solid #dbe6f1; }
+.admin-tabs button { flex: none; border: 0; border-bottom: 3px solid transparent; background: transparent; padding: 10px 16px; color: #52637a; }
+.admin-tabs button[aria-current="page"] { border-bottom-color: #6d28d9; color: #5b21b6; font-weight: 600; }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.list-tools .search-input { flex: 1 1 220px; width: auto; margin: 0; }
+.chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9d6e5; background: #fff; color: #34465e; }
+.chip[aria-pressed="true"] { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+.chain-card { margin-top: 10px; padding: 0 14px; border: 1px solid #dbe6f1; border-radius: 12px; background: #fff; }
+.chain-card summary { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 14px 0; cursor: pointer; }
+.chain-card[open] { padding-bottom: 14px; }
+.chain-warn { color: #9b1c1c; font-weight: 600; }
+/* ตัวกรองผู้ใช้งาน: เรียงเป็นแถว ลดความสูง */
+@media (min-width: 900px) {
+  .admin-users-filters { grid-template-columns: 2fr 1fr 1fr 1fr; grid-template-rows: auto auto; grid-auto-flow: column; max-width: none; gap: 4px 12px; }
+}

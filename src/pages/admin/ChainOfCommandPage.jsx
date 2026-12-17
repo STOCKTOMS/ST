@@ -22,6 +22,8 @@ export default function ChainOfCommandPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [noHeadOnly, setNoHeadOnly] = useState(false);
+  const [expandAll, setExpandAll] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(async () => {
@@ -116,7 +118,8 @@ export default function ChainOfCommandPage() {
   }, [members, departments]);
 
   const keyword = search.trim().toLowerCase();
-  const visibleGroups = groups.groups.filter((group) => !keyword || [group.department.name, ...group.heads.map(personWithPosition), ...group.requesters.map(personWithPosition)].some((value) => String(value).toLowerCase().includes(keyword)));
+  const noHeadCount = groups.groups.filter((group) => !group.heads.length).length;
+  const visibleGroups = groups.groups.filter((group) => !noHeadOnly || !group.heads.length).filter((group) => !keyword || [group.department.name, ...group.heads.map(personWithPosition), ...group.requesters.map(personWithPosition)].some((value) => String(value).toLowerCase().includes(keyword)));
   const totalRequesters = groups.groups.reduce((sum, group) => sum + group.requesters.length, 0);
 
   if (loading) return <section className="parts-panel"><p className="empty-state">กำลังโหลดข้อมูลสายบังคับบัญชา...</p></section>;
@@ -133,18 +136,26 @@ export default function ChainOfCommandPage() {
       {error && <p className="error-message">{error}</p>}
       <label htmlFor="chain-search">ค้นหาแผนก ชื่อ หรือตำแหน่ง</label>
       <input id="chain-search" className="search-input" type="search" placeholder="เช่น ชื่อแผนก ชื่อหัวหน้า หรือตำแหน่ง" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <div className="list-tools">
+        <button type="button" className="chip" aria-pressed={noHeadOnly} onClick={() => setNoHeadOnly((v) => !v)}>ยังไม่มีหัวหน้า {noHeadCount}</button>
+        <button type="button" className="chip" aria-pressed={expandAll} onClick={() => setExpandAll((v) => !v)}>{expandAll ? 'พับทั้งหมด' : 'ขยายทั้งหมด'}</button>
+      </div>
       <p className="description">{groups.groups.length} แผนก · พนักงานในสายบังคับบัญชา {members.length} คน · ผู้ขอเบิก {totalRequesters} คน</p>
       {visibleGroups.length === 0 && !error && <p className="empty-state">ไม่พบข้อมูลสายบังคับบัญชา</p>}
       {visibleGroups.map(({ department, heads, requesters, positions, memberCount }) => (
-        <div key={department.id} className="parts-panel" style={{ marginTop: 16 }}>
-          <h3 style={{ marginTop: 0 }}>{department.name}{department.is_active === false ? ' (ปิดใช้งาน)' : ''}</h3>
+        <details key={`${department.id}-${expandAll || Boolean(keyword)}`} className="chain-card" open={expandAll || Boolean(keyword)}>
+          <summary>
+            <strong>{department.name}{department.is_active === false ? ' (ปิดใช้งาน)' : ''}</strong>
+            <span>{memberCount} คน</span>
+            <span className={heads.length ? '' : 'chain-warn'}>{heads.length ? `หัวหน้า: ${heads.map(personName).join(', ')}` : 'ยังไม่มีหัวหน้า'}</span>
+          </summary>
           {heads.length === 0 ? <p className="error-message">แผนกนี้ยังไม่มีหัวหน้า (ผู้อนุมัติใบเบิก)</p> : <p className="description">หัวหน้า: {heads.map(personWithPosition).join(', ')}</p>}
           <p className="description">พนักงานทั้งหมด {memberCount} คน · ลูกน้องที่ทำเรื่องเบิกได้ {requesters.length} คน</p>
           {positions.length > 0 && <div className="table-wrap"><table className="parts-table"><thead><tr><th>ตำแหน่ง</th><th>หัวหน้า</th><th>ทำเรื่องเบิกได้ (คน)</th><th>รายชื่อ</th></tr></thead><tbody>
             {positions.map(({ position, people }) => <tr key={position}><td>{position}</td><td>{heads.length ? heads.map(personName).join(', ') : '-'}</td><td>{people.length}</td><td>{people.map(personName).join(', ')}</td></tr>)}
           </tbody></table></div>}
           {requesters.length === 0 && <p className="description">ยังไม่มีผู้ขอเบิกในแผนกนี้</p>}
-        </div>
+        </details>
       ))}
       {groups.noDepartment.length > 0 && !keyword && <div className="parts-panel" style={{ marginTop: 16 }}><h3 style={{ marginTop: 0 }}>ยังไม่ได้กำหนดแผนก</h3><p className="error-message">{groups.noDepartment.map(personWithPosition).join(', ')}</p></div>}
     </section>
