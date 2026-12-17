@@ -13,9 +13,13 @@ vi.mock('../../lib/core/supabase.js', async () => {
   return {
     supabase: {
       from: (table) =>
-        queryBuilder(() => {
+        queryBuilder((state) => {
           if (table === 'stock_requests') return { data: mocks.requests, error: null };
-          if (table === 'stock_request_items') return { data: mocks.items, error: null };
+          if (table === 'stock_request_items') {
+            // จำลองลิมิต 1,000 แถวต่อครั้งของ Supabase
+            const [, from, to] = state.filters.find(([m]) => m === 'range') ?? [null, 0, 999];
+            return { data: mocks.items.slice(from, to + 1), error: null };
+          }
           return { data: [], count: 7, error: null }; // stock_return_requests (นับอย่างเดียว)
         }),
     },
@@ -69,6 +73,14 @@ afterEach(() => {
 const stalledCard = async () => (await screen.findByRole('heading', { name: 'ใบเบิกที่ค้างนาน' })).closest('.rp-card');
 
 describe('ReportsPage', () => {
+  it('รายการเบิกเกิน 1,000 แถวต้องนับครบ ไม่ถูกตัด', async () => {
+    const part = { part_code: 'B2', part_name: 'น็อต', unit: 'ตัว' };
+    mocks.items = Array.from({ length: 1205 }, () => ({ request_id: 'r4', part_id: 'p2', quantity_requested: 1, quantity_issued: 1, part }));
+    render(<ReportsPage />);
+    await stalledCard();
+    expect(document.body.textContent).toMatch(/1,?205/);
+  });
+
   it('ค้างนานตามเกณฑ์เริ่มต้น 48/72 ชม. และข้ามใบที่ไม่เข้าเกณฑ์', async () => {
     render(<ReportsPage />);
     const card = within(await stalledCard());

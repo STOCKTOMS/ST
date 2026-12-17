@@ -86,6 +86,7 @@ export default function ReportsPage() {
           .gte('created_at', fromIso)
           .lte('created_at', toIso)
           .order('created_at', { ascending: true })
+          .order('id', { ascending: true }) // เวลาซ้ำกันต้องเรียงคงที่ ไม่งั้นแถวซ้ำ/หายระหว่างหน้า
           .range(from, from + BATCH - 1);
         if (err) throw err;
         rows.push(...(data ?? []));
@@ -95,12 +96,19 @@ export default function ReportsPage() {
       const ids = rows.map((r) => r.id);
       const itemRows = [];
       for (let i = 0; i < ids.length; i += 150) {
-        const { data, error: err } = await supabase
-          .from('stock_request_items')
-          .select('request_id, part_id, quantity_requested, quantity_issued, part:parts!stock_request_items_part_id_fkey(part_code, part_name, unit)')
-          .in('request_id', ids.slice(i, i + 150));
-        if (err) throw err;
-        itemRows.push(...(data ?? []));
+        const chunk = ids.slice(i, i + 150);
+        // 150 ใบอาจมีรายการรวมเกิน 1,000 แถว (ลิมิตต่อครั้งของ Supabase) จึงต้องดึงทีละหน้า
+        for (let from = 0; ; from += BATCH) {
+          const { data, error: err } = await supabase
+            .from('stock_request_items')
+            .select('request_id, part_id, quantity_requested, quantity_issued, part:parts!stock_request_items_part_id_fkey(part_code, part_name, unit)')
+            .in('request_id', chunk)
+            .order('id', { ascending: true })
+            .range(from, from + BATCH - 1);
+          if (err) throw err;
+          itemRows.push(...(data ?? []));
+          if ((data ?? []).length < BATCH) break;
+        }
       }
 
       const { count } = await supabase
