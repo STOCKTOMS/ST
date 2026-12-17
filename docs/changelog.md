@@ -1,3 +1,11 @@
+## 2026-12-17 (เพิ่ม 34) — แยกตรรกะตรวจค่า Username/รหัสผ่านของหน้าจัดการผู้ใช้เป็นฟังก์ชันบริสุทธิ์ (REV.35)
+- **`lib/admin/userValidation.js` (ใหม่):** `normalizeUsername`, `validateUsername`, `validateInitialPassword` (8-72 ข้อความเดียว), `validateNewPassword` (สั้นเกิน/ยาวเกิน แยกข้อความ), `USERNAME_PATTERN` คืนข้อความผิดพลาดหรือ '' ย้ายจาก `useAdminUserActions.js` โดยคงเงื่อนไขและข้อความเดิมทุกตัว
+- **`useAdminUserActions.js`:** `handleSaveEdit`, `handleCreateLogin`, `handleSavePassword`, `handleSyncUsernameFromDirectory` เรียกใช้ฟังก์ชันใหม่แทน regex/เงื่อนไขที่เขียนซ้ำ 4 จุด ข้อความตอนซิงก์ Username ยังเป็นข้อความเดิมของตัวเอง
+- **เทสต์ +22 (รวม 581):** `userValidation.test.js` ขอบเขต 3/40 ตัว, อักขระต้องห้าม, ตัวพิมพ์ใหญ่/ไทย, รหัสผ่าน 7/8/72/73 ตัว, null/ว่าง เทสต์หน้าเดิม (AdminUsers 47 ตัว) ผ่านโดยไม่แก้
+- **ลองใส่บั๊กจงใจ 3 แบบ** (ขอบบน 72, ขอบล่างรหัสผ่าน, ความยาวต่ำสุด Username) จับได้ครบ
+- **แก้เอกสาร:** `invite-employee` ไม่ต้องคัดลอกลายเซ็น (ดู known-gaps)
+- ตรวจแล้ว: `npm run lint` + `npm test` + `npm run build` ผ่าน ยังไม่ได้ลองบนเบราว์เซอร์จริง
+
 ## 2026-12-17 (เพิ่ม 33) — ใช้ลายเซ็นจากทะเบียนพนักงานเมื่อพนักงานได้บัญชี Login (REV.34)
 - **ที่มา:** ตรวจแล้วเอกสารทุกใบ (ใบเบิก, ใบคืนของ, ใบคืนของเปล่า, ส่งออก PDF/Excel) อ้างผู้ลงนามด้วย `user_id` และอ่านลายเซ็นจาก `user_signatures` เท่านั้น พนักงานที่ไม่มีบัญชีจึงไม่มีทางเป็นผู้ลงนามในเอกสาร (และ RLS ของ `employee_directory_signatures` อนุญาตเฉพาะ admin อ่าน) ช่องว่างจริงจึงคือ ลายเซ็นที่ admin เก็บไว้ในทะเบียนก่อนพนักงานมีบัญชี ไม่ถูกย้ายมาเมื่อสร้างบัญชี
 - **`supabase/functions/admin-manage-user/signature.ts` (ใหม่):** `copyDirectorySignature` อ่านลายเซ็นของแถวทะเบียนแล้ว upsert ลง `user_signatures` ของบัญชีใหม่ด้วย `ignoreDuplicates` (ไม่ทับของเดิม) รับเฉพาะ `data:image/(png|jpeg|webp);base64,` ไม่ throw ถ้าล้มเหลวการสร้างบัญชียังสำเร็จ `create_login` เรียกต่อท้ายและตอบ `signature_copied`

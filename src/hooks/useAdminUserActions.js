@@ -9,6 +9,13 @@ import {
   readFunctionError,
   generateTempPassword,
 } from '../lib/admin/userHelpers.js';
+import {
+  USERNAME_PATTERN,
+  normalizeUsername,
+  validateUsername,
+  validateInitialPassword,
+  validateNewPassword,
+} from '../lib/admin/userValidation.js';
 
 /**
  * state และ handler ของหน้าจัดการผู้ใช้ (แก้ไข/สร้างบัญชี Login/ตั้งรหัสผ่าน/ซิงก์ Username/ลบ/เปิด-ปิดใช้งาน)
@@ -70,14 +77,15 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
          return;
       }
       const fullName = editForm.full_name.trim();
-      const username = String(editForm.username || '').trim().toLowerCase();
+      const username = normalizeUsername(editForm.username);
       const position = editForm.position.trim();
       if (!fullName) {
          setEditError('กรุณากรอกชื่อ-นามสกุล');
          return;
       }
-      if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
-         setEditError('Username ต้องมี 3-40 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง และขึ้นต้นด้วยตัวอักษรหรือตัวเลข');
+      const usernameProblem = validateUsername(username);
+      if (usernameProblem) {
+         setEditError(usernameProblem);
          return;
       }
       setSavingEdit(true);
@@ -231,13 +239,15 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
          setLoginError('ไม่พบรหัสพนักงานในทะเบียน');
          return;
       }
-      const username = loginUsername.trim().toLowerCase();
-      if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
-         setLoginError('Username ต้องมี 3-40 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง และขึ้นต้นด้วยตัวอักษรหรือตัวเลข');
+      const username = normalizeUsername(loginUsername);
+      const usernameProblem = validateUsername(username);
+      if (usernameProblem) {
+         setLoginError(usernameProblem);
          return;
       }
-      if (loginPassword.length < 8 || loginPassword.length > 72) {
-         setLoginError('รหัสผ่านต้องมี 8-72 ตัวอักษร');
+      const passwordProblem = validateInitialPassword(loginPassword);
+      if (passwordProblem) {
+         setLoginError(passwordProblem);
          return;
       }
       setCreatingLogin(true);
@@ -296,12 +306,9 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
          setPasswordError('ไม่พบรหัสผู้ใช้งาน');
          return;
       }
-      if (newPassword.length < 8) {
-         setPasswordError('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
-         return;
-      }
-      if (newPassword.length > 72) {
-         setPasswordError('รหัสผ่านต้องมีความยาวไม่เกิน 72 ตัวอักษร');
+      const newPasswordProblem = validateNewPassword(newPassword);
+      if (newPasswordProblem) {
+         setPasswordError(newPasswordProblem);
          return;
       }
       setSavingPassword(true);
@@ -354,9 +361,9 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
    // ซิงก์ Username จากทะเบียนพนักงาน (employee_directory) เข้าบัญชี Login (profiles)
    // เพราะหน้า Login และหน้านี้อ่าน Username จาก profiles
    async function handleSyncUsernameFromDirectory(profile) {
-      const next = String(profile.directory_username || '').trim().toLowerCase();
+      const next = normalizeUsername(profile.directory_username);
       if (!profile.user_id || !next) return;
-      if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(next)) {
+      if (!USERNAME_PATTERN.test(next)) {
          setStatusError('Username ในทะเบียนไม่ตรงรูปแบบ (3-40 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง) กรุณาแก้ในปุ่มแก้ไขก่อน');
          return;
       }
