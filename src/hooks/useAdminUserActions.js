@@ -260,6 +260,7 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
             name: getDisplayName(loginUser),
             username: data.username || username,
             password: loginPassword,
+            signatureCopied: data.signature_copied === true,
          });
          cancelLoginCreate();
          reload();

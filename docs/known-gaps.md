@@ -45,4 +45,4 @@
 - ไอคอนใน `public/` (favicon, `pwa-192.png`, `pwa-512.png`, `apple-touch-icon.png`) เป็นตัวแทน ให้เปลี่ยนเป็นโลโก้จริง
   **ถ้าโปรเจกต์จริงของคุณมี `public/` อยู่แล้ว อย่าให้ไฟล์ในนี้เขียนทับ**
 - `public/sw.js` เขียนใหม่ตามรูปแบบ payload `{title, body, url}` ตรวจให้ตรงกับ `push-send` ของคุณ
-- ทะเบียนพนักงานที่ลายเซ็นเก็บใน `employee_directory_signatures` ยังไม่มีโค้ดส่วนใดอ่านไปใส่ในเอกสาร (เอกสารอ่านจาก `user_signatures` เท่านั้น)
+- ~~ทะเบียนพนักงานที่ลายเซ็นเก็บใน `employee_directory_signatures` ยังไม่มีโค้ดส่วนใดอ่านไปใส่ในเอกสาร~~ แก้แล้ว 17 ธ.ค. 2026 (REV.34): เอกสารอ้างผู้ลงนามด้วย user_id จึงอ่านจาก `user_signatures` เท่านั้นถูกแล้ว ตอนนี้ `admin-manage-user` (create_login) คัดลอกลายเซ็นจากทะเบียนไปบัญชีที่สร้างใหม่ให้อัตโนมัติ และ migration `20261231_copy_directory_signatures.sql` ทำย้อนหลังให้บัญชีเดิมที่จับคู่ด้วย `employee_code` ต้อง deploy `admin-manage-user` ใหม่ และรัน migration ครั้งเดียว ยังไม่ครอบคลุมบัญชีที่สร้างผ่าน `invite-employee` (นำเข้า CSV)

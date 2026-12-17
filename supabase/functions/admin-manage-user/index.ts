@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
+import { copyDirectorySignature } from "./signature.ts";
 
 // จำกัดให้เรียกจากเว็บของเราเท่านั้นด้วย secret ALLOWED_ORIGIN (เช่น https://toms-stock.example.workers.dev)
 // ถ้าไม่ตั้ง จะเป็น '*' เหมือนเดิม
@@ -156,10 +157,14 @@ async function createLoginForDirectory(adminClient: any, body: Record<string, un
     if (syncError) console.error("Sync directory username failed:", syncError.message);
   }
 
+  // ลายเซ็นที่ผู้ดูแลเก็บไว้ในทะเบียนก่อนมีบัญชี ย้ายมาเป็นลายเซ็นของบัญชีนี้ (ไม่กระทบการสร้างบัญชีถ้าล้มเหลว)
+  const signatureCopied = await copyDirectorySignature(adminClient, directoryId, userId);
+
   return json(200, {
     success: true,
     user_id: userId,
     username,
+    signature_copied: signatureCopied,
     message: "สร้างบัญชี Login สำเร็จ ให้พนักงานเข้าสู่ระบบด้วย Username และรหัสผ่านเริ่มต้น",
   });
 }

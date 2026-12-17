@@ -222,6 +222,19 @@ describe('AdminUsers — สร้างบัญชี Login ให้พนั
     expect(screen.queryByRole('heading', { name: 'สร้างบัญชี Login สำเร็จ' })).toBeNull();
   });
 
+  it('เซิร์ฟเวอร์คัดลอกลายเซ็นจากทะเบียนให้: แผงสำเร็จแจ้งผล / ไม่คัดลอกก็ไม่แจ้ง', async () => {
+    mocks.invoke = vi.fn(async () => ({ data: { success: true, username: 'somying.r', signature_copied: true }, error: null }));
+    await openCreate();
+    fireEvent.click(screen.getByRole('button', { name: 'สร้างบัญชี Login' }));
+    expect(await screen.findByText(/นำลายเซ็นที่เก็บไว้ในทะเบียนพนักงานมาใช้กับบัญชีนี้แล้ว/)).toBeTruthy();
+    cleanup();
+    mocks.invoke = vi.fn(async () => ({ data: { success: true, username: 'somying.r', signature_copied: false }, error: null }));
+    await openCreate();
+    fireEvent.click(screen.getByRole('button', { name: 'สร้างบัญชี Login' }));
+    await screen.findByRole('heading', { name: 'สร้างบัญชี Login สำเร็จ' });
+    expect(screen.queryByText(/ลายเซ็นที่เก็บไว้ในทะเบียนพนักงาน/)).toBeNull();
+  });
+
   it('username ผิดรูปแบบ: แสดงข้อความในแผงและไม่เรียก Edge Function', async () => {
     await openCreate();
     fireEvent.change(screen.getByLabelText(/Username \(ใช้เข้าสู่ระบบ\)/), { target: { value: 'ab' } });

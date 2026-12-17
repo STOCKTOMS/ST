@@ -164,6 +164,15 @@ describe('CreatedLoginPanel', () => {
     expect(screen.getByText('Ab3!xyz9').tagName).toBe('STRONG');
   });
 
+  it('แจ้งว่าใช้ลายเซ็นจากทะเบียนเฉพาะเมื่อมีการคัดลอก', () => {
+    const { rerender } = render(<CreatedLoginPanel createdLogin={created} onClose={() => {}} />);
+    expect(screen.queryByText(/ลายเซ็นที่เก็บไว้ในทะเบียนพนักงาน/)).toBeNull();
+    rerender(<CreatedLoginPanel createdLogin={{ ...created, signatureCopied: false }} onClose={() => {}} />);
+    expect(screen.queryByText(/ลายเซ็นที่เก็บไว้ในทะเบียนพนักงาน/)).toBeNull();
+    rerender(<CreatedLoginPanel createdLogin={{ ...created, signatureCopied: true }} onClose={() => {}} />);
+    expect(screen.getByText(/นำลายเซ็นที่เก็บไว้ในทะเบียนพนักงานมาใช้กับบัญชีนี้แล้ว/)).toBeTruthy();
+  });
+
   it('ปุ่มคัดลอกส่งข้อความรูปแบบเดิมลงคลิปบอร์ด', () => {
     const writeText = vi.fn();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
