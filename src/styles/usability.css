@@ -81,3 +81,24 @@
 #main-content:focus {
   outline: none;
 }
+
+/* 5) ช่องกรอกบนหน้าจอสัมผัส: iOS จะซูมหน้าเองเมื่อแตะช่องที่ตัวอักษรเล็กกว่า 16px
+      ใช้ !important เพราะหลายหน้ากำหนดขนาดด้วย selector ที่เจาะจงกว่า */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']),
+  select {
+    min-height: 44px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 20px;
+    min-height: 20px;
+  }
+}
