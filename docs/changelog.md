@@ -1,3 +1,13 @@
+## 2026-12-17 (เพิ่ม 35) — แยกขั้นตอนบันทึกของ handleSaveEdit เป็นฟังก์ชันใน lib/admin (REV.36)
+- **`lib/admin/userSave.js` (ใหม่):** `assertUsernameAvailable`, `updateDirectoryRow`, `replaceDirectoryAccess`, `updateProfileRow`, `replaceUserAccess`, `needsRoleChange`, `updateUserRole`, `uniqueDepartmentIds` รับ client (supabase) เป็นพารามิเตอร์แรกและ throw เมื่อพลาด คัดลอกคำสั่งฐานข้อมูลและข้อความเดิมตรง ๆ
+- **`useAdminUserActions.js`:** `handleSaveEdit` เรียงขั้นตอนเอง (~250 → ~60 บรรทัด) ทั้งไฟล์ 511 → 441 บรรทัด โค้ดซ้ำของการอัปเดตทะเบียนพนักงาน (เขียนไว้ 2 จุด) เหลือจุดเดียว
+- **ยืนยันว่าไม่เปลี่ยนพฤติกรรม:** `AdminUsers.actions.test.jsx` (30 ตัว) และเทสต์หน้าอื่นผ่านโดยไม่แก้เทสต์
+- **เทสต์ +22 (รวม 603):** `userSave.test.js` ตรวจลำดับ/คอลัมน์ของแต่ละคำสั่ง (ลบก่อนใส่ใหม่, ไม่ insert เมื่อไม่เลือกแผนก, หยุดเมื่อลบพลาด), ซ้ำกับตัวเอง/คนอื่นทั้งโปรไฟล์และทะเบียน, ข้อความ error ของ `update_role` ทั้ง 3 ลำดับ, `needsRoleChange` ทุกกรณี
+- **ลองใส่บั๊กจงใจ 7 แบบ** จับได้ 5 อีก 2 แบบเป็นโค้ดซ้ำซ้อนที่ผลไม่เปลี่ยน (`currentRoles.length === 0 ||` ซ้ำกับ `visibleRoles.length !== 1`; `!== 1` กับ `> 1` ต่างกันเฉพาะกรณีเหลือแต่บทบาทที่เลิกใช้ ซึ่ง `undefined !== newRole` เป็นจริงอยู่แล้ว) คงไว้เพื่อไม่แก้พฤติกรรมในงาน refactor
+- **ข้อสังเกต (ไม่ได้แก้):** `uniqueDepartmentIds` แปลง `null` ใน array เป็นข้อความ `'null'` (พฤติกรรมเดิมของ `.map(String).filter(Boolean)`) ไม่กระทบใช้งานจริงเพราะ id มาจากช่องติ๊ก
+- **ยังไม่ได้ทำ:** ยังไม่ได้ลองบนเบราว์เซอร์จริงกับ Supabase จริง ยังไม่มีทรานแซกชันครอบขั้นตอนบันทึก ถ้าขั้นกลางพลาด ข้อมูลที่เขียนไปแล้วจะค้าง (เหมือนเดิม) ควรย้ายไปเป็น RPC ฝั่งฐานข้อมูลเมื่อมี schema จริง
+- ตรวจแล้ว: `npm run lint` + `npm test` (603) + `npm run build` ผ่าน
+
 ## 2026-12-17 (เพิ่ม 34) — แยกตรรกะตรวจค่า Username/รหัสผ่านของหน้าจัดการผู้ใช้เป็นฟังก์ชันบริสุทธิ์ (REV.35)
 - **`lib/admin/userValidation.js` (ใหม่):** `normalizeUsername`, `validateUsername`, `validateInitialPassword` (8-72 ข้อความเดียว), `validateNewPassword` (สั้นเกิน/ยาวเกิน แยกข้อความ), `USERNAME_PATTERN` คืนข้อความผิดพลาดหรือ '' ย้ายจาก `useAdminUserActions.js` โดยคงเงื่อนไขและข้อความเดิมทุกตัว
 - **`useAdminUserActions.js`:** `handleSaveEdit`, `handleCreateLogin`, `handleSavePassword`, `handleSyncUsernameFromDirectory` เรียกใช้ฟังก์ชันใหม่แทน regex/เงื่อนไขที่เขียนซ้ำ 4 จุด ข้อความตอนซิงก์ Username ยังเป็นข้อความเดิมของตัวเอง

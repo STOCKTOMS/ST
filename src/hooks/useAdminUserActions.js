@@ -16,6 +16,15 @@ import {
   validateInitialPassword,
   validateNewPassword,
 } from '../lib/admin/userValidation.js';
+import {
+  assertUsernameAvailable,
+  updateDirectoryRow,
+  replaceDirectoryAccess,
+  updateProfileRow,
+  replaceUserAccess,
+  needsRoleChange,
+  updateUserRole,
+} from '../lib/admin/userSave.js';
 
 /**
  * state และ handler ของหน้าจัดการผู้ใช้ (แก้ไข/สร้างบัญชี Login/ตั้งรหัสผ่าน/ซิงก์ Username/ลบ/เปิด-ปิดใช้งาน)
@@ -92,118 +101,32 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
       setEditMessage('');
       setEditError('');
       try {
-         // Username ต้องไม่ซ้ำกันทั้งบัญชี Login และทะเบียนพนักงานที่ยังไม่มีบัญชี
-         const { data: usernameProfiles, error: usernameProfileError } = await supabase
-            .from('profiles').select('user_id').eq('username', username);
-         if (usernameProfileError) throw usernameProfileError;
-         if ((usernameProfiles || []).some((row) => row.user_id !== editingUser.user_id)) {
-            throw new Error('Username นี้ถูกใช้กับบัญชี Login อื่นแล้ว');
-         }
-         const { data: usernameDirectory, error: usernameDirectoryError } = await supabase
-            .from('employee_directory').select('id').eq('username', username);
-         if (usernameDirectoryError) throw usernameDirectoryError;
-         if ((usernameDirectory || []).some((row) => String(row.id) !== String(editingUser.directory_id || ''))) {
-            throw new Error('Username นี้ถูกใช้ในทะเบียนพนักงานแล้ว');
-         }
+         await assertUsernameAvailable(supabase, username, editingUser);
+         const fields = {
+            fullName,
+            username,
+            departmentId: editForm.department_id,
+            position,
+            role: editForm.role,
+         };
          if (editingUser.isDirectoryOnly) {
-            const { error: directoryUpdateError } = await supabase
-               .from('employee_directory')
-               .update({
-                  full_name: fullName,
-                  username,
-                  department_id: editForm.department_id || null,
-                  position: position || null,
-                  role: editForm.role,
-               })
-               .eq('id', editingUser.directory_id);
-            if (directoryUpdateError) throw directoryUpdateError;
-            const selectedDepartmentIds = [...new Set((editForm.department_ids || []).map(String).filter(Boolean))];
-            const { error: deleteDirectoryAccessError } = await supabase
-               .from('employee_directory_department_access')
-               .delete()
-               .eq('directory_id', editingUser.directory_id);
-            if (deleteDirectoryAccessError) throw deleteDirectoryAccessError;
-            if (selectedDepartmentIds.length) {
-               const { error: insertDirectoryAccessError } = await supabase
-                  .from('employee_directory_department_access')
-                  .insert(selectedDepartmentIds.map((department_id) => ({ directory_id: editingUser.directory_id, department_id })));
-               if (insertDirectoryAccessError) throw insertDirectoryAccessError;
-            }
+            await updateDirectoryRow(supabase, editingUser.directory_id, fields);
+            await replaceDirectoryAccess(supabase, editingUser.directory_id, editForm.department_ids);
             setEditMessage('บันทึกข้อมูลทะเบียนพนักงานและสิทธิ์หลายแผนกสำเร็จ (ยังไม่มีบัญชี Login)');
             setEditingUser(null);
             reload();
             return;
          }
          const userId = editingUser.user_id;
-         // บันทึกข้อมูลโปรไฟล์
-         const { error: profileUpdateError } = await supabase
-            .from('profiles')
-            .update({
-               full_name: fullName,
-               username,
-               department_id: editForm.department_id || null,
-               position: position || null,
-            })
-            .eq('user_id', userId);
-         if (profileUpdateError) throw profileUpdateError;
-         // Sync multi-department access for this login user.
-         const selectedDepartmentIds = [...new Set((editForm.department_ids || []).map(String).filter(Boolean))];
-         const { error: deleteAccessError } = await supabase
-            .from('employee_department_access')
-            .delete()
-            .eq('user_id', userId);
-         if (deleteAccessError) throw deleteAccessError;
-         if (selectedDepartmentIds.length) {
-            const { error: insertAccessError } = await supabase
-               .from('employee_department_access')
-               .insert(selectedDepartmentIds.map((department_id) => ({ user_id: userId, department_id })));
-            if (insertAccessError) throw insertAccessError;
+         await updateProfileRow(supabase, userId, fields);
+         await replaceUserAccess(supabase, userId, editForm.department_ids);
+         // บันทึกบทบาท (เฉพาะเมื่อมีการเปลี่ยน)
+         if (needsRoleChange(getUserRoles(userId), editForm.role)) {
+            await updateUserRole(supabase, userId, editForm.role);
          }
-         // 3) บันทึกบทบาท (เฉพาะเมื่อมีการเปลี่ยน) ผ่าน Edge Function เพื่อให้เซิร์ฟเวอร์ตรวจสอบสิทธิ์
-         const currentRoles = getUserRoles(userId);
-         const visibleRoles = currentRoles.filter(
-            (role) => !RETIRED_ROLES.includes(role)
-         );
-         const roleChanged =
-            currentRoles.length === 0 ||
-            visibleRoles.length !== 1 ||
-            visibleRoles[0] !== editForm.role;
-         if (roleChanged) {
-            const { data: roleResult, error: roleFunctionError } =
-               await supabase.functions.invoke('admin-manage-user', {
-                  body: {
-                     action: 'update_role',
-                     user_id: userId,
-                     new_role: editForm.role,
-                  },
-               });
-            if (roleFunctionError) {
-               const detail = await readFunctionError(roleFunctionError);
-               throw new Error(
-                  detail
-                     ? `เปลี่ยนบทบาทไม่สำเร็จ (${detail})`
-                     : 'เปลี่ยนบทบาทไม่สำเร็จ: Edge Function admin-manage-user ยังไม่รองรับ action update_role'
-               );
-            }
-            if (!roleResult?.success) {
-               throw new Error(
-                  roleResult?.error || roleResult?.message || 'ไม่สามารถเปลี่ยนบทบาทได้'
-               );
-            }
-         }
-         // ซิงก์ข้อมูลพื้นฐานกลับทะเบียนพนักงานที่จับคู่ด้วย full_name
+         // ซิงก์ข้อมูลพื้นฐานกลับทะเบียนพนักงานที่จับคู่ไว้
          if (editingUser.directory_id) {
-            const { error: directoryUpdateError } = await supabase
-               .from('employee_directory')
-               .update({
-                  full_name: fullName,
-                  username,
-                  department_id: editForm.department_id || null,
-                  position: position || null,
-                  role: editForm.role,
-               })
-               .eq('id', editingUser.directory_id);
-            if (directoryUpdateError) throw directoryUpdateError;
+            await updateDirectoryRow(supabase, editingUser.directory_id, fields);
          }
          setEditMessage('บันทึกข้อมูลผู้ใช้งานสำเร็จ');
          setEditingUser(null);
