@@ -175,7 +175,7 @@ function IssuePanel({ request, onDone, onCancel }) {
     <div style={{ padding: '4px 0 8px' }}>
       {error && <div className="error-message" role="alert" style={{ marginBottom: 10 }}>{error}</div>}
       <div className="table-wrap">
-        <table className="parts-table">
+        <table className="parts-table stack-table">
           <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>ขอเบิก</th><th>จ่ายแล้ว</th><th>ค้างจ่าย</th><th>พร้อมจ่าย</th><th>จ่ายครั้งนี้</th></tr></thead>
           <tbody>
             {rows.map(({ item, remaining, available, hasBalance }) => {
@@ -183,11 +183,11 @@ function IssuePanel({ request, onDone, onCancel }) {
               return (
                 <tr key={item.id}>
                   <td><strong>{item.part?.part_code || '—'}</strong> {item.part?.part_name || item.description || ''}</td>
-                  <td>{fmtQty(item.quantity_requested)} {item.part?.unit || ''}</td>
-                  <td>{fmtQty(item.quantity_issued)}</td>
-                  <td>{fmtQty(remaining)}</td>
-                  <td style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}</td>
-                  <td>
+                  <td data-label="ขอเบิก">{fmtQty(item.quantity_requested)} {item.part?.unit || ''}</td>
+                  <td data-label="จ่ายแล้ว">{fmtQty(item.quantity_issued)}</td>
+                  <td data-label="ค้างจ่าย">{fmtQty(remaining)}</td>
+                  <td data-label="พร้อมจ่าย" style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}</td>
+                  <td data-label="จ่ายครั้งนี้">
                     {done ? <span className="description">จ่ายครบแล้ว</span> : (
                       <input
                         type="number" min="0" step="any" inputMode="decimal"

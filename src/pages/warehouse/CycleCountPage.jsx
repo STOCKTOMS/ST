@@ -206,8 +206,8 @@ export default function CycleCountPage({ openPage }) {
             <button type="button" className="refresh-button" onClick={() => openPage?.('stock-adjust')}>ไปหน้ารับเข้า/ปรับยอด</button>
           </div>
           {diffs.length > 0 && (
-            <div className="table-wrap"><table className="parts-table"><thead><tr><th>รหัส</th><th>ชื่อ</th><th className="num">ระบบ</th><th className="num">นับได้</th><th className="num">ต่าง</th></tr></thead>
-              <tbody>{diffs.map((r) => <tr key={r.p.id}><td>{r.p.part_code}</td><td>{r.p.part_name}</td><td className="num">{fmt(r.sys)}</td><td className="num">{fmt(r.qty)}</td><td className={`num ${r.diff > 0 ? 'cc-diff-pos' : 'cc-diff-neg'}`}>{r.diff > 0 ? '+' : ''}{fmt(r.diff)}</td></tr>)}</tbody></table></div>
+            <div className="table-wrap"><table className="parts-table stack-table"><thead><tr><th>รหัส</th><th>ชื่อ</th><th className="num">ระบบ</th><th className="num">นับได้</th><th className="num">ต่าง</th></tr></thead>
+              <tbody>{diffs.map((r) => <tr key={r.p.id}><td data-label="รหัส">{r.p.part_code}</td><td data-label="ชื่อ">{r.p.part_name}</td><td data-label="ระบบ" className="num">{fmt(r.sys)}</td><td data-label="นับได้" className="num">{fmt(r.qty)}</td><td data-label="ต่าง" className={`num ${r.diff > 0 ? 'cc-diff-pos' : 'cc-diff-neg'}`}>{r.diff > 0 ? '+' : ''}{fmt(r.diff)}</td></tr>)}</tbody></table></div>
           )}
           {result && <p role="status">สำเร็จ {result.ok} รายการ{result.fail.length > 0 && <> · ไม่สำเร็จ {result.fail.length}: {result.fail.map((f) => `${f.p.part_code} (${f.message})`).join(', ')}</>}</p>}
         </>
