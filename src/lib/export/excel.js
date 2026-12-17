@@ -1,7 +1,8 @@
 // ส่งออก/นำเข้า Excel (.xlsx) ด้วย exceljs — โหลดแบบ dynamic เฉพาะตอนใช้งาน เพื่อไม่ให้หน้าเว็บหนักขึ้น
 import { notifyActivity } from '../core/activityLog.js';
+import { localYmd } from '../core/localDate.js';
 
-const fileStamp = () => new Date().toISOString().slice(0, 10);
+const fileStamp = () => localYmd();
 
 // กัน formula injection: ข้อความที่ขึ้นต้นด้วย = + - @ ให้เป็นข้อความธรรมดา
 export function safeCell(v) {

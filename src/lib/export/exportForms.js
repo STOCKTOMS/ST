@@ -11,6 +11,7 @@ import { supabase } from '../core/supabase.js';
 import { loadRequestDocument, personLabel, resolveNames, needsName } from '../../components/request/RequestDocument.jsx';
 import { saveWorkbook, safeCell } from './excel.js';
 import { loadStockCards } from '../stock/stockCards.js';
+import { localYmd } from '../core/localDate.js';
 
 /* ====================== ตัวช่วยทั่วไป ====================== */
 const num = (v) => Number(v || 0);
@@ -695,7 +696,7 @@ export async function buildAllProductsWorkbook({ parts, stockMap, onProgress }) 
 export async function exportAllProductsXlsx(args) {
   const wb = await buildAllProductsWorkbook(args);
   args?.onProgress?.({ stage: 'save', done: 1, total: 1 });
-  await saveWorkbook(wb, `สต็อคการ์ด-รายการสินค้าทั้งหมด-${new Date().toISOString().slice(0, 10)}`);
+  await saveWorkbook(wb, `สต็อคการ์ด-รายการสินค้าทั้งหมด-${localYmd()}`);
 }
 
 /* ====================== PDF (HTML): หน้าตาเดียวกับแบบฟอร์ม ====================== */

@@ -6,6 +6,7 @@ import { requestFormHtml, stockCardFormHtml, stockCardCss, stockCardBlocksHtml, 
 import { loadStockCards } from '../stock/stockCards.js';
 import { STATUS_LABELS as BASE_STATUS_LABELS, STATUS_COLORS } from '../core/constants.js';
 import { formatWait } from '../stock/reportStats.js';
+import { localYmd } from '../core/localDate.js';
 
 /**
  * สร้างไฟล์ PDF และดาวน์โหลดโดยตรง ไม่เปิดหน้าต่างพิมพ์ของเบราว์เซอร์
@@ -296,7 +297,7 @@ export async function exportAllProductsPdf(args) {
 
   const cards = await loadStockCards(parts, args.stockMap, onProgress);
   const groups = groupCardsByPages(cards, ALL_PDF_PAGES_PER_FILE);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = localYmd();
 
   const renderWidth = 794; // A4 แนวตั้งที่ 96 dpi
   const pageWidth = 210;
@@ -380,7 +381,7 @@ export async function exportAllProductsPdf(args) {
 export async function exportLowStockPdf({ rows = [], filters = {} }) {
   const outCount = rows.filter((r) => r.status === 'out').length;
   const statusText = { all: 'สินค้าที่หมดสต็อก', out: 'เฉพาะหมดสต็อก', low: 'เฉพาะหมดสต็อก' }[filters.status || 'all'];
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = localYmd();
 
   const cardsHtml = `
     <div class="cards c2">

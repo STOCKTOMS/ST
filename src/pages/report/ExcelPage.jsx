@@ -4,6 +4,7 @@ import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { exportRowsToXlsx, readXlsxRows, prefetchExcelLib } from '../../lib/export/excel.js';
 import { notify } from '../../lib/core/toast.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
+import { localYmd } from '../../lib/core/localDate.js';
 
 /**
  * นำเข้า/ส่งออก Excel (admin และหัวหน้าคลัง)
@@ -20,8 +21,8 @@ export default function ExcelPage({ canReset = false }) {
   const partsInputRef = useRef(null);
   const countInputRef = useRef(null);
   const [error, setError] = useState('');
-  const [from, setFrom] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [from, setFrom] = useState(() => localYmd(new Date(Date.now() - 30 * 86400000)));
+  const [to, setTo] = useState(() => localYmd());
   const [preview, setPreview] = useState(null); // { kind, rows: [...], warehouseId }
   const [warehouses, setWarehouses] = useState(null);
   const [whId, setWhId] = useState('');
@@ -159,7 +160,7 @@ export default function ExcelPage({ canReset = false }) {
     if (!targets.length) { setError('ไม่มีสินค้าที่มียอดคงเหลือในคลังนี้'); return; }
     if (!window.confirm(`รีเซ็ตยอดสินค้า ${targets.length} รายการ ในคลัง "${whName}" ให้เป็น 0?\n\nระบบจะดาวน์โหลดไฟล์สำรองยอดเดิมก่อน และบันทึกเป็นรายการปรับยอดในสต็อคการ์ด (ย้อนกลับไม่ได้)`)) return;
     if (window.prompt('พิมพ์คำว่า รีเซ็ต เพื่อยืนยัน') !== 'รีเซ็ต') { setError('ยกเลิกการรีเซ็ต (ไม่ได้พิมพ์คำยืนยัน)'); return; }
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localYmd();
     await exportRowsToXlsx(`backup-balances-${day}`, 'ยอดก่อนรีเซ็ต', [['รหัส', 'ชื่อสินค้า', 'คลัง', 'หน่วย', 'คงเหลือ'], ...targets.map((t) => [t.part.part_code, t.part.part_name, whName, t.part.unit || '', t.qty])]);
     let ok = 0; const fails = [];
     for (const t of targets) {
