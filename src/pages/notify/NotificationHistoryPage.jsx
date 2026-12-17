@@ -99,6 +99,7 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
         .from('user_notifications')
         .select('id, user_id, message, category, created_at')
         .order('created_at', { ascending: false })
+        .order('id')
         .range(offset, offset + PAGE_SIZE - 1);
 
       if (showAll) {

@@ -7,6 +7,7 @@ let rpcResult = null;
 function makeQuery() {
   const q = {
     select() { return q; },
+    order() { return q; },
     range() { return q; },
     then(resolve, reject) {
       tableCalls += 1;

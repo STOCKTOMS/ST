@@ -66,7 +66,7 @@ export default function CycleCountPage({ openPage }) {
     if (!wh) return;
     const map = new Map();
     for (let from = 0; from < 50000; from += 1000) {
-      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', wh).range(from, from + 999);
+      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', wh).order('part_id').order('warehouse_id').order('location_id').range(from, from + 999);
       if (err) { setError(`โหลดยอดในระบบไม่สำเร็จ: ${err.message}`); return; }
       for (const b of data ?? []) map.set(b.part_id, (map.get(b.part_id) || 0) + num(b.quantity_on_hand));
       if ((data ?? []).length < 1000) break;

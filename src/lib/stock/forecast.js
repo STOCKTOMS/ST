@@ -18,6 +18,7 @@ export async function loadUsageSince(days = 90) {
         .gte('created_at', since)
         .lt('quantity_delta', 0)
         .order('created_at', { ascending: true })
+        .order('id')
         .range(from, to),
     { pageSize: BATCH, maxRows: MAX_ROWS }
   );

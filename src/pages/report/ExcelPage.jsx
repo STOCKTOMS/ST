@@ -54,7 +54,7 @@ export default function ExcelPage({ canReset = false }) {
     const pMap = new Map(parts.map((p) => [p.id, p]));
     const out = [['รหัส', 'ชื่อสินค้า', 'คลัง', 'หน่วย', 'คงเหลือ', 'จอง', 'พร้อมเบิก']];
     for (let f = 0; f < 50000; f += 1000) {
-      const { data, error: err } = await supabase.from('stock_balances').select('part_id, warehouse_id, quantity_on_hand, quantity_reserved').range(f, f + 999);
+      const { data, error: err } = await supabase.from('stock_balances').select('part_id, warehouse_id, quantity_on_hand, quantity_reserved').order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
       if (err) throw err;
       for (const b of data ?? []) { const p = pMap.get(b.part_id); if (p) out.push([p.part_code, p.part_name, wName.get(b.warehouse_id) || '', p.unit || '', num(b.quantity_on_hand), num(b.quantity_reserved), num(b.quantity_on_hand) - num(b.quantity_reserved)]); }
       if ((data ?? []).length < 1000) break;
@@ -68,7 +68,7 @@ export default function ExcelPage({ canReset = false }) {
     const out = [['วันที่', 'รหัส', 'ชื่อสินค้า', 'ประเภทรายการ', 'จำนวน(+/-)', 'อ้างอิง']];
     const startIso = `${from}T00:00:00+07:00`; const endIso = `${to}T23:59:59+07:00`;
     for (let f = 0; f < 100000; f += 1000) {
-      const { data, error: err } = await supabase.from('stock_transactions').select('*').gte('created_at', startIso).lte('created_at', endIso).order('created_at').range(f, f + 999);
+      const { data, error: err } = await supabase.from('stock_transactions').select('*').gte('created_at', startIso).lte('created_at', endIso).order('created_at').order('id').range(f, f + 999);
       if (err) throw err;
       for (const r of await applyRequestRefs(data ?? [])) { const p = pMap.get(r.part_id); out.push([new Date(r.created_at).toLocaleString('th-TH'), p?.part_code || '', p?.part_name || '', r.transaction_type || '', num(r.quantity_delta), r.reference_no || r.reference_id || '']); }
       if ((data ?? []).length < 1000) break;
@@ -117,7 +117,7 @@ export default function ExcelPage({ canReset = false }) {
       const onHand = new Map();
       if (preview.kind === 'count') {
         for (let f = 0; f < 100000; f += 1000) {
-          const { data, error: balErr } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', whId).range(f, f + 999);
+          const { data, error: balErr } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', whId).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
           if (balErr) throw balErr;
           for (const b of data ?? []) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
           if ((data ?? []).length < 1000) break;
@@ -152,7 +152,7 @@ export default function ExcelPage({ canReset = false }) {
     const pMap = new Map(parts.map((p) => [p.id, p]));
     const onHand = new Map();
     for (let f = 0; f < 100000; f += 1000) {
-      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', resetWh).range(f, f + 999);
+      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', resetWh).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
       if (err) throw err;
       for (const b of data ?? []) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
       if ((data ?? []).length < 1000) break;
@@ -171,7 +171,7 @@ export default function ExcelPage({ canReset = false }) {
     // ตรวจซ้ำจากตารางยอดจริง: ยังมีแถวไหนไม่เป็น 0 (รวมทุกตำแหน่งจัดเก็บ และสินค้าที่ไม่ active)
     const left = [];
     for (let f = 0; f < 100000; f += 1000) {
-      const { data, error: err } = await supabase.from('stock_balances').select('*').eq('warehouse_id', resetWh).range(f, f + 999);
+      const { data, error: err } = await supabase.from('stock_balances').select('*').eq('warehouse_id', resetWh).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
       if (err) throw err;
       for (const b of data ?? []) if (num(b.quantity_on_hand) !== 0) left.push(b);
       if ((data ?? []).length < 1000) break;

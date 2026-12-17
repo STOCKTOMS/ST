@@ -8,6 +8,7 @@ function makeQuery() {
   const q = {
     _range: [0, 999],
     select() { return q; },
+    order() { return q; },
     range(from, to) { q._range = [from, to]; return q; },
     then(resolve, reject) {
       return Promise.resolve().then(async () => {

@@ -195,6 +195,7 @@ export async function loadCountRecords(partIds) {
         .select('*')
         .in('part_id', ids)
         .order('created_at', { ascending: true })
+        .order('id')
         .range(from, from + BATCH - 1);
       if (error) {
         if (isMissingCountRecords(error)) return byPart;

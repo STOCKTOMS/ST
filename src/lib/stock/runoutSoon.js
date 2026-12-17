@@ -74,6 +74,7 @@ async function loadBalanceMap() {
       supabase
         .from('stock_balances')
         .select('part_id, quantity_on_hand, quantity_reserved', withCount ? { count: 'exact' } : undefined)
+        .order('part_id').order('warehouse_id').order('location_id')
         .range(from, to),
     { pageSize: 1000, maxRows: 50000 }
   );

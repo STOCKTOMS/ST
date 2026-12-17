@@ -23,7 +23,7 @@ const BATCH = 1000;
 async function loadBalancesSum() {
   const sums = new Map();
   for (let from = 0; from < 50000; from += BATCH) {
-    const { data, error } = await supabase.from('stock_balances').select('part_id, quantity_on_hand, quantity_reserved').range(from, from + BATCH - 1);
+    const { data, error } = await supabase.from('stock_balances').select('part_id, quantity_on_hand, quantity_reserved').order('part_id').order('warehouse_id').order('location_id').range(from, from + BATCH - 1);
     if (error) throw error;
     for (const b of data ?? []) {
       const c = sums.get(b.part_id) || { onHand: 0, reserved: 0 };

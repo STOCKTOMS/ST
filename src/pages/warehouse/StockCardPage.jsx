@@ -225,6 +225,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
           .select('*')
           .eq('part_id', target.id)
           .order('created_at', { ascending: true })
+          .order('id')
           .range(from, from + BATCH - 1);
         if (err) throw err;
         rows.push(...(data ?? []));
