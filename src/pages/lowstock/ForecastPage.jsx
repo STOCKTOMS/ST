@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
@@ -53,8 +53,10 @@ export default function ForecastPage({ openPage }) {
   const [selected, setSelected] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
+  const loadSeq = useRef(0); // เลขคำขอล่าสุด: เปลี่ยนช่วงดูย้อนหลังเร็ว ๆ แล้วคำตอบเก่ามาช้ากว่า ต้องไม่เขียนทับข้อมูลของช่วงที่เลือกล่าสุด
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError('');
     try {
@@ -63,14 +65,16 @@ export default function ForecastPage({ openPage }) {
         loadBalancesSum(),
         loadUsageSince(windowDays),
       ]);
+      if (seq !== loadSeq.current) return;
       setParts(p);
       setBalances(b);
       setUsageRows(u);
       setLoadedAt(Date.now());
     } catch (err) {
+      if (seq !== loadSeq.current) return;
       setError(`โหลดข้อมูลไม่สำเร็จ: ${err?.message || err}`);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [windowDays]);
 
@@ -115,9 +119,12 @@ export default function ForecastPage({ openPage }) {
   const visible = useMemo(() => {
     return rows
       .filter((r) => (!onlyReorder || r.need) && matchesPart(r, search))
-      .sort((a, b) => (a.left ?? 9999) - (b.left ?? 9999))
+      .sort((a, b) => (a.available <= 0 ? -1 : a.left ?? 9999) - (b.available <= 0 ? -1 : b.left ?? 9999)) // หมดแล้วขึ้นก่อน (แม้ไม่มีประวัติการเบิก)
       .slice(0, 500);
   }, [rows, onlyReorder, search]);
+
+  // นับเฉพาะรายการที่เลือกไว้และยังต้องสั่งอยู่ (ปรับค่าแล้วบางตัวอาจไม่ต้องสั่งแล้ว) ให้ตัวนับตรงกับสิ่งที่จะส่งจริง
+  const selectedCount = useMemo(() => rows.filter((r) => selected.has(r.id) && r.qty > 0).length, [rows, selected]);
 
   const toggle = (id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -143,10 +150,14 @@ export default function ForecastPage({ openPage }) {
   }
 
   async function exportXlsx() {
-    await exportRowsToXlsx('reorder-forecast', 'พยากรณ์', [
+    try {
+      await exportRowsToXlsx('reorder-forecast', 'พยากรณ์', [
       ['รหัส', 'ชื่อสินค้า', 'ประเภท', 'หน่วย', 'คงเหลือ', 'จอง', 'พร้อมเบิก', 'ใช้เฉลี่ย/วัน', 'หมดใน (วัน)', 'จุดสั่งซื้อ', 'ควรสั่ง'],
       ...visible.map((r) => [r.part_code, r.part_name, r.category, r.unit || '', r.onHand, r.reserved, r.available, Number(r.avgDaily.toFixed(2)), r.left ?? '', r.rop, Math.ceil(r.qty)]),
-    ]);
+      ]);
+    } catch (err) {
+      setError(err?.message || 'ดาวน์โหลด Excel ไม่สำเร็จ');
+    }
   }
 
   return (
@@ -174,9 +185,9 @@ export default function ForecastPage({ openPage }) {
       <div className="fc-controls">
         <label>ดูย้อนหลัง (วัน)<select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value))}>{[30, 60, 90].map((d) => <option key={d} value={d}>{d}</option>)}</select></label>
         <label>วิธีคำนวณการใช้<select value={method} onChange={(e) => setMethod(e.target.value)}><option value="robust">แนะนำ (ตัดค่าสูงผิดปกติ)</option><option value="plain">เฉลี่ยเรียบแบบเดิม</option></select></label>
-        <label>Lead time (วัน)<input type="number" min="0" value={leadTime} onChange={(e) => setLeadTime(Number(e.target.value) || 0)} /></label>
-        <label>วันสำรอง<input type="number" min="0" value={safety} onChange={(e) => setSafety(Number(e.target.value) || 0)} /></label>
-        <label>สั่งให้พอใช้ (วัน)<input type="number" min="1" value={cover} onChange={(e) => setCover(Number(e.target.value) || 1)} /></label>
+        <label>Lead time (วัน)<input type="number" min="0" value={leadTime} onChange={(e) => setLeadTime(Math.max(0, Number(e.target.value) || 0))} /></label>
+        <label>วันสำรอง<input type="number" min="0" value={safety} onChange={(e) => setSafety(Math.max(0, Number(e.target.value) || 0))} /></label>
+        <label>สั่งให้พอใช้ (วัน)<input type="number" min="1" value={cover} onChange={(e) => setCover(Math.max(1, Number(e.target.value) || 1))} /></label>
       </div>
 
       {!loading && backtest && (
@@ -213,7 +224,7 @@ export default function ForecastPage({ openPage }) {
           <input type="checkbox" checked={onlyReorder} onChange={(e) => setOnlyReorder(e.target.checked)} /> เฉพาะที่ถึงจุดสั่งซื้อ ({rows.filter((r) => r.need).length})
         </label>
         <button type="button" className="refresh-button" onClick={exportXlsx} disabled={!visible.length}>ส่งออก Excel</button>
-        <button type="button" className="btn btn-primary" onClick={createPurchaseRequest} disabled={saving || selected.size === 0}>{saving ? 'กำลังสร้าง...' : `สร้างใบขอซื้อ (${selected.size})`}</button>
+        <button type="button" className="btn btn-primary" onClick={createPurchaseRequest} disabled={saving || selectedCount === 0}>{saving ? 'กำลังสร้าง...' : `สร้างใบขอซื้อ (${selectedCount})`}</button>
       </div>
 
       {loading ? <p className="empty-state">กำลังคำนวณ...</p> : visible.length === 0 ? <p className="empty-state">ไม่มีสินค้าที่ถึงจุดสั่งซื้อ</p> : (
@@ -229,7 +240,7 @@ export default function ForecastPage({ openPage }) {
                     <td data-label="รหัส">{r.part_code}</td><td data-label="ชื่อสินค้า">{r.part_name}</td>
                     <td data-label="พร้อมเบิก" className="num"><b>{fmt(r.available)}</b> {r.unit}</td>
                     <td data-label="ใช้/วัน" className="num">{fmt(r.avgDaily)}</td>
-                    <td data-label="พยากรณ์"><div><span className={`fc-pill ${tone}`}>{r.left == null ? 'ไม่มีข้อมูลการใช้' : r.available <= 0 ? 'หมดแล้ว' : `หมดใน ${r.left} วัน`}</span><div style={{ fontSize: 12, color: '#667487' }}>{r.text}{method === 'robust' && r.spike && <span className="fc-tag" title="มีสัปดาห์ที่เบิกสูงผิดปกติ ระบบตัดส่วนเกินออกก่อนคำนวณ">ตัดค่าสูงผิดปกติ</span>}{r.confidence === 'low' && r.avgDaily > 0 && <span className="fc-tag" title="มีรายการเบิกน้อยกว่า 3 ครั้งในช่วงที่ดู ค่าพยากรณ์ยังไม่แน่นอน">ข้อมูลน้อย</span>}</div></div></td>
+                    <td data-label="พยากรณ์"><div><span className={`fc-pill ${tone}`}>{r.available <= 0 ? 'หมดแล้ว' : r.left == null ? 'ไม่มีข้อมูลการใช้' : `หมดใน ${r.left} วัน`}</span><div style={{ fontSize: 12, color: '#667487' }}>{r.text}{method === 'robust' && r.spike && <span className="fc-tag" title="มีสัปดาห์ที่เบิกสูงผิดปกติ ระบบตัดส่วนเกินออกก่อนคำนวณ">ตัดค่าสูงผิดปกติ</span>}{r.confidence === 'low' && r.avgDaily > 0 && <span className="fc-tag" title="มีรายการเบิกน้อยกว่า 3 ครั้งในช่วงที่ดู ค่าพยากรณ์ยังไม่แน่นอน">ข้อมูลน้อย</span>}</div></div></td>
                     <td data-label="จุดสั่งซื้อ" className="num">{fmt(r.rop)}</td>
                     <td data-label="ควรสั่ง" className="num"><b>{r.qty > 0 ? Math.ceil(r.qty).toLocaleString('th-TH') : '-'}</b></td>
                     <td><button className="refresh-button btn-sm" type="button" onClick={() => openPage?.('stock-card', r.id)}>การ์ด</button></td>
