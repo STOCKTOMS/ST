@@ -459,7 +459,14 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     !customerName.trim() && 'ชื่อลูกค้า',
     items.length === 0 && 'รายการวัสดุ',
   ].filter(Boolean);
-  const overStock = selectedPart && parseQuantity(quantityText) > stockSummary(selectedPart).available;
+  // เตือนเมื่อ (จำนวนที่อยู่ในใบเบิกแล้ว + จำนวนที่กำลังจะเพิ่ม) เกินยอดที่เบิกได้ ไม่ใช่นับเฉพาะจำนวนที่พิมพ์อยู่
+  const pendingQuantity = parseQuantity(quantityText);
+  const alreadyInRequest = selectedPart
+    ? Number(items.find((row) => row.part.id === selectedPart.id)?.quantity) || 0
+    : 0;
+  const stockLimit = selectedPart ? stockSummary(selectedPart).available : 0;
+  const totalAfterAdd = Math.round((alreadyInRequest + (pendingQuantity ?? 0)) * 100) / 100;
+  const overStock = Boolean(selectedPart) && pendingQuantity !== null && totalAfterAdd > stockLimit;
 
   const exportCreatedPdf = async () => {
     if (!createdRequest || exporting) return;
@@ -668,7 +675,13 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
               <button type="button" className="btn btn-primary" onClick={addItem} disabled={!canAdd}>
                 <Icon name="plus" size={16} /> เพิ่มลงใบเบิก
               </button>
-              {overStock && <small className="cr-warn cr-full">จำนวนที่ขอมากกว่ายอดที่เบิกได้ตอนนี้</small>}
+              {overStock && (
+                <small className="cr-warn cr-full">
+                  {alreadyInRequest > 0
+                    ? `รวมกับที่อยู่ในใบเบิกแล้ว ${alreadyInRequest.toLocaleString('th-TH')} ${selectedPart.unit || 'ชิ้น'} เป็น ${totalAfterAdd.toLocaleString('th-TH')} ${selectedPart.unit || 'ชิ้น'} มากกว่ายอดที่เบิกได้ (${stockLimit.toLocaleString('th-TH')} ${selectedPart.unit || 'ชิ้น'})`
+                    : 'จำนวนที่ขอมากกว่ายอดที่เบิกได้ตอนนี้'}
+                </small>
+              )}
             </div>
           </div>
 
