@@ -311,7 +311,8 @@ describe('CycleCountPage: ยืนยันผลนับ', () => {
     expect((await screen.findByRole('status')).textContent).toBe('สำเร็จ 1 รายการ');
     expect(h.notify.success).toHaveBeenCalledWith('บันทึกผลนับสำเร็จ 1 รายการ');
     expect(countInput('P1').value).toBe('');
-    expect(draft('W1').counts).toEqual({});
+    // ร่างใน localStorage เขียนใน useEffect หลัง render จึงต้องรอ (เดิมตรวจทันที ทำให้ล้มเป็นบางครั้งตอนเครื่องหนัก)
+    await waitFor(() => expect(draft('W1').counts).toEqual({}));
     await waitFor(() => expect(h.balanceCalls).toBeGreaterThan(before));
   });
 

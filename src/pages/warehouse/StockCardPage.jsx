@@ -145,6 +145,8 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   const [levelSaving, setLevelSaving] = useState(false);
   const [levelMsg, setLevelMsg] = useState('');
   const minInputRef = useRef(null);
+  const loadSeq = useRef(0); // เลขคำขอโหลดล่าสุด: คำตอบของคำขอเก่าที่มาช้าจะถูกทิ้ง (เหมือน ForecastPage / ReturnMaterialPage)
+  const loadedPartRef = useRef(''); // สินค้าที่ข้อมูลบนจอเป็นของมันอยู่ตอนนี้
   const [extraRows, setExtraRows] = useState([]);
   const [extraForm, setExtraForm] = useState(null); // { id?, row_date, list_label, reference_no, qty_in, qty_out, balance, performer_name, note }
   const [extraSaving, setExtraSaving] = useState(false);
@@ -209,12 +211,35 @@ export default function StockCardPage({ openPage, focusId = '' }) {
   useEffect(() => {
     setMinInput(part?.min_stock != null && Number(part.min_stock) > 0 ? String(part.min_stock) : '');
     setMaxInput(part?.max_stock != null && part.max_stock !== '' ? String(part.max_stock) : '');
-    setLevelMsg('');
   }, [part]);
+  // ล้างข้อความผลบันทึกเฉพาะตอนเปลี่ยนสินค้า (ถ้าล้างทุกครั้งที่ part เปลี่ยน ข้อความ "บันทึกแล้ว" จะหายทันที)
+  useEffect(() => {
+    setLevelMsg('');
+  }, [part?.id]);
 
   /* ---------- โหลดความเคลื่อนไหวของสินค้า ---------- */
   const loadCard = useCallback(async (target) => {
     if (!target) return;
+    const seq = (loadSeq.current += 1);
+    const isCurrent = () => seq === loadSeq.current;
+    const clearCardData = () => {
+      setRawRows([]);
+      setBalances([]);
+      setPending([]);
+      setNames({});
+      setExtraRows([]);
+      setOpeningOverride(null);
+      setOpeningEdit(false);
+      setExtraForm(null);
+      setCountForm(null);
+      setEditId(null);
+      setNoteEditId(null);
+    };
+    // เปลี่ยนสินค้า: ล้างข้อมูลของสินค้าตัวเดิมก่อน ไม่ให้การ์ดสรุปแสดงตัวเลขผิดตัวระหว่างโหลด (รีเฟรชสินค้าเดิมไม่ล้าง)
+    if (loadedPartRef.current !== target.id) {
+      loadedPartRef.current = target.id;
+      clearCardData();
+    }
     setLoading(true);
     setError('');
     try {
@@ -284,39 +309,52 @@ export default function StockCardPage({ openPage, focusId = '' }) {
         pendingList = [];
       }
 
+      let openingValue = null;
       try {
-        setOpeningOverride(await loadOpening(target.id));
+        openingValue = await loadOpening(target.id);
       } catch (err) {
         console.error('Load opening error:', err);
-        setOpeningOverride(null);
       }
-      setOpeningEdit(false);
 
+      let extra = [];
       try {
-        setExtraRows(await loadExtraRows(target.id));
+        extra = await loadExtraRows(target.id);
       } catch (err) {
         console.error('Load extra rows error:', err);
-        setExtraRows([]);
       }
+      const refRows = await applyRequestRefs(rows, { stockCard: true });
+
+      // ตั้งค่าทุกอย่างพร้อมกันตอนท้ายเท่านั้น และทิ้งทั้งหมดถ้ามีคำขอที่ใหม่กว่าแล้ว
+      if (!isCurrent()) return;
+      setOpeningOverride(openingValue);
+      setOpeningEdit(false);
+      setExtraRows(extra);
       setPending(pendingList);
-      setRawRows(await applyRequestRefs(rows, { stockCard: true }));
+      setRawRows(refRows);
       setBalances(balanceResult.error ? [] : balanceResult.data ?? []);
       setWarehouses(warehouseResult.error ? [] : warehouseResult.data ?? []);
       setNames(nameMap);
     } catch (err) {
+      if (!isCurrent()) return;
       console.error('Load stock card error:', err);
       setError(`โหลดสต็อคการ์ดไม่สำเร็จ: ${err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS ของ stock_transactions'}`);
-      setRawRows([]);
-      setPending([]);
+      clearCardData(); // ไม่ปล่อยยอด/บรรทัดเพิ่มของรอบก่อนค้างอยู่ในการ์ดสรุป
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
+  // โหลดใหม่เฉพาะเมื่อ "เปลี่ยนสินค้า" (ผูกกับ id ไม่ใช่ตัว object: บันทึก Min/Max แล้ว allParts ถูกแทนที่ ไม่ต้องโหลดการ์ดซ้ำ)
+  const activePartId = part?.id ?? '';
   useEffect(() => {
-     
-    if (part) loadCard(part);
-  }, [part, loadCard]);
+    if (activePartId) {
+      loadCard({ id: activePartId });
+    } else {
+      loadSeq.current += 1; // เลิกรอคำตอบของสินค้าที่เลือกไว้ก่อนหน้า
+      loadedPartRef.current = '';
+      setLoading(false);
+    }
+  }, [activePartId, loadCard]);
 
   /* ---------- คำนวณสมุดบัญชีสต็อก ---------- */
   const hasWarehouseColumn = rawRows.some((r) => r.warehouse_id);
@@ -942,7 +980,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
                   <button type="button" className="sc-level-cancel" onClick={resetLevels} disabled={levelSaving}>ยกเลิก</button>
                 </div>
               )}
-              {levelMsg && !levelDirty && (
+              {levelMsg && (
                 <small style={{ display: 'block', marginTop: 4, fontSize: 11, color: levelMsg.startsWith('บันทึกไม่สำเร็จ') ? '#b91c1c' : '#15803d' }}>{levelMsg}</small>
               )}
             </div>
