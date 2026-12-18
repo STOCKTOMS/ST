@@ -45,6 +45,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
   const [returns, setReturns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false); // โหลดรายการพลาด: ห้ามขึ้นข้อความ "ไม่มีใบคืนของ" (คลังจะเข้าใจผิดว่าไม่มีของให้รับ)
   const [pageMessage, setPageMessage] = useState('');
   const [expandedId, setExpandedId] = useState('');
   const [details, setDetails] = useState({});
@@ -53,14 +54,18 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
   const [notes, setNotes] = useState({});
   const [submittingId, setSubmittingId] = useState('');
   const submittingRef = useRef(false);
+  const loadSeq = useRef(0); // เลขคำขอโหลดรายการล่าสุด: คำตอบของคำขอเก่าที่มาช้าจะถูกทิ้ง
+  const stockReceivedIds = useRef(new Set()); // ใบที่เข้าสต็อกไปแล้วแต่ปิดใบไม่สำเร็จ: กันกดรับซ้ำ (สต็อกจะเพิ่มซ้ำ)
   const [search, setSearch] = useState('');
   const [warehouses, setWarehouses] = useState([]); // ใช้เลือกคลังเฉพาะใบคืนของเปล่า
   const [warehouseId, setWarehouseId] = useState('');
 
   // โหลดใบคืนของที่ผู้ขอเบิกส่งมา และรอคลังตรวจรับ
   const loadReturns = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setPageError('');
+    setLoadFailed(false);
     try {
       const { data, error } = await supabase
         .from('stock_return_requests')
@@ -93,19 +98,29 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
 
       // ใบคืนของเปล่า (ไม่อ้างอิงใบเบิก) ที่ผู้อนุมัติอนุมัติแล้ว: แสดงรวมในรายการเดียวกัน เรียงเก่าสุดขึ้นก่อน
       const blankRows = await loadPendingBlankReturnReceives();
+      let warehouseError = null;
+      let whData = [];
       if (blankRows.length) {
-        const { data: whData } = await supabase.from('warehouses').select('id, name').order('name');
-        setWarehouses(whData ?? []);
-        setWarehouseId((current) => current || whData?.[0]?.id || '');
+        const whResult = await supabase.from('warehouses').select('id, name').order('name');
+        warehouseError = whResult.error;
+        whData = whResult.data ?? [];
+      }
+      if (seq !== loadSeq.current) return; // มีคำขอโหลดที่ใหม่กว่าแล้ว
+      if (blankRows.length) {
+        setWarehouses(whData);
+        setWarehouseId((current) => current || whData[0]?.id || '');
+        if (warehouseError) setPageError(`โหลดรายชื่อคลังไม่สำเร็จ (รับคืนใบคืนของเปล่าไม่ได้จนกว่าจะโหลดคลังได้): ${errorText(warehouseError)}`);
       }
       setReturns(
         [...regularRows, ...blankRows].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
       );
     } catch (error) {
+      if (seq !== loadSeq.current) return;
       console.error('Load pending stock return requests error:', error);
+      setLoadFailed(true);
       setPageError(`โหลดใบคืนของไม่สำเร็จ: ${errorText(error)}`);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, []);
 
@@ -113,8 +128,8 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
     loadReturns();
   }, [loadReturns]);
 
-  const toggleDetails = async (header) => {
-    if (expandedId === header.id) {
+  const toggleDetails = async (header, retry = false) => {
+    if (expandedId === header.id && !retry) {
       setExpandedId('');
       return;
     }
@@ -282,12 +297,20 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
     if (submittingRef.current) return;
     const detail = details[header.id];
     if (!detail) return;
+    if (stockReceivedIds.current.has(header.id)) {
+      setPageError(`ใบคืนของ ${returnNoOf(header)} บันทึกเข้าสต็อกไปแล้ว ห้ามรับคืนซ้ำ กรุณาแจ้งผู้ดูแลระบบให้ปิดใบคืนของ`);
+      return;
+    }
 
     const items = [];
     for (const row of detail.rows) {
       const quantity = Number(quantities[`${header.id}:${row.line.request_item_id}`] || 0);
-      if (!Number.isFinite(quantity) || quantity <= 0) continue;
       const code = row.item?.part?.part_code || 'สินค้า';
+      if (!Number.isFinite(quantity) || quantity < 0) {
+        setPageError(`จำนวนรับคืนของ ${code} ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป`);
+        return;
+      }
+      if (quantity === 0) continue;
       if (quantity > row.requested) {
         setPageError(`จำนวนรับคืนของ ${code} เกินจำนวนที่ระบุในใบคืนของ (${numberText(row.requested)})`);
         return;
@@ -376,6 +399,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
         }));
         if (error) throw error;
         stockReceived = true;
+        stockReceivedIds.current.add(header.id);
         try {
           await markHeader(header, 'received', note);
         } catch (firstError) {
@@ -486,7 +510,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
     const target = returns.find((row) => row.id === focusId);
     if (target) {
       if (expandedId !== target.id) toggleDetails(target);
-    } else {
+    } else if (!pageError) {
       setPageMessage('ไม่พบใบคืนของที่ระบุในรายการที่รอดำเนินการ (อาจถูกดำเนินการไปแล้ว)');
     }
     // focusedRef กันไม่ให้เปิดซ้ำ จึงตั้งใจไม่ใส่ expandedId/toggleDetails ใน deps
@@ -578,7 +602,14 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
         )}
 
         <div style={{ minWidth: 0 }}>
-          {!header._blank && (detailLoadingId === header.id || !detail) ? (
+          {!header._blank && !detail && detailLoadingId !== header.id ? (
+            <div style={{ display: 'grid', gap: 10, justifyItems: 'start' }}>
+              <p className="description">โหลดรายละเอียดใบคืนของไม่สำเร็จ</p>
+              <button type="button" className="btn-action btn-cancel" onClick={() => toggleDetails({ ...header }, true)}>
+                ลองโหลดอีกครั้ง
+              </button>
+            </div>
+          ) : !header._blank && !detail ? (
             <p className="description">กำลังโหลดรายละเอียด...</p>
           ) : (
                     <>
@@ -759,6 +790,11 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
 
       {loading ? (
         <div className="request-list-empty">กำลังโหลดใบคืนของ...</div>
+      ) : filteredReturns.length === 0 && loadFailed ? (
+        <div className="request-list-empty">
+          <span className="request-list-empty-title">โหลดรายการไม่สำเร็จ</span>
+          กดปุ่มรีเฟรชเพื่อลองใหม่
+        </div>
       ) : filteredReturns.length === 0 ? (
         <div className="request-list-empty">
           <span className="request-list-empty-title">ไม่พบใบคืนของ</span>
