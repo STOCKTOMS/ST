@@ -61,6 +61,7 @@ function Fireworks() {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const g = canvas.getContext('2d');
+    if (!g) return undefined; // เบราว์เซอร์ไม่รองรับ canvas: ข้ามพลุ ไม่ให้ทั้งหน้า Dashboard พัง
     let w = 0;
     let h = 0;
     const resize = () => {
@@ -187,14 +188,14 @@ function AgeBadge({ row }) {
 /** หน้าหลัก (Dashboard) แยกมุมมองตามบทบาท: ผู้เบิก / ผู้อนุมัติ / หัวหน้าคลัง / admin */
 export default function DashboardPage({
   dashboardRequestCounts,
-  dashboardRequests,
+  dashboardRequests = [],
   dashboardLoading,
   dashboardError,
   isAdmin,
   isApprover,
   isStoreHead,
   openPage,
-  onRefresh,
+  onRefresh = () => {},
   userName,
   currentUserId = '',
 }) {
@@ -251,6 +252,7 @@ export default function DashboardPage({
   // หยุดเพลงเมื่อออกจากหน้านี้
   useEffect(
     () => () => {
+      clearTimeout(ghostTimer.current);
       stopHalloweenIntro();
       stopChristmasIntro();
       stopNewYearIntro();
