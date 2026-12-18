@@ -136,9 +136,12 @@ export default function LowStockPage({ openPage }) {
 
   // เลือกสินค้าจากช่องค้นหา: ตั้งประเภทหลักและรายการสินค้าให้ตรง แล้วล้างคำค้น (เหมือนหน้า "รายการสินค้า")
   function handlePartPick(picked) {
-    setCategory(picked.category || getCategoryCode(picked));
+    const pickedCategory = picked.category || getCategoryCode(picked);
+    setCategory(pickedCategory);
     setProductId(picked.id);
-    setSearch('');
+    // สินค้าที่ไม่มีประเภทหลัก (ไม่มีรหัส) ใช้ตัวกรองสินค้าไม่ได้ เพราะช่องสินค้าต้องเลือกประเภทก่อน
+    // ถ้าล้างคำค้นรายการจะเด้งกลับเป็นทุกตัว จึงคงชื่อสินค้าไว้ในช่องค้นหาแทน
+    setSearch(pickedCategory ? '' : String(picked.part_name || ''));
   }
 
   async function downloadPdf() {
