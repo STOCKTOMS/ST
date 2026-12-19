@@ -5,6 +5,11 @@ const HEAD_ROLES = ['approver', 'department_approver'];
 const REQUESTER_ROLE = 'requester';
 const NO_POSITION = 'ไม่ระบุตำแหน่ง';
 
+// ผู้ใช้หนึ่งคนมีได้หลายแถวใน user_roles: ให้บทบาทหัวหน้าชนะ requester เสมอ ไม่ขึ้นกับลำดับแถวที่ฐานข้อมูลส่งมา
+function pickEffectiveRole(userRoles) {
+  return ['approver', 'department_approver', REQUESTER_ROLE].find((role) => userRoles.includes(role)) || REQUESTER_ROLE;
+}
+
 function personName(person) {
   return person.full_name?.trim() || `${person.first_name || ''} ${person.last_name || ''}`.trim() || 'ไม่ระบุชื่อ';
 }
@@ -94,7 +99,7 @@ export default function ChainOfCommandPage() {
         ...profile,
         member_key: `profile-${profile.user_id}`,
         source: 'profile',
-        effective_role: roles.filter((item) => String(item.user_id) === String(profile.user_id)).map((item) => item.role).find((role) => ['approver', 'department_approver', 'requester'].includes(role)) || 'requester',
+        effective_role: pickEffectiveRole(roles.filter((item) => String(item.user_id) === String(profile.user_id)).map((item) => item.role)),
       }));
     return [...directoryMembers, ...profileMembers].filter((person) => person.is_active !== false);
   }, [directory, profiles, roles]);
