@@ -65,6 +65,7 @@ export default function BlankReturnPage() {
   const [customerName, setCustomerName] = useState('');
   const [departments, setDepartments] = useState([]);
   const [departmentId, setDepartmentId] = useState('');
+  const [departmentsReady, setDepartmentsReady] = useState(false); // โหลดแผนกเสร็จแล้ว (สำเร็จหรือไม่ก็ตาม) ก่อนถึงจะส่งใบได้
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
@@ -103,6 +104,8 @@ export default function BlankReturnPage() {
         }
       } catch (error) {
         console.warn('Load departments for blank return failed:', error);
+      } finally {
+        if (active) setDepartmentsReady(true);
       }
     })();
     return () => { active = false; };
@@ -197,6 +200,7 @@ export default function BlankReturnPage() {
     setPageError('');
     setPageMessage('');
 
+    if (!departmentsReady) return setPageError('กำลังโหลดแผนกของคุณ กรุณารอสักครู่แล้วกดส่งอีกครั้ง');
     if (items.length === 0) return setPageError('กรุณาเพิ่มรายการสินค้าที่ต้องการคืนอย่างน้อย 1 รายการ');
     if (!reason.trim()) return setPageError('กรุณาระบุเหตุผลในการคืนของ');
     if (!jobName.trim()) return setPageError('กรุณาระบุชื่องาน');
@@ -424,8 +428,8 @@ export default function BlankReturnPage() {
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" type="submit" disabled={submitting || items.length === 0}>
-              {submitting ? 'กำลังส่งใบคืนของ...' : 'ส่งใบคืนของให้ผู้อนุมัติ'}
+            <button className="btn btn-primary" type="submit" disabled={submitting || !departmentsReady || items.length === 0}>
+              {submitting ? 'กำลังส่งใบคืนของ...' : !departmentsReady ? 'กำลังโหลดแผนก...' : 'ส่งใบคืนของให้ผู้อนุมัติ'}
             </button>
             <button
               type="button"

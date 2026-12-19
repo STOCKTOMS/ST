@@ -78,6 +78,7 @@ afterEach(() => {
 async function renderPage() {
   render(<BlankReturnPage />);
   await waitFor(() => expect(screen.queryByText(/กำลังโหลดรายการสินค้า/)).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('button', { name: /กำลังโหลดแผนก/ })).toBeNull());
 }
 const qtyInput = () => screen.getByPlaceholderText('เช่น 2 หรือ 1.25');
 const field = (name) => screen.getByLabelText(new RegExp(name));
@@ -122,6 +123,27 @@ describe('โหลดข้อมูลเริ่มต้น', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
     await act(async () => { release(PARTS); });
     expect(screen.getByRole('searchbox')).toBeTruthy();
+  });
+
+  it('ยังโหลดแผนกไม่เสร็จ → ปุ่มส่งล็อกและบอกว่ากำลังโหลดแผนก พอโหลดเสร็จใบส่งพร้อมแผนก', async () => {
+    let release;
+    h.user = () => new Promise((resolve) => { release = resolve; });
+    render(<BlankReturnPage />);
+    await waitFor(() => expect(screen.queryByText(/กำลังโหลดรายการสินค้า/)).toBeNull());
+    fillJob();
+    addPart('BRG', '1');
+    const waiting = screen.getByRole('button', { name: 'กำลังโหลดแผนก...' });
+    expect(waiting.disabled).toBe(true);
+    // กดส่งด้วย Enter ในฟอร์ม (ข้ามปุ่มที่ล็อก) ต้องไม่ถามยืนยันและไม่เรียก RPC
+    await act(async () => { fireEvent.submit(waiting.closest('form')); });
+    expect(alertText()).toMatch(/กำลังโหลดแผนก/);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+    await act(async () => { release({ data: { user: { id: 'u1' } }, error: null }); });
+    await waitFor(() => expect(submitButton().disabled).toBe(false));
+    await submit();
+    expect(confirmSpy.mock.calls[0][0]).toContain('ของแผนก ซ่อมบำรุง');
+    expect(h.rpc.mock.calls[0][1].p_department_id).toBe('d1');
   });
 
   it('โหลดรายการสินค้าพลาด → แจ้ง error และฟอร์มยังเปิดได้', async () => {
