@@ -68,6 +68,7 @@ export default function BlankReturnPage() {
   const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
+  const [scanMiss, setScanMiss] = useState(''); // รหัสที่สแกนแล้วไม่พบในรายการสินค้า
   const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบคืนของเปล่า
   const submittingRef = useRef(false);
 
@@ -122,6 +123,7 @@ export default function BlankReturnPage() {
 
   // เลือกจากช่องค้นหา/สแกนบาร์โค้ด: ตั้งประเภทหลักให้ตรงกับสินค้าด้วย
   function pickPart(part) {
+    setScanMiss('');
     setSelectedPart(part);
     setCategory(categoryOf(part));
     setPartSearch(`${part.part_code} — ${part.part_name}`);
@@ -147,7 +149,7 @@ export default function BlankReturnPage() {
       if (found) {
         return current.map((row) =>
           row.part.id === selectedPart.id
-            ? { ...row, quantity: String(Math.round((Number(row.quantity) + quantity) * 100) / 100) }
+            ? { ...row, quantity: String(Math.round(((Number(row.quantity) || 0) + quantity) * 100) / 100) }
             : row
         );
       }
@@ -172,6 +174,7 @@ export default function BlankReturnPage() {
     setSelectedPart(null);
     setPartSearch('');
     setQuantityText('');
+    setScanMiss('');
     setPhotos([]);
   }
 
@@ -292,7 +295,7 @@ export default function BlankReturnPage() {
                   <PartSearchBox
                     parts={parts}
                     value={partSearch}
-                    onChange={(text) => { setPartSearch(text); setSelectedPart(null); }}
+                    onChange={(text) => { setPartSearch(text); setSelectedPart(null); setScanMiss(''); }}
                     onPick={pickPart}
                     disabled={submitting}
                   />
@@ -300,11 +303,22 @@ export default function BlankReturnPage() {
                 <ScanButton
                   onDetected={(code) => {
                     const found = parts.find((p) => String(p.part_code).toLowerCase() === String(code).trim().toLowerCase());
-                    if (found) pickPart(found);
-                    else setPartSearch(String(code));
+                    if (found) {
+                      pickPart(found);
+                    } else {
+                      // ไม่พบ: ต้องล้างสินค้าที่เลือกไว้ก่อนหน้า ไม่งั้นช่องค้นหาแสดงรหัสที่สแกนแต่ปุ่มเพิ่มจะเพิ่มสินค้าเดิม
+                      setSelectedPart(null);
+                      setPartSearch(String(code));
+                      setScanMiss(String(code).trim());
+                    }
                   }}
                 />
               </div>
+              {scanMiss && (
+                <span role="note" style={{ color: '#b45309', fontWeight: 400 }}>
+                  ไม่พบสินค้ารหัส {scanMiss} ในรายการสินค้า — ตรวจรหัสอีกครั้ง หรือค้นหาด้วยชื่อสินค้า
+                </span>
+              )}
             </div>
             <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
               <label className="form-row" style={label}>
