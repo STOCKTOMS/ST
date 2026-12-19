@@ -53,12 +53,18 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
   }, [isAdmin, userId]);
 
   async function saveWatch(patch) {
+    const previous = watch;
     const next = { ...watch, ...patch };
+    setError('');
     setWatch(next);
     const { error: err } = await supabase
       .from('admin_watch_settings')
       .upsert({ user_id: userId, ...next, updated_at: new Date().toISOString() });
-    if (err) setError(`บันทึกการตั้งค่าไม่สำเร็จ: ${err.message}`);
+    if (err) {
+      // บันทึกไม่สำเร็จ → คืนค่าเดิม ไม่ให้ช่องติ๊กโชว์ค่าที่ไม่ได้ถูกบันทึกจริง
+      setWatch(previous);
+      setError(`บันทึกการตั้งค่าไม่สำเร็จ: ${err.message}`);
+    }
   }
 
   const loadLink = useCallback(async () => {
@@ -89,11 +95,14 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
   useEffect(() => {
     if (!code) return undefined;
     pollRef.current = setInterval(async () => {
-      setNow(Date.now());
       const data = await loadLink();
       if (data) setCode(null);
     }, 3000);
-    return () => clearInterval(pollRef.current);
+    const tick = setInterval(() => setNow(Date.now()), 1000); // นับถอยหลังเดินทุกวินาที
+    return () => {
+      clearInterval(pollRef.current);
+      clearInterval(tick);
+    };
   }, [code, loadLink]);
 
   async function createCode() {
@@ -103,6 +112,7 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
       const { data, error: err } = await supabase.rpc('create_line_link_code');
       if (err) throw err;
       const row = Array.isArray(data) ? data[0] : data;
+      if (!row?.code) throw new Error('ระบบไม่ได้ส่งรหัสกลับมา');
       setCode(row);
       setNow(Date.now());
     } catch (err) {
@@ -114,6 +124,7 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
 
   async function toggleEnabled() {
     setBusy(true);
+    setError('');
     const { error: err } = await supabase
       .from('line_links')
       .update({ enabled: !link.enabled })
@@ -126,9 +137,10 @@ export default function LineSettingsPage({ userId, isAdmin = false }) {
   async function unlink() {
     if (!window.confirm('ยกเลิกการเชื่อมต่อ LINE ใช่หรือไม่?')) return;
     setBusy(true);
+    setError('');
     const { error: err } = await supabase.from('line_links').delete().eq('user_id', userId);
-    if (err) setError(err.message);
-    setLink(null);
+    if (err) setError(`ยกเลิกการเชื่อมต่อไม่สำเร็จ: ${err.message}`); // ยังเชื่อมอยู่จริง จึงไม่ล้างสถานะบนหน้าจอ
+    else setLink(null);
     setBusy(false);
   }
 

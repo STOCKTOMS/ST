@@ -1,5 +1,5 @@
 import Icon from '../../components/common/Icon.jsx';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 
 const PAGE_SIZE = 50;
@@ -90,6 +90,7 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
   const [scope, setScope] = useState('all'); // all = ทุกคน (เฉพาะ admin) | mine = ของฉัน
   const [roleFilter, setRoleFilter] = useState('all');
   const [reloadKey, setReloadKey] = useState(0);
+  const generationRef = useRef(0); // เลขรอบการโหลด: เปลี่ยนตัวกรอง/รีเฟรชแล้ว คำตอบ "โหลดเพิ่ม" ของรอบเก่าต้องถูกทิ้ง
 
   const showAll = isAdmin && scope === 'all';
 
@@ -162,9 +163,11 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
     if (!userId) return undefined;
 
     let active = true;
+    generationRef.current += 1;
 
     async function load() {
       setLoading(true);
+      setLoadingMore(false);
       setError('');
 
       try {
@@ -194,17 +197,20 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
   }, [userId, loadPage, reloadKey]);
 
   async function handleLoadMore() {
+    const generation = generationRef.current;
     setLoadingMore(true);
+    setError('');
 
     try {
       const rows = await loadPage(items.length);
+      if (generation !== generationRef.current) return; // ตัวกรองเปลี่ยนระหว่างรอ: ไม่เอาแถวเก่าไปต่อท้ายรายการใหม่
       setItems((current) => [...current, ...rows]);
       setHasMore(rows.length === PAGE_SIZE);
     } catch (err) {
       console.error('Load more notifications error:', err);
-      setError(`โหลดเพิ่มไม่สำเร็จ: ${err?.message || ''}`);
+      if (generation === generationRef.current) setError(`โหลดเพิ่มไม่สำเร็จ: ${err?.message || ''}`);
     } finally {
-      setLoadingMore(false);
+      if (generation === generationRef.current) setLoadingMore(false);
     }
   }
 
@@ -293,7 +299,13 @@ export default function NotificationHistoryPage({ userId, isAdmin = false }) {
       {loading ? (
         <p className="empty-state">กำลังโหลดประวัติ...</p>
       ) : visibleItems.length === 0 ? (
-        <p className="empty-state">ยังไม่มีประวัติการแจ้งเตือน</p>
+        <p className="empty-state">
+          {keyword && hasMore
+            ? 'ไม่พบในรายการที่โหลดแล้ว ลองกด “โหลดเพิ่ม” เพื่อค้นหาในรายการที่เก่ากว่า'
+            : keyword
+              ? 'ไม่พบรายการที่ตรงกับคำค้นหา'
+              : 'ยังไม่มีประวัติการแจ้งเตือน'}
+        </p>
       ) : (
         <div className="table-wrap table-wrap-sticky">
           <table className="parts-table stack-table">
