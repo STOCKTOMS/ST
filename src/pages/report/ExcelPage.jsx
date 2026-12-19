@@ -15,6 +15,21 @@ import DateRangeChips from '../../components/common/DateRangeChips.jsx';
  */
 const num = (v) => Number(v || 0);
 const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `x-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+// เซลล์ว่าง/ข้อความว่าง/เว้นวรรคล้วน (เช่น สูตรที่ได้ผลเป็น "") ต้องไม่ถูกตีเป็น 0 เพราะ Number('') === 0
+const isBlank = (v) => v == null || String(v).trim() === '';
+// รหัสซ้ำในไฟล์: เก็บเฉพาะแถวแรกที่ใช้ได้ แถวหลัง ๆ ทำเครื่องหมายเป็นปัญหา ไม่ให้เขียนทับกันเงียบ ๆ
+function markDuplicates(rows) {
+  const seen = new Set();
+  return rows.map((r) => {
+    if (r.problem || !r.part) return r;
+    if (seen.has(r.part.id)) return { ...r, problem: 'รหัสซ้ำในไฟล์ (ใช้เฉพาะแถวแรก)' };
+    seen.add(r.part.id);
+    return r;
+  });
+}
+const BALANCE_EXPORT_CAP = 50000;
+const MOVEMENT_EXPORT_CAP = 100000;
+const PREVIEW_ROWS = 200;
 const HEAD_PARTS = ['รหัส', 'ชื่อสินค้า', 'ประเภทหลัก', 'หน่วย', 'จุดขั้นต่ำ'];
 
 export default function ExcelPage({ canReset = false }) {
@@ -35,10 +50,20 @@ export default function ExcelPage({ canReset = false }) {
 
   useEffect(() => {
     if (!canReset || warehouses) return;
-    supabase.from('warehouses').select('id, name').order('name').then(({ data }) => {
-      setWarehouses(data ?? []);
-      if ((data ?? []).length === 1) setResetWh(data[0].id);
-    });
+    let active = true;
+    (async () => {
+      try {
+        const { data, error: whErr } = await supabase.from('warehouses').select('id, name').order('name');
+        if (whErr) throw whErr;
+        if (!active) return;
+        setWarehouses(data ?? []);
+        if ((data ?? []).length === 1) setResetWh(data[0].id);
+      } catch (e) {
+        // ปล่อย warehouses เป็น null เพื่อให้ลองโหลดใหม่ตอนเลือกไฟล์ยอดนับ และบอกผู้ใช้ว่าทำไมช่องเลือกคลังว่าง
+        if (active) setError(`โหลดรายการคลังไม่สำเร็จ: ${e?.message || e}`);
+      }
+    })();
+    return () => { active = false; };
   }, [canReset, warehouses]);
 
   const run = async (label, fn) => { setBusy(label); setError(''); try { await fn(); } catch (e) { setError(`${label}ไม่สำเร็จ: ${e?.message || e}`); } finally { setBusy(''); } };
@@ -53,31 +78,37 @@ export default function ExcelPage({ canReset = false }) {
     const wName = new Map((wh.data ?? []).map((w) => [w.id, w.name]));
     const pMap = new Map(parts.map((p) => [p.id, p]));
     const out = [['รหัส', 'ชื่อสินค้า', 'คลัง', 'หน่วย', 'คงเหลือ', 'จอง', 'พร้อมเบิก']];
-    for (let f = 0; f < 50000; f += 1000) {
+    let truncated = true;
+    for (let f = 0; f < BALANCE_EXPORT_CAP; f += 1000) {
       const { data, error: err } = await supabase.from('stock_balances').select('part_id, warehouse_id, quantity_on_hand, quantity_reserved').order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
       if (err) throw err;
       for (const b of data ?? []) { const p = pMap.get(b.part_id); if (p) out.push([p.part_code, p.part_name, wName.get(b.warehouse_id) || '', p.unit || '', num(b.quantity_on_hand), num(b.quantity_reserved), num(b.quantity_on_hand) - num(b.quantity_reserved)]); }
-      if ((data ?? []).length < 1000) break;
+      if ((data ?? []).length < 1000) { truncated = false; break; }
     }
     await exportRowsToXlsx('balances', 'ยอดคงเหลือ', out);
+    if (truncated) setError(`ส่งออกแล้ว แต่ข้อมูลอาจไม่ครบ: ระบบส่งออกยอดคงเหลือได้สูงสุด ${BALANCE_EXPORT_CAP.toLocaleString('en-US')} แถวต่อครั้ง`);
   });
 
   const exportMovements = () => run('ส่งออกความเคลื่อนไหว', async () => {
+    if (!from || !to) throw new Error('กรุณาเลือกช่วงวันที่');
+    if (from > to) throw new Error('วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด');
     const parts = await loadAllActiveParts();
     const pMap = new Map(parts.map((p) => [p.id, p]));
     const out = [['วันที่', 'รหัส', 'ชื่อสินค้า', 'ประเภทรายการ', 'จำนวน(+/-)', 'อ้างอิง']];
     const startIso = `${from}T00:00:00+07:00`; const endIso = `${to}T23:59:59+07:00`;
-    for (let f = 0; f < 100000; f += 1000) {
+    let truncated = true;
+    for (let f = 0; f < MOVEMENT_EXPORT_CAP; f += 1000) {
       const { data, error: err } = await supabase.from('stock_transactions').select('*').gte('created_at', startIso).lte('created_at', endIso).order('created_at').order('id').range(f, f + 999);
       if (err) throw err;
       for (const r of await applyRequestRefs(data ?? [])) { const p = pMap.get(r.part_id); out.push([new Date(r.created_at).toLocaleString('th-TH'), p?.part_code || '', p?.part_name || '', r.transaction_type || '', num(r.quantity_delta), r.reference_no || r.reference_id || '']); }
-      if ((data ?? []).length < 1000) break;
+      if ((data ?? []).length < 1000) { truncated = false; break; }
     }
     await exportRowsToXlsx(`movements-${from}_${to}`, 'ความเคลื่อนไหว', out);
+    if (truncated) setError(`ส่งออกแล้ว แต่ข้อมูลอาจไม่ครบ: ระบบส่งออกความเคลื่อนไหวได้สูงสุด ${MOVEMENT_EXPORT_CAP.toLocaleString('en-US')} แถวต่อครั้ง กรุณาแบ่งช่วงวันที่ให้สั้นลง`);
   });
 
-  const downloadTemplate = (kind) => exportRowsToXlsx(kind === 'parts' ? 'template-parts' : 'template-count', 'แม่แบบ',
-    kind === 'parts' ? [HEAD_PARTS, ['A-001', 'ตัวอย่างสินค้า', 'A', 'ชิ้น', 10]] : [['รหัส', 'จำนวนที่นับได้'], ['A-001', 25]]);
+  const downloadTemplate = (kind) => run('ดาวน์โหลดแม่แบบ', () => exportRowsToXlsx(kind === 'parts' ? 'template-parts' : 'template-count', 'แม่แบบ',
+    kind === 'parts' ? [HEAD_PARTS, ['A-001', 'ตัวอย่างสินค้า', 'A', 'ชิ้น', 10]] : [['รหัส', 'จำนวนที่นับได้'], ['A-001', 25]]));
 
   async function pickFile(kind, file) {
     if (!file) return;
@@ -89,18 +120,21 @@ export default function ExcelPage({ canReset = false }) {
       if (kind === 'parts') {
         const rows = body.map((r) => {
           const p = byCode.get(String(r[0]).trim().toLowerCase());
-          const min = r[4] === '' || r[4] == null ? null : Number(r[4]);
-          const problem = !p ? 'ไม่พบรหัสสินค้านี้ (นำเข้าได้เฉพาะสินค้าที่มีอยู่)' : min != null && (Number.isNaN(min) || min < 0) ? 'จุดขั้นต่ำไม่ถูกต้อง' : '';
+          const min = isBlank(r[4]) ? null : Number(r[4]);
+          const problem = !p ? 'ไม่พบรหัสสินค้านี้ (นำเข้าได้เฉพาะสินค้าที่มีอยู่)' : min != null && (!Number.isFinite(min) || min < 0) ? 'จุดขั้นต่ำไม่ถูกต้อง' : '';
           return { code: String(r[0]).trim(), part: p, name: String(r[1] ?? '').trim(), unit: String(r[3] ?? '').trim(), min, problem };
         });
-        setPreview({ kind, rows });
+        setPreview({ kind, rows: markDuplicates(rows) });
       } else {
-        if (!warehouses) { const { data } = await supabase.from('warehouses').select('id, name').order('name'); setWarehouses(data ?? []); if ((data ?? []).length === 1) setWhId(data[0].id); }
+        let whList = warehouses;
+        if (!whList) { const { data, error: whErr } = await supabase.from('warehouses').select('id, name').order('name'); if (whErr) throw whErr; whList = data ?? []; setWarehouses(whList); }
+        if (whList.length === 1 && !whId) setWhId(whList[0].id);
         const rows = body.map((r) => {
-          const p = byCode.get(String(r[0]).trim().toLowerCase()); const qty = Number(r[1]);
-          return { code: String(r[0]).trim(), part: p, qty, key: uid(), problem: !p ? 'ไม่พบรหัสสินค้า' : Number.isNaN(qty) || qty < 0 ? 'จำนวนไม่ถูกต้อง' : '' };
+          const p = byCode.get(String(r[0]).trim().toLowerCase());
+          const blank = isBlank(r[1]); const qty = blank ? NaN : Number(r[1]);
+          return { code: String(r[0]).trim(), part: p, qty, key: uid(), problem: !p ? 'ไม่พบรหัสสินค้า' : blank ? 'ไม่ได้ระบุจำนวน' : !Number.isFinite(qty) || qty < 0 ? 'จำนวนไม่ถูกต้อง' : '' };
         });
-        setPreview({ kind, rows });
+        setPreview({ kind, rows: markDuplicates(rows) });
       }
     });
   }
@@ -231,7 +265,8 @@ export default function ExcelPage({ canReset = false }) {
           <h4>ตัวอย่างก่อนนำเข้า ({preview.rows.filter((r) => !r.problem).length} ใช้ได้ / {preview.rows.filter((r) => r.problem).length} มีปัญหา)</h4>
           {preview.kind === 'count' && <label>คลัง <select value={whId} onChange={(e) => setWhId(e.target.value)}><option value="">-- เลือกคลัง --</option>{(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}
           <div className="table-wrap"><table className="parts-table"><thead><tr><th>รหัส</th><th>{preview.kind === 'parts' ? 'ชื่อ/หน่วย/ขั้นต่ำ ใหม่' : 'จำนวนที่นับ'}</th><th>สถานะ</th></tr></thead>
-            <tbody>{preview.rows.slice(0, 200).map((r, i) => <tr key={i}><td>{r.code}</td><td>{preview.kind === 'parts' ? `${r.name || '-'} / ${r.unit || '-'} / ${r.min ?? '-'}` : r.qty}</td><td style={{ color: r.problem ? '#b91c1c' : '#047857' }}>{r.problem || 'พร้อมนำเข้า'}</td></tr>)}</tbody></table></div>
+            <tbody>{preview.rows.slice(0, PREVIEW_ROWS).map((r, i) => <tr key={i}><td>{r.code}</td><td>{preview.kind === 'parts' ? `${r.name || '-'} / ${r.unit || '-'} / ${r.min ?? '-'}` : (Number.isNaN(r.qty) ? '-' : r.qty)}</td><td style={{ color: r.problem ? '#b91c1c' : '#047857' }}>{r.problem || 'พร้อมนำเข้า'}</td></tr>)}</tbody></table></div>
+          {preview.rows.length > PREVIEW_ROWS && <p className="description">แสดง {PREVIEW_ROWS} แถวแรกจากทั้งหมด {preview.rows.length.toLocaleString('en-US')} แถว (เมื่อกดนำเข้า ระบบจะนำเข้าทุกแถวที่ใช้ได้ ไม่ใช่เฉพาะที่แสดง)</p>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{btn('นำเข้า', commit)}<button type="button" className="btn btn-neutral" onClick={() => setPreview(null)}>ยกเลิก</button></div>
         </div>
       )}

@@ -341,10 +341,10 @@ describe('readXlsxRows (จำลอง exceljs สำหรับกรณี�
     vi.doUnmock('exceljs');
   });
 
-  it('จำกัดไม่เกิน 20,000 แถว (แถวที่ 20,000 ยังได้ แถวที่ 20,001 ไม่ได้)', async () => {
+  it('ไม่เกิน 20,000 แถว: แถวที่ 20,000 พอดียังอ่านได้ครบ', async () => {
     const ws = {
       eachRow: (_opts, cb) => {
-        for (let i = 1; i <= 20005; i += 1) cb({ values: [undefined, `r${i}`] }, i);
+        for (let i = 1; i <= 20000; i += 1) cb({ values: [undefined, `r${i}`] }, i);
       },
     };
     const mod = await withFakeExcel([ws]);
@@ -352,6 +352,18 @@ describe('readXlsxRows (จำลอง exceljs สำหรับกรณี�
     expect(rows).toHaveLength(20000);
     expect(rows[0]).toEqual(['r1']);
     expect(rows.at(-1)).toEqual(['r20000']);
+    vi.doUnmock('exceljs');
+  });
+
+  it('เกิน 20,000 แถว (แถวที่ 20,001 มีข้อมูล) → throw ไม่ตัดแถวท้ายทิ้งเงียบ ๆ', async () => {
+    const ws = {
+      eachRow: (_opts, cb) => {
+        for (let i = 1; i <= 20001; i += 1) cb({ values: [undefined, `r${i}`] }, i);
+      },
+    };
+    const mod = await withFakeExcel([ws]);
+    await expect(mod.readXlsxRows({ size: 1, arrayBuffer: async () => new ArrayBuffer(1) }))
+      .rejects.toThrow('ไฟล์มีมากกว่า 20,000 แถว กรุณาแบ่งไฟล์แล้วนำเข้าทีละส่วน');
     vi.doUnmock('exceljs');
   });
 });

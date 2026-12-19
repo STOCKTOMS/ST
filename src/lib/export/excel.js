@@ -52,7 +52,8 @@ export async function exportRowsToXlsx(baseName, sheetName, rows) {
   notifyActivity(`ส่งออกไฟล์ Excel "${baseName}" สำเร็จ`, 'info');
 }
 
-/** อ่านไฟล์ .xlsx -> array ของแถว (array ของค่าเซลล์) จากชีตแรก; จำกัดไม่เกิน 20,000 แถว */
+/** อ่านไฟล์ .xlsx -> array ของแถว (array ของค่าเซลล์) จากชีตแรก; ไฟล์เกิน 20,000 แถวจะ throw (ไม่ตัดทิ้งเงียบ ๆ เพราะผู้ใช้จะเข้าใจว่านำเข้าครบ) */
+export const MAX_IMPORT_ROWS = 20000;
 export async function readXlsxRows(file) {
   if (file.size > 10 * 1024 * 1024) throw new Error('ไฟล์ใหญ่เกิน 10 MB');
   const { default: ExcelJS } = await import('exceljs');
@@ -61,11 +62,13 @@ export async function readXlsxRows(file) {
   const ws = wb.worksheets[0];
   if (!ws) throw new Error('ไม่พบชีตในไฟล์');
   const rows = [];
+  let overLimit = false;
   ws.eachRow({ includeEmpty: false }, (row, i) => {
-    if (i > 20000) return;
+    if (i > MAX_IMPORT_ROWS) { overLimit = true; return; }
     const vals = row.values.slice(1).map((c) => (c && typeof c === 'object' ? (c.text ?? c.result ?? '') : c ?? ''));
     rows.push(vals);
   });
+  if (overLimit) throw new Error(`ไฟล์มีมากกว่า ${MAX_IMPORT_ROWS.toLocaleString('en-US')} แถว กรุณาแบ่งไฟล์แล้วนำเข้าทีละส่วน`);
   return rows;
 }
 
