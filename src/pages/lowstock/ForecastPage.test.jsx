@@ -540,3 +540,12 @@ describe('ForecastPage: ส่งออก Excel', () => {
     expect(await alertText()).toContain('disk full');
   });
 });
+
+describe('ForecastPage: ยอดคงเหลือเกินเพดาน 50,000 แถว (REV.80)', () => {
+  it('อ่านไม่ครบ → แจ้ง error ไม่คำนวณจุดสั่งซื้อจากยอดที่ไม่ครบ', async () => {
+    h.balances = Array.from({ length: 50001 }, (_, i) => ({ part_id: `X${i}`, quantity_on_hand: 1, quantity_reserved: 0 }));
+    await ready();
+    expect(await alertText()).toContain('โหลดข้อมูลไม่สำเร็จ: ข้อมูลมีมากกว่า 50,000 แถว');
+    expect(rowEls()).toHaveLength(0);
+  });
+});

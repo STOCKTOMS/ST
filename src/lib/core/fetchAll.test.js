@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchAllRows } from './fetchAll.js';
+import { fetchAllRows, RowLimitError } from './fetchAll.js';
 
 // จำลองตารางที่มี n แถว: คืนแถวตามช่วง range และ count (เมื่อขอ)
 function fakeTable(n, { failAt = null, countMissing = false } = {}) {
@@ -86,5 +86,47 @@ describe('fetchAllRows (error หน้าแรก)', () => {
     const build = vi.fn(async () => ({ data: null, error: new Error('rls') }));
     await expect(fetchAllRows(build)).rejects.toThrow('rls');
     expect(build).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('fetchAllRows (strict: ไม่ตัดทิ้งเงียบ ๆ)', () => {
+  it('รู้จำนวนรวมและเกินเพดาน → throw RowLimitError', async () => {
+    const t = fakeTable(5000);
+    await expect(fetchAllRows(t.build, { pageSize: 1000, maxRows: 3000, strict: true })).rejects.toBeInstanceOf(RowLimitError);
+  });
+
+  it('ข้อความ error บอกเพดาน และเก็บ maxRows ไว้ใน error', async () => {
+    const t = fakeTable(5000);
+    const err = await fetchAllRows(t.build, { pageSize: 1000, maxRows: 3000, strict: true }).catch((e) => e);
+    expect(err.message).toContain('3,000');
+    expect(err.maxRows).toBe(3000);
+  });
+
+  it('จำนวนแถวพอดีเพดาน (รู้จำนวนรวม) → ไม่ถือว่าตัดทิ้ง ได้ครบ', async () => {
+    const t = fakeTable(3000);
+    const rows = await fetchAllRows(t.build, { pageSize: 1000, maxRows: 3000, strict: true });
+    expect(rows).toHaveLength(3000);
+  });
+
+  it('น้อยกว่าเพดาน → ได้ครบ ไม่ throw', async () => {
+    const t = fakeTable(2500);
+    const rows = await fetchAllRows(t.build, { pageSize: 1000, maxRows: 3000, strict: true });
+    expect(rows).toHaveLength(2500);
+  });
+
+  it('ไม่รู้จำนวนรวม + ชนเพดานโดยหน้าสุดท้ายยังเต็ม → throw (ไม่รู้ว่ามีต่ออีกหรือไม่ จึงเตือนไว้ก่อน)', async () => {
+    const t = fakeTable(5000, { countMissing: true });
+    await expect(fetchAllRows(t.build, { pageSize: 1000, maxRows: 3000, strict: true })).rejects.toBeInstanceOf(RowLimitError);
+  });
+
+  it('ไม่รู้จำนวนรวม + หน้าสุดท้ายไม่เต็มก่อนถึงเพดาน → ได้ครบ ไม่ throw', async () => {
+    const t = fakeTable(2400, { countMissing: true });
+    const rows = await fetchAllRows(t.build, { pageSize: 1000, maxRows: 3000, strict: true });
+    expect(rows).toHaveLength(2400);
+  });
+
+  it('ไม่เปิด strict → พฤติกรรมเดิม ตัดที่เพดานโดยไม่ throw (ทั้งรู้และไม่รู้จำนวนรวม)', async () => {
+    expect(await fetchAllRows(fakeTable(5000).build, { pageSize: 1000, maxRows: 3000 })).toHaveLength(3000);
+    expect(await fetchAllRows(fakeTable(5000, { countMissing: true }).build, { pageSize: 1000, maxRows: 3000 })).toHaveLength(3000);
   });
 });

@@ -420,3 +420,13 @@ describe('LowStockPage: ส่งออก PDF', () => {
     expect(await screen.findByText('ดาวน์โหลด PDF ไม่สำเร็จ')).toBeTruthy();
   });
 });
+
+describe('LowStockPage: ยอดคงเหลือเกินเพดาน 50,000 แถว (REV.80)', () => {
+  it('อ่านไม่ครบ → แจ้ง error ไม่แสดงรายการหมดผิด ๆ (สินค้าที่ยอดอยู่นอกเพดานต้องไม่ถูกนับว่าหมด)', async () => {
+    h.balances = Array.from({ length: 50001 }, (_, i) => ({ part_id: `X${i}`, quantity_on_hand: 1, quantity_reserved: 0 }));
+    await ready();
+    expect(screen.getByText(/โหลดข้อมูลสต็อกไม่สำเร็จ: ข้อมูลมีมากกว่า 50,000 แถว/)).toBeTruthy();
+    expect(rowEls()).toHaveLength(0);
+    expect(screen.queryByText(/ไม่มีสินค้าที่หมดสต็อก/)).toBeNull();
+  });
+});

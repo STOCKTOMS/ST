@@ -3,6 +3,7 @@ import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
 import { matchesPart } from '../../lib/stock/partSearch.js';
+import { fetchAllRows } from '../../lib/core/fetchAll.js';
 import {
   loadUsageSince, summarizeUsageRobust, backtestForecast, detectUnusualUsage,
   reorderPoint, suggestedQty, daysLeft, forecastText,
@@ -21,17 +22,21 @@ const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 const BATCH = 1000;
 
 async function loadBalancesSum() {
+  // strict: ถ้ายอดคงเหลือเกิน 50,000 แถว ให้หยุดพร้อมแจ้ง แทนการคำนวณจุดสั่งซื้อจากยอดที่อ่านไม่ครบ
+  const rows = await fetchAllRows(
+    (from, to, withCount) => supabase
+      .from('stock_balances')
+      .select('part_id, quantity_on_hand, quantity_reserved', withCount ? { count: 'exact' } : undefined)
+      .order('part_id').order('warehouse_id').order('location_id')
+      .range(from, to),
+    { pageSize: BATCH, maxRows: 50000, strict: true }
+  );
   const sums = new Map();
-  for (let from = 0; from < 50000; from += BATCH) {
-    const { data, error } = await supabase.from('stock_balances').select('part_id, quantity_on_hand, quantity_reserved').order('part_id').order('warehouse_id').order('location_id').range(from, from + BATCH - 1);
-    if (error) throw error;
-    for (const b of data ?? []) {
-      const c = sums.get(b.part_id) || { onHand: 0, reserved: 0 };
-      c.onHand += num(b.quantity_on_hand);
-      c.reserved += num(b.quantity_reserved);
-      sums.set(b.part_id, c);
-    }
-    if ((data ?? []).length < BATCH) break;
+  for (const b of rows) {
+    const c = sums.get(b.part_id) || { onHand: 0, reserved: 0 };
+    c.onHand += num(b.quantity_on_hand);
+    c.reserved += num(b.quantity_reserved);
+    sums.set(b.part_id, c);
   }
   return sums;
 }

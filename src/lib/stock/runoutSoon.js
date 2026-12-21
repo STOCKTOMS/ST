@@ -76,7 +76,7 @@ async function loadBalanceMap() {
         .select('part_id, quantity_on_hand, quantity_reserved', withCount ? { count: 'exact' } : undefined)
         .order('part_id').order('warehouse_id').order('location_id')
         .range(from, to),
-    { pageSize: 1000, maxRows: 50000 }
+    { pageSize: 1000, maxRows: 50000, strict: true }
   );
   const map = new Map();
   for (const b of rows) {

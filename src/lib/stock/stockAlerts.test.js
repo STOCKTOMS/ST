@@ -103,4 +103,12 @@ describe('loadStockAlerts', () => {
     const b = await alerts.loadStockAlerts(5);
     expect(b.top[0].onHand).toBe(0);
   });
+
+  it('ยอดคงเหลือเกิน 50,000 แถว: โยน error ไม่คืนจำนวน "หมด" จากข้อมูลที่อ่านไม่ครบ และไม่แคชผลที่พลาด', async () => {
+    balances = Array.from({ length: 50001 }, (_, i) => ({ part_id: 1000 + i, quantity_on_hand: 1 }));
+    await expect(alerts.loadStockAlerts()).rejects.toThrow('50,000');
+    balances = [{ part_id: 1, quantity_on_hand: 0 }, { part_id: 2, quantity_on_hand: 4 }, { part_id: 3, quantity_on_hand: 1 }];
+    const r = await alerts.loadStockAlerts();
+    expect(r.outCount).toBe(1);
+  });
 });
