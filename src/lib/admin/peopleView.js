@@ -80,6 +80,7 @@ export function filterPeople(allPeople, { search, statusFilter, departmentFilter
       getDisplayName(profile),
       profile.username || profile.employee_code || '',
       profile.login_username || '',
+      profile.employee_code || profile.directoryRecord?.employee_code || '',
       getPosition(profile),
       getDepartmentName(profile.department_id),
       userRoles,

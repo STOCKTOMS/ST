@@ -60,3 +60,7 @@
    .admin-user-form-grid { grid-template-columns: 1fr; gap: 6px; }
    .admin-user-form-actions { grid-column: 1; margin-top: 8px; }
 }
+.admin-users-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.admin-users-quick button { padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #1f2937; cursor: pointer; }
+.admin-users-quick button[aria-pressed="true"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.admin-users-quick select { width: auto; margin: 0 0 0 auto; }

@@ -3,6 +3,7 @@ import {
   getPosition,
   isUserActive,
 } from '../../lib/admin/peopleView.js';
+import { getEmployeeCode } from '../../lib/admin/peopleQuick.js';
 import { ROLE_LABELS, RETIRED_ROLES } from '../../lib/admin/userHelpers.js';
 
 function formatLinkedAt(value) {
@@ -61,7 +62,14 @@ export default function UsersTable({
                   const lineLink = profile.user_id ? getLineLink(profile.user_id) : null;
                   return (
                      <tr key={profile.user_id || `directory-${profile.directory_id}`}>
-                        <td data-label="ชื่อ-นามสกุล">{getDisplayName(profile)}</td>
+                        <td data-label="ชื่อ-นามสกุล">
+                           <div>
+                              {getDisplayName(profile)}
+                              {getEmployeeCode(profile) && (
+                                 <div><small className="description">รหัส {getEmployeeCode(profile)}</small></div>
+                              )}
+                           </div>
+                        </td>
                         <td data-label="Username"><div> {profile.isDirectoryOnly ? (profile.username || profile.employee_code || '-')
                                : (profile.login_username || <span className="description">ยังไม่ได้ตั้ง Username</span>)}
                             {!profile.isDirectoryOnly && profile.directory_username && profile.directory_username !== String(profile.login_username || '').trim().toLowerCase() && (

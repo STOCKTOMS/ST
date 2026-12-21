@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { exportRowsToXlsx, prefetchExcelLib } from '../../lib/export/excel.js';
 import { buildPeopleExportRows } from '../../lib/admin/peopleExport.js';
+import { makeQuickFilters, sortPeople, SORT_OPTIONS } from '../../lib/admin/peopleQuick.js';
 
 import SignatureManager from '../../components/user/SignatureManager.jsx';
 import useAdminUsersData from '../../hooks/useAdminUsersData.js';
@@ -66,6 +67,9 @@ export default function AdminUsers() {
 
 
    const [signatureUser, setSignatureUser] = useState(null);
+
+   const [quickFilter, setQuickFilter] = useState('all');
+   const [sortBy, setSortBy] = useState('default');
 
    const [exporting, setExporting] = useState(false);
    const [exportError, setExportError] = useState('');
@@ -153,7 +157,9 @@ export default function AdminUsers() {
 
    const { allPeople } = mergePeople(users, employeeDirectory);
    const getRowRoles = makeRowRoles(getVisibleRoles);
-   const filteredUsers = filterPeople(allPeople, {
+   const quickFilters = makeQuickFilters(getLineLink);
+   const activeQuick = quickFilters.find((item) => item.key === quickFilter);
+   const matchedUsers = filterPeople(allPeople, {
       search,
       statusFilter,
       departmentFilter,
@@ -161,6 +167,7 @@ export default function AdminUsers() {
       getRowRoles,
       getDepartmentName,
    });
+   const filteredUsers = sortPeople(matchedUsers.filter(activeQuick.match), sortBy, getDepartmentName);
    const { departmentCounts, noDepartmentCount } = countByDepartment(allPeople);
    const { roleCounts, noRoleCount } = countByRole(allPeople, getVisibleRoles);
    const departmentFilterOptions = buildDepartmentFilterOptions(departments, departmentCounts);
@@ -172,7 +179,9 @@ export default function AdminUsers() {
 
       departmentFilter !== 'all' ||
 
-      roleFilter !== 'all';
+      roleFilter !== 'all' ||
+
+      quickFilter !== 'all';
 
 
 
@@ -185,6 +194,7 @@ export default function AdminUsers() {
       setDepartmentFilter('all');
 
       setRoleFilter('all');
+      setQuickFilter('all');
 
    }
 
@@ -303,6 +313,29 @@ export default function AdminUsers() {
          />
 
 
+
+         <div className="admin-users-quick" role="group" aria-label="ตัวกรองด่วน">
+            {quickFilters.map((item) => (
+               <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={quickFilter === item.key}
+                  onClick={() => setQuickFilter(item.key)}
+               >
+                  {item.label} ({allPeople.filter(item.match).length})
+               </button>
+            ))}
+            <select
+               className="search-input"
+               aria-label="เรียงตาม"
+               value={sortBy}
+               onChange={(event) => setSortBy(event.target.value)}
+            >
+               {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>เรียง: {option.label}</option>
+               ))}
+            </select>
+         </div>
 
          <UsersTable
             rows={filteredUsers}
