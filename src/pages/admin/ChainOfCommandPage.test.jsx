@@ -284,4 +284,36 @@ describe('ChainOfCommandPage', () => {
       expect(screen.queryByText(/คนเก่า/)).toBeNull();
     });
   });
+
+  it('ทะเบียนปิดใช้งานแต่บัญชีผู้ใช้ชื่อ+แผนกเดียวกันยังใช้งาน → ยังเห็นบัญชีนั้น (ไม่ถูกตัดซ้ำจนหาย)', async () => {
+    setData({
+      departments: [DEP_A],
+      employee_directory: [dir({ id: 'e9', full_name: 'สมชาย ใจดี', is_active: false })],
+      profiles: [{ user_id: 'u1', full_name: 'สมชาย ใจดี', department_id: 'd1', position: 'ช่าง', is_active: true }],
+      user_roles: [{ user_id: 'u1', role: 'approver' }],
+    });
+    await open();
+    expect(stats()).toBe('1 แผนก · พนักงานในสายบังคับบัญชา 1 คน · ผู้ขอเบิก 0 คน');
+    expect(within(card('ซ่อมบำรุง')).getAllByText(/สมชาย ใจดี/).length).toBeGreaterThan(0);
+  });
+
+  it('ทะเบียนใช้งานอยู่ + บัญชีชื่อ+แผนกเดียวกัน → ยังนับเป็นคนเดียว (ตัดซ้ำเหมือนเดิม)', async () => {
+    setData({
+      departments: [DEP_A],
+      employee_directory: [dir({ id: 'e9', full_name: 'สมชาย ใจดี' })],
+      profiles: [{ user_id: 'u1', full_name: 'สมชาย ใจดี', department_id: 'd1', is_active: true }],
+    });
+    await open();
+    expect(stats()).toBe('1 แผนก · พนักงานในสายบังคับบัญชา 1 คน · ผู้ขอเบิก 1 คน');
+  });
+
+  it('ทะเบียนปิดใช้งาน และบัญชีก็ปิดใช้งาน → ไม่แสดงทั้งคู่', async () => {
+    setData({
+      departments: [DEP_A],
+      employee_directory: [dir({ id: 'e9', is_active: false })],
+      profiles: [{ user_id: 'u1', full_name: 'สมชาย ใจดี', department_id: 'd1', is_active: false }],
+    });
+    await open();
+    expect(screen.getByText('ไม่พบข้อมูลสายบังคับบัญชา')).toBeTruthy();
+  });
 });

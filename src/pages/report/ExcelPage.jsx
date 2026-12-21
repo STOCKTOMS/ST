@@ -27,6 +27,22 @@ function markDuplicates(rows) {
     return r;
   });
 }
+// อ่านแถวยอดคงเหลือของคลังทั้งหมดทีละ 1,000 แถว ถ้าชนเพดานแล้วหน้าสุดท้ายยังเต็ม แสดงว่าอาจอ่านไม่ครบ
+// ต้องหยุดพร้อมแจ้ง ไม่ปล่อยให้ทำต่อด้วยข้อมูลไม่ครบ (เช่น รีเซ็ตยอดแล้วเข้าใจว่าครบทั้งคลัง)
+const BALANCE_READ_CAP = 100000;
+async function readWarehouseBalances(warehouseId, columns) {
+  const rows = [];
+  for (let f = 0; f < BALANCE_READ_CAP; f += 1000) {
+    const { data, error: err } = await supabase.from('stock_balances').select(columns).eq('warehouse_id', warehouseId).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
+    if (err) throw err;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+  throw new Error(`คลังนี้มียอดคงเหลือเกิน ${BALANCE_READ_CAP.toLocaleString('en-US')} แถว อ่านไม่ครบ จึงหยุดทำงานเพื่อความปลอดภัย`);
+}
+// เทียบจำนวนทศนิยมโดยเผื่อค่าคลาดเคลื่อนจากการปัดเศษ
+const sameQty = (a, b) => Math.abs(a - b) < 1e-6;
 const BALANCE_EXPORT_CAP = 50000;
 const MOVEMENT_EXPORT_CAP = 100000;
 const PREVIEW_ROWS = 200;
@@ -150,17 +166,12 @@ export default function ExcelPage({ canReset = false }) {
       // ยอดคงเหลือปัจจุบันของคลังที่เลือก (รวมทุกตำแหน่งจัดเก็บ) — ใช้ข้ามแถวที่ยอดนับตรงกับระบบอยู่แล้ว
       const onHand = new Map();
       if (preview.kind === 'count') {
-        for (let f = 0; f < 100000; f += 1000) {
-          const { data, error: balErr } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', whId).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
-          if (balErr) throw balErr;
-          for (const b of data ?? []) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
-          if ((data ?? []).length < 1000) break;
-        }
+        for (const b of await readWarehouseBalances(whId, 'part_id, quantity_on_hand')) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
       }
       const SAME_MSG = 'เท่ากับยอดในระบบอยู่แล้ว';
       for (const r of good) {
         let err;
-        if (preview.kind === 'count' && (onHand.get(r.part.id) || 0) === r.qty) { skipped += 1; continue; }
+        if (preview.kind === 'count' && sameQty(onHand.get(r.part.id) || 0, r.qty)) { skipped += 1; continue; }
         if (preview.kind === 'parts') {
           const patch = {}; if (r.name) patch.part_name = r.name; if (r.unit) patch.unit = r.unit; if (r.min != null) patch.min_stock = r.min;
           if (!Object.keys(patch).length) continue;
@@ -185,12 +196,7 @@ export default function ExcelPage({ canReset = false }) {
     const parts = await loadAllActiveParts();
     const pMap = new Map(parts.map((p) => [p.id, p]));
     const onHand = new Map();
-    for (let f = 0; f < 100000; f += 1000) {
-      const { data, error: err } = await supabase.from('stock_balances').select('part_id, quantity_on_hand').eq('warehouse_id', resetWh).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
-      if (err) throw err;
-      for (const b of data ?? []) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
-      if ((data ?? []).length < 1000) break;
-    }
+    for (const b of await readWarehouseBalances(resetWh, 'part_id, quantity_on_hand')) onHand.set(b.part_id, (onHand.get(b.part_id) || 0) + num(b.quantity_on_hand));
     const targets = [...onHand.entries()].filter(([id, q]) => q !== 0 && pMap.has(id)).map(([id, q]) => ({ part: pMap.get(id), qty: q }));
     if (!targets.length) { setError('ไม่มีสินค้าที่มียอดคงเหลือในคลังนี้'); return; }
     if (!window.confirm(`รีเซ็ตยอดสินค้า ${targets.length} รายการ ในคลัง "${whName}" ให้เป็น 0?\n\nระบบจะดาวน์โหลดไฟล์สำรองยอดเดิมก่อน และบันทึกเป็นรายการปรับยอดในสต็อคการ์ด (ย้อนกลับไม่ได้)`)) return;
@@ -204,12 +210,7 @@ export default function ExcelPage({ canReset = false }) {
     }
     // ตรวจซ้ำจากตารางยอดจริง: ยังมีแถวไหนไม่เป็น 0 (รวมทุกตำแหน่งจัดเก็บ และสินค้าที่ไม่ active)
     const left = [];
-    for (let f = 0; f < 100000; f += 1000) {
-      const { data, error: err } = await supabase.from('stock_balances').select('*').eq('warehouse_id', resetWh).order('part_id').order('warehouse_id').order('location_id').range(f, f + 999);
-      if (err) throw err;
-      for (const b of data ?? []) if (num(b.quantity_on_hand) !== 0) left.push(b);
-      if ((data ?? []).length < 1000) break;
-    }
+    for (const b of await readWarehouseBalances(resetWh, '*')) if (num(b.quantity_on_hand) !== 0) left.push(b);
     notify.success(`รีเซ็ตยอดเป็น 0 สำเร็จ ${ok} รายการ`);
     const msgs = [];
     if (fails.length) msgs.push(`ไม่สำเร็จ ${fails.length} รายการ: ${fails.slice(0, 5).join(' | ')}`);
@@ -265,7 +266,7 @@ export default function ExcelPage({ canReset = false }) {
           <h4>ตัวอย่างก่อนนำเข้า ({preview.rows.filter((r) => !r.problem).length} ใช้ได้ / {preview.rows.filter((r) => r.problem).length} มีปัญหา)</h4>
           {preview.kind === 'count' && <label>คลัง <select value={whId} onChange={(e) => setWhId(e.target.value)}><option value="">-- เลือกคลัง --</option>{(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}
           <div className="table-wrap"><table className="parts-table"><thead><tr><th>รหัส</th><th>{preview.kind === 'parts' ? 'ชื่อ/หน่วย/ขั้นต่ำ ใหม่' : 'จำนวนที่นับ'}</th><th>สถานะ</th></tr></thead>
-            <tbody>{preview.rows.slice(0, PREVIEW_ROWS).map((r, i) => <tr key={i}><td>{r.code}</td><td>{preview.kind === 'parts' ? `${r.name || '-'} / ${r.unit || '-'} / ${r.min ?? '-'}` : (Number.isNaN(r.qty) ? '-' : r.qty)}</td><td style={{ color: r.problem ? '#b91c1c' : '#047857' }}>{r.problem || 'พร้อมนำเข้า'}</td></tr>)}</tbody></table></div>
+            <tbody>{preview.rows.slice(0, PREVIEW_ROWS).map((r, i) => <tr key={i}><td>{r.code}</td><td>{preview.kind === 'parts' ? `${r.name || '-'} / ${r.unit || '-'} / ${Number.isNaN(r.min) ? '-' : (r.min ?? '-')}` : (Number.isNaN(r.qty) ? '-' : r.qty)}</td><td style={{ color: r.problem ? '#b91c1c' : '#047857' }}>{r.problem || 'พร้อมนำเข้า'}</td></tr>)}</tbody></table></div>
           {preview.rows.length > PREVIEW_ROWS && <p className="description">แสดง {PREVIEW_ROWS} แถวแรกจากทั้งหมด {preview.rows.length.toLocaleString('en-US')} แถว (เมื่อกดนำเข้า ระบบจะนำเข้าทุกแถวที่ใช้ได้ ไม่ใช่เฉพาะที่แสดง)</p>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{btn('นำเข้า', commit)}<button type="button" className="btn btn-neutral" onClick={() => setPreview(null)}>ยกเลิก</button></div>
         </div>

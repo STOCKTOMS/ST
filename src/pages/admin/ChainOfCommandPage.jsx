@@ -90,7 +90,8 @@ export default function ChainOfCommandPage() {
       source: 'directory',
       effective_role: employee.role || 'requester',
     }));
-    const directoryNames = new Set(directoryMembers.map((person) =>
+    // ตัดซ้ำเฉพาะกับคนในทะเบียนที่ยังใช้งานอยู่ ถ้าทะเบียนปิดใช้งานแล้วแต่บัญชียังใช้งาน ต้องยังเห็นบัญชีนั้น
+    const directoryNames = new Set(directoryMembers.filter((person) => person.is_active !== false).map((person) =>
       `${String(person.full_name || '').trim().toLowerCase()}|${person.department_id || ''}`
     ));
     const profileMembers = profiles

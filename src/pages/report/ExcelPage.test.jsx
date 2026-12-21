@@ -249,7 +249,7 @@ describe('ExcelPage — นำเข้าแก้ไขสินค้า', ()
       ['a-001', 'น็อตใหม่ / อัน / 8', 'พร้อมนำเข้า'],
       ['ZZZ', 'x / - / 1', 'ไม่พบรหัสสินค้านี้ (นำเข้าได้เฉพาะสินค้าที่มีอยู่)'],
       ['B-002', '- / - / -1', 'จุดขั้นต่ำไม่ถูกต้อง'],
-      ['B-002', '- / - / NaN', 'จุดขั้นต่ำไม่ถูกต้อง'],
+      ['B-002', '- / - / -', 'จุดขั้นต่ำไม่ถูกต้อง'],
     ]);
     expect(h.updates).toEqual([]); // ยังไม่เขียนอะไรจนกว่าจะยืนยัน
   });
@@ -589,5 +589,51 @@ describe('ExcelPage — รีเซ็ตยอดเป็น 0 (admin)', () =
     warehouses = [WH1];
     render(<ExcelPage canReset />);
     await waitFor(() => expect(whSelect().value).toBe('w1'));
+  });
+});
+
+describe('ExcelPage — เพดานการอ่านยอดคงเหลือ (REV.78)', () => {
+  const bigBalances = (n) => Array.from({ length: n }, (_, i) => ({ part_id: i === 0 ? 'p1' : `ghost${i}`, quantity_on_hand: i === 0 ? 5 : 0 }));
+  const whSelect = () => screen.getAllByRole('combobox')[0];
+
+  it('รีเซ็ต: คลังมีแถวเกิน 100,000 → หยุดพร้อมแจ้ง ไม่สำรอง ไม่ปรับยอดอะไรเลย', async () => {
+    balances.w1 = bigBalances(100001);
+    render(<ExcelPage canReset />);
+    await waitFor(() => expect(whSelect().options.length).toBe(3));
+    fireEvent.change(whSelect(), { target: { value: 'w1' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /รีเซ็ตยอดเป็น 0/ })); });
+    expect(alertText()).toContain('คลังนี้มียอดคงเหลือเกิน 100,000 แถว');
+    expect(h.exportRowsToXlsx).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it('รีเซ็ต: คลังมีแถวพอดี 100,000 แต่หน้าสุดท้ายไม่เต็ม → อ่านครบ ทำงานตามปกติ', async () => {
+    balances.w1 = bigBalances(99999);
+    h.rpc.mockImplementation(async (_n, a) => { balances.w1 = balances.w1.map((b) => (b.part_id === a.p_part_id ? { ...b, quantity_on_hand: 0 } : b)); return { error: null }; });
+    render(<ExcelPage canReset />);
+    await waitFor(() => expect(whSelect().options.length).toBe(3));
+    fireEvent.change(whSelect(), { target: { value: 'w1' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /รีเซ็ตยอดเป็น 0/ })); });
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('นำเข้ายอดนับ: คลังมีแถวเกิน 100,000 → หยุดพร้อมแจ้ง ไม่ปรับยอด', async () => {
+    balances.w1 = bigBalances(100001);
+    render(<ExcelPage />);
+    await pick('count', [['รหัส', 'จำนวน'], ['A-001', 12]]);
+    fireEvent.change(screen.getByLabelText('คลัง'), { target: { value: 'w1' } });
+    await click('นำเข้า');
+    expect(alertText()).toContain('เกิน 100,000 แถว');
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it('นำเข้ายอดนับ: ยอดทศนิยมที่คลาดเคลื่อนเล็กน้อย (0.1+0.2 กับ 0.3) ถือว่าเท่าเดิม ไม่ส่งไปปรับ', async () => {
+    balances.w1 = [{ part_id: 'p1', quantity_on_hand: 0.1 }, { part_id: 'p1', quantity_on_hand: 0.2 }];
+    render(<ExcelPage />);
+    await pick('count', [['รหัส', 'จำนวน'], ['A-001', 0.3]]);
+    fireEvent.change(screen.getByLabelText('คลัง'), { target: { value: 'w1' } });
+    await click('นำเข้า');
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.notify.success).toHaveBeenCalledWith(expect.stringContaining('ข้าม 1 แถว'));
   });
 });
