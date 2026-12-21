@@ -64,3 +64,5 @@
 .admin-users-quick button { padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #1f2937; cursor: pointer; }
 .admin-users-quick button[aria-pressed="true"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .admin-users-quick select { width: auto; margin: 0 0 0 auto; }
+.row-more summary { cursor: pointer; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 8px; white-space: nowrap; }
+.row-more-items { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

@@ -14,6 +14,7 @@ import CreatedLoginPanel from '../../components/admin/CreatedLoginPanel.jsx';
 import CreateLoginPanel from '../../components/admin/CreateLoginPanel.jsx';
 import PasswordPanel from '../../components/admin/PasswordPanel.jsx';
 import UsersFilterBar from '../../components/admin/UsersFilterBar.jsx';
+import ImportPeoplePanel from '../../components/admin/ImportPeoplePanel.jsx';
 import UsersTable from '../../components/admin/UsersTable.jsx';
 import '../../styles/admin-users.css';
 import {
@@ -68,6 +69,7 @@ export default function AdminUsers() {
 
    const [signatureUser, setSignatureUser] = useState(null);
 
+   const [importNotice, setImportNotice] = useState('');
    const [quickFilter, setQuickFilter] = useState('all');
    const [sortBy, setSortBy] = useState('default');
 
@@ -272,6 +274,7 @@ export default function AdminUsers() {
 
 
          {error && <p className="error-message">{error}</p>}
+         {importNotice && <p className="message">{importNotice}</p>}
          {exportError && <p className="error-message">{exportError}</p>}
 
          {editMessage && <p className="message">{editMessage}</p>}
@@ -290,6 +293,8 @@ export default function AdminUsers() {
 
 
 
+
+         <ImportPeoplePanel people={allPeople} departments={departments} onDone={(notice) => { setImportNotice(notice); reload(); }} />
 
          <UsersFilterBar
             search={search}

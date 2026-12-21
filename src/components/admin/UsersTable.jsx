@@ -128,20 +128,6 @@ export default function UsersTable({
                               >
                                  แก้ไขข้อมูล
                               </button>
-                              {(profile.user_id || profile.directory_id) && (
-                                 <button type="button" className="refresh-button" onClick={() => onManageSignature(profile)} title="เพิ่มหรือแก้ไขลายเซ็นแทนพนักงาน">
-                                    จัดการลายเซ็น
-                                 </button>
-                              )}
-                              <button
-                                 type="button"
-                                 className="danger-button"
-                                 onClick={() => onDelete(profile)}
-                                 disabled={busy || (profile.user_id && profile.user_id === currentUserId)}
-                                 title={profile.user_id === currentUserId ? 'ไม่สามารถลบบัญชีตนเองได้' : 'ลบข้อมูลผู้ใช้งาน'}
-                              >
-                                 ลบข้อมูล
-                              </button>
                               {profile.isDirectoryOnly && profile.directory_id && (
                                  <button
                                     type="button"
@@ -150,6 +136,14 @@ export default function UsersTable({
                                     title="พนักงานคนนี้ยังไม่มีบัญชี Login ต้องสร้างบัญชีพร้อมตั้งรหัสผ่านก่อน จึงจะเปลี่ยนรหัสผ่านได้"
                                  >
                                     สร้างบัญชี Login / ตั้งรหัสผ่าน
+                                 </button>
+                              )}
+                              <details className="row-more">
+<summary>เพิ่มเติม</summary>
+<div className="row-more-items">
+{(profile.user_id || profile.directory_id) && (
+                                 <button type="button" className="refresh-button" onClick={() => onManageSignature(profile)} title="เพิ่มหรือแก้ไขลายเซ็นแทนพนักงาน">
+                                    จัดการลายเซ็น
                                  </button>
                               )}
                               {profile.user_id && (
@@ -180,6 +174,17 @@ export default function UsersTable({
                               </button>
                               </>
                            )}
+                           <button
+                                 type="button"
+                                 className="danger-button"
+                                 onClick={() => onDelete(profile)}
+                                 disabled={busy || (profile.user_id && profile.user_id === currentUserId)}
+                                 title={profile.user_id === currentUserId ? 'ไม่สามารถลบบัญชีตนเองได้' : 'ลบข้อมูลผู้ใช้งาน'}
+                              >
+                                 ลบข้อมูล
+                              </button>
+                              </div>
+</details>
                            </div>
                            {isSelf && (
                               <small className="description">
