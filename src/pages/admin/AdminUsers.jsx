@@ -1,6 +1,9 @@
 
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+import { exportRowsToXlsx, prefetchExcelLib } from '../../lib/export/excel.js';
+import { buildPeopleExportRows } from '../../lib/admin/peopleExport.js';
 
 import SignatureManager from '../../components/user/SignatureManager.jsx';
 import useAdminUsersData from '../../hooks/useAdminUsersData.js';
@@ -63,6 +66,11 @@ export default function AdminUsers() {
 
 
    const [signatureUser, setSignatureUser] = useState(null);
+
+   const [exporting, setExporting] = useState(false);
+   const [exportError, setExportError] = useState('');
+
+   useEffect(() => { prefetchExcelLib(); }, []);
 
    function getDepartmentName(departmentId) {
 
@@ -182,6 +190,20 @@ export default function AdminUsers() {
 
 
 
+   // ส่งออกตามรายการที่เห็นบนจอ (ตามคำค้นและตัวกรอง)
+   async function handleExport() {
+      setExporting(true);
+      setExportError('');
+      try {
+         const rows = buildPeopleExportRows(filteredUsers, { getDepartmentName, getRowRoles, getLineLink });
+         await exportRowsToXlsx('ทะเบียนพนักงานและผู้ใช้งาน', 'ทะเบียนพนักงาน', rows);
+      } catch (err) {
+         setExportError(`ส่งออก Excel ไม่สำเร็จ: ${err.message || err}`);
+      } finally {
+         setExporting(false);
+      }
+   }
+
    if (loading) {
 
       return (
@@ -213,6 +235,15 @@ export default function AdminUsers() {
 
 
             <button
+               type="button"
+               className="refresh-button"
+               onClick={handleExport}
+               disabled={exporting || filteredUsers.length === 0}
+            >
+               {exporting ? 'กำลังส่งออก...' : `ส่งออก Excel (${filteredUsers.length})`}
+            </button>
+
+            <button
 
                type="button"
 
@@ -231,6 +262,7 @@ export default function AdminUsers() {
 
 
          {error && <p className="error-message">{error}</p>}
+         {exportError && <p className="error-message">{exportError}</p>}
 
          {editMessage && <p className="message">{editMessage}</p>}
 
