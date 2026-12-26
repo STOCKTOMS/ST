@@ -67,3 +67,38 @@
   /* ปุ่มในหน้าลายเซ็นและปุ่มเปลี่ยนหน้า */
   #root .app-main main .parts-panel button:not([role='option'], .text-action, .page-tab) { min-height: 52px; font-size: 17px; }
 }
+
+/* สีเข้ม อ่านกลางแดด (ย้อนกลับ: ลบตั้งแต่บรรทัดนี้ลงไป) */
+@media (max-width: 768px) {
+  #root .app-layout { background: #fff; color: #000; }
+  #root .app-main .topbar { background: #06264d; box-shadow: none; }
+  #root .app-main main :is(p, td, li, label, h2, h3, h4, .form-row span) { color: #000; }
+  #root .app-main main :is(small, .description, td::before, .request-list-inline-meta) { color: #1f2937; }
+  #root .app-main main td::before { color: #1f2937; font-weight: 700; }
+  #root .app-main main :is(input:not([type='checkbox'], [type='radio']), select, textarea) { border-color: #1f2937 !important; color: #000; background-color: #fff; }
+  #root .app-main main ::placeholder { color: #4b5563; opacity: 1; }
+  #root .app-main main :is(.parts-panel, .request-list-card, .dashboard-widget, .form-box, table.stack-table tbody tr) { border-color: #475569 !important; }
+  #root .app-main main table.stack-table tbody tr { border-left-color: #0b3fa8 !important; }
+
+  /* ปุ่ม */
+  #root .app-main main .btn-primary { background: #0b3fa8; border-color: #0b3fa8; color: #fff; }
+  #root .app-main main .refresh-button { border-color: #0b3fa8; color: #0b3fa8; }
+  #root .app-main main .btn-approve { background: #14532d; border-color: #14532d; color: #fff; }
+  #root .app-main main .btn-reject { background: #991b1b; border-color: #991b1b; color: #fff; }
+
+  /* หน้าแรก: พื้นเข้ม ตัวหนังสือขาว */
+  #root .mobile-hero { background: #06264d; }
+  #root .mobile-tiles button[data-page] { background: #1f2937; color: #fff; }
+  #root .mobile-tiles button[data-page='request-create'] { background: #0b3fa8; }
+  #root .mobile-tiles button[data-page='request-return'] { background: #9a3412; }
+  #root .mobile-tiles button[data-page='parts'] { background: #155e75; }
+  #root .mobile-tiles button[data-page$='approvals'] { background: #14532d; }
+  #root .mobile-tiles button[data-page^='store-'] { background: #4c1d95; }
+  #root .mobile-tiles i { border: 2px solid #fff; }
+
+  /* เมนูล่าง */
+  #root .mobile-nav { background: #fff; border-top: 2px solid #1f2937; }
+  #root .mobile-nav button { color: #000; }
+  #root .mobile-nav button[aria-current='page'], #root .mobile-nav button[aria-expanded='true'] { color: #0b3fa8; font-weight: 800; }
+  #root .mobile-nav button[aria-current='page']:not([data-page='request-create']) i, #root .mobile-nav button[aria-expanded='true'] i { background: #0b3fa8; color: #fff; }
+}
