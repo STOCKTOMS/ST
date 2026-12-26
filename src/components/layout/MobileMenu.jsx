@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import InstallApp from './InstallApp.jsx';
 import '../../styles/mobile.css';
+import '../../styles/mobile-easy.css';
+import TextSize from './TextSize.jsx';
 
 const QUERY = '(max-width: 768px)';
 
@@ -48,7 +50,7 @@ function useCardTables(mobile) {
 
 function Tiles({ items, openPage }) {
   return items.filter(([show]) => show).map(([, page, label, icon, color, badge]) => (
-    <button key={page} type="button" onClick={() => openPage(page)}>
+    <button key={page} data-page={page} type="button" onClick={() => openPage(page)}>
       <i style={{ background: color }}><Icon name={icon} size={26} /></i>
       <span>{label}</span>
       {badge > 0 && <b className="mobile-badge">{badge}</b>}
@@ -147,6 +149,7 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
                 </button>
               ))}
             </div>
+            <TextSize />
             <InstallApp />
             <button type="button" className="mobile-logout" onClick={onLogout}>ออกจากระบบ</button>
           </div>
