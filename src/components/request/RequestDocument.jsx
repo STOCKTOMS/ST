@@ -261,7 +261,7 @@ export function ItemsTable({ items, returnedByItem = {}, extraColumns = [] }) {
   if (!items.length) return <p className="empty-state">ไม่พบรายการสินค้าในใบเบิกนี้</p>;
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table className="data-table" style={{ width: '100%' }}>
+      <table className="data-table items-table" style={{ width: '100%' }}>
         <thead>
           <tr>
             <th>ลำดับ</th>
