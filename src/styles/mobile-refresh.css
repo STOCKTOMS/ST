@@ -1,0 +1,126 @@
+/* TOMS STOCK — Mobile-first visual refinement layer.
+   Keeps existing page components and workflows intact. */
+@media (max-width: 768px) {
+  :root {
+    --mobile-navy: #0b3768;
+    --mobile-blue: #1674df;
+    --mobile-blue-soft: #eaf3ff;
+    --mobile-bg: #f3f6fb;
+    --mobile-card: #fff;
+    --mobile-line: #e2e9f2;
+    --mobile-text: #172b45;
+    --mobile-muted: #68788d;
+    --mobile-shadow: 0 3px 14px rgb(17 48 86 / 7%);
+  }
+
+  html { scroll-padding-top: 76px; }
+  body, .app-layout { background: var(--mobile-bg); color: var(--mobile-text); }
+  .app-main { min-width: 0; overflow-x: clip; }
+  .app-main .topbar {
+    min-height: calc(58px + env(safe-area-inset-top, 0px));
+    padding-inline: 16px;
+    background: linear-gradient(115deg, #092f5c, #14518f);
+    box-shadow: 0 2px 10px rgb(7 39 78 / 12%);
+  }
+  .app-main .topbar-page-title strong { letter-spacing: -.2px; }
+  .app-main main {
+    width: 100%; max-width: 920px; margin-inline: auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-main main > * { min-width: 0; }
+
+  /* Shared surfaces: one consistent card language across every role/page. */
+  .app-main main :is(.parts-panel, .admin-user-form-panel, .rp-card, .sc-card,
+    .chain-card, .line-card, .dashboard-widget, .request-list-card,
+    .request-detail, .return-detail, .panel, .card, .form-section) {
+    border-color: var(--mobile-line);
+    border-radius: 18px;
+    box-shadow: var(--mobile-shadow);
+  }
+  .app-main main :is(h1, h2, h3) { color: var(--mobile-text); line-height: 1.35; }
+  .app-main main :is(.page-heading, .page-header) { gap: 8px; margin-bottom: 14px; }
+  .app-main main :is(.page-heading h1, .page-header h1) { font-size: 20px; }
+
+  /* Controls: comfortable touch targets without forcing every tiny action button tall. */
+  .app-main main :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+    min-height: 46px; max-width: 100%; border: 1px solid #d8e1ec;
+    border-radius: 12px; background-color: #fff; color: var(--mobile-text);
+    font-size: 16px; /* prevents iOS zoom */
+  }
+  .app-main main textarea { min-height: 96px; }
+  .app-main main :is(input, select, textarea):focus-visible {
+    outline: 3px solid rgb(22 116 223 / 17%); border-color: var(--mobile-blue);
+  }
+  .app-main main button { touch-action: manipulation; }
+  .app-main main button:focus-visible, .mobile-nav button:focus-visible {
+    outline: 3px solid rgb(22 116 223 / 28%); outline-offset: 2px;
+  }
+  .app-main main :is(button.btn-primary, .btn-primary, button[type=submit]) {
+    border-radius: 13px; font-weight: 700;
+  }
+
+  /* Search/filter bars wrap cleanly rather than forcing horizontal page scrolling. */
+  .app-main main :is(.parts-filters, .request-list-toolbar, .rp-filters,
+    .filter-row, .filters-row, .toolbar-row) { min-width: 0; }
+  .app-main main :is(.parts-filters, .rp-filters) > * { min-width: 0; }
+  .app-main main :is(.parts-filters input, .parts-filters select) { width: 100%; }
+  .app-main main :is(.chip-row, .filter-chips, .rq-stages) {
+    max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain;
+    scrollbar-width: none; padding-bottom: 2px;
+  }
+  .app-main main :is(.chip-row, .filter-chips, .rq-stages)::-webkit-scrollbar { display: none; }
+
+  /* Tables stay readable as cards; preserve specialized layouts from mobile.css. */
+  .app-main main .table-wrap, .app-main main .table-responsive {
+    max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  .app-main main table.m-cards tr {
+    border: 1px solid var(--mobile-line); border-radius: 16px;
+    box-shadow: 0 2px 9px rgb(17 48 86 / 5%);
+  }
+  .app-main main table.m-cards td { line-height: 1.5; }
+  .app-main main table.m-cards td::before {
+    color: var(--mobile-muted); font-weight: 500; letter-spacing: .05px;
+  }
+
+  /* Main mobile navigation: fixed, safe-area aware, compact labels. */
+  .mobile-nav {
+    min-height: 66px; align-items: stretch; gap: 2px;
+    padding: 5px 5px calc(5px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #e8edf4;
+    box-shadow: 0 -5px 20px rgb(14 43 78 / 8%);
+    background: rgb(255 255 255 / 97%);
+    backdrop-filter: blur(14px);
+  }
+  .mobile-nav button { min-width: 0; min-height: 54px; gap: 1px; font-size: 11px; font-weight: 600; }
+  .mobile-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-nav i { width: 46px; height: 29px; border-radius: 12px; }
+  .mobile-nav button[aria-current=page] { color: var(--mobile-blue); }
+  .mobile-nav button[aria-current=page] i { background: var(--mobile-blue-soft); }
+  .mobile-nav button[data-page=request-create] i {
+    width: 46px; height: 46px; margin-top: -18px;
+    background: linear-gradient(145deg, #2186f4, #075fc7);
+    box-shadow: 0 4px 10px rgb(22 116 223 / 28%);
+  }
+
+  /* The personal menu behaves like a tidy bottom sheet. */
+  .mobile-me {
+    background: #f4f7fb; border: 1px solid #e1e8f1;
+    box-shadow: 0 -10px 36px rgb(10 35 66 / 15%);
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-list { border: 1px solid var(--mobile-line); box-shadow: 0 2px 10px rgb(17 48 86 / 4%); }
+  .mobile-list button { min-height: 52px; }
+
+  /* Avoid tiny layouts on compact phones and landscape screens. */
+  @media (max-width: 380px) {
+    .app-main main { padding-inline: 10px; }
+    .mobile-nav button { font-size: 10px; }
+    .mobile-nav i { width: 40px; }
+    .mobile-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-main main.m-enter, .mobile-me { animation: none !important; }
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  }
+}
