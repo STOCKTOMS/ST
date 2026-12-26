@@ -64,7 +64,7 @@ export default function useAdminUserActions({ reload, currentUserId, getUserRole
       setEditingUser(profile);
       setEditForm({
          full_name: profile.full_name || '',
-         username: (profile.username && profile.username !== profile.employee_code) ? profile.username : makeDefaultUsername(profile.full_name || profile.name || '', profile.employee_code),
+         username: profile.username || makeDefaultUsername(profile.full_name || profile.name || '', profile.employee_code),
          department_id: profile.department_id ? String(profile.department_id) : '',
          department_ids: (profile.department_ids?.length ? profile.department_ids : (profile.department_id ? [String(profile.department_id)] : [])).map(String),
          position: profile.position || '',
