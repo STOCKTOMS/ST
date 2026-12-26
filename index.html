@@ -10,15 +10,21 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="TOMS STOCK" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e3a66" media="(max-width: 768px)" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#f6f8fa" />
     <link rel="preload" href="/fonts/NotoSansThai-var.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="description" content="ระบบเบิก-จ่าย-คืนวัสดุและติดตามสต็อก TOMS STOCK" />
     <meta name="robots" content="noindex, nofollow" />
     <title>TOMS STOCK</title>
+    <style>
+      .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #0e3a66; color: #fff; font: 700 20px system-ui, sans-serif; }
+      .splash img { border-radius: 22px; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="splash"><img src="/icon-192.png" alt="" width="96" height="96" />TOMS STOCK</div></div>
     <noscript>ต้องเปิด JavaScript เพื่อใช้งาน TOMS STOCK</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
