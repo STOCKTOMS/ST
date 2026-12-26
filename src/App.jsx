@@ -9,6 +9,7 @@ import './styles/usability.css';
 import AppSidebar from './components/layout/AppSidebar.jsx';
 import AppTopbar from './components/layout/AppTopbar.jsx';
 import AppPages from './components/layout/AppPages.jsx';
+import { MobileNav } from './components/layout/MobileMenu.jsx';
 import {
   PAGE_TITLES,
   PAGE_META,
@@ -455,6 +456,10 @@ function MainApp() {
             userFullName={userFullName}
           />
         </main>
+
+        {!signatureLocked && (
+          <MobileNav activePage={activePage} openPage={openPage} onOpenMenu={() => setMobileMenuOpen(true)} />
+        )}
 
         <footer>
           © Thai Oil Tool Machinery Services Co., Ltd.
