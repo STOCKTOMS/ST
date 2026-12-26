@@ -15,6 +15,10 @@ import CreateLoginPanel from '../../components/admin/CreateLoginPanel.jsx';
 import PasswordPanel from '../../components/admin/PasswordPanel.jsx';
 import UsersFilterBar from '../../components/admin/UsersFilterBar.jsx';
 import ImportPeoplePanel from '../../components/admin/ImportPeoplePanel.jsx';
+import BulkLoginPanel from '../../components/admin/BulkLoginPanel.jsx';
+import UserHistoryPanel from '../../components/admin/UserHistoryPanel.jsx';
+import BulkEditBar from '../../components/admin/BulkEditBar.jsx';
+import { personKey } from '../../lib/admin/peopleBulk.js';
 import UsersTable from '../../components/admin/UsersTable.jsx';
 import '../../styles/admin-users.css';
 import {
@@ -70,6 +74,8 @@ export default function AdminUsers() {
    const [signatureUser, setSignatureUser] = useState(null);
 
    const [importNotice, setImportNotice] = useState('');
+   const [selected, setSelected] = useState(() => new Set());
+   const [newLogins, setNewLogins] = useState([]);
    const [quickFilter, setQuickFilter] = useState('all');
    const [sortBy, setSortBy] = useState('default');
 
@@ -159,7 +165,7 @@ export default function AdminUsers() {
 
    const { allPeople } = mergePeople(users, employeeDirectory);
    const getRowRoles = makeRowRoles(getVisibleRoles);
-   const quickFilters = makeQuickFilters(getLineLink);
+   const quickFilters = makeQuickFilters(getLineLink, allPeople);
    const activeQuick = quickFilters.find((item) => item.key === quickFilter);
    const matchedUsers = filterPeople(allPeople, {
       search,
@@ -296,6 +302,8 @@ export default function AdminUsers() {
 
          <ImportPeoplePanel people={allPeople} departments={departments} onDone={(notice) => { setImportNotice(notice); reload(); }} />
 
+         <UserHistoryPanel people={allPeople} getDepartmentName={getDepartmentName} />
+
          <UsersFilterBar
             search={search}
             departmentFilter={departmentFilter}
@@ -320,7 +328,9 @@ export default function AdminUsers() {
 
 
          <div className="admin-users-quick" role="group" aria-label="ตัวกรองด่วน">
-            {quickFilters.map((item) => (
+            {quickFilters
+               .filter((item) => !item.hideWhenEmpty || quickFilter === item.key || allPeople.some(item.match))
+               .map((item) => (
                <button
                   key={item.key}
                   type="button"
@@ -342,7 +352,33 @@ export default function AdminUsers() {
             </select>
          </div>
 
+         <BulkEditBar
+            rows={filteredUsers}
+            selected={selected}
+            setSelected={setSelected}
+            departments={departments}
+            currentUserId={currentUserId}
+            getUserRoles={getUserRoles}
+            onDone={(notice) => { setImportNotice(notice); reload(); }}
+         />
+
+         <BulkLoginPanel
+            rows={filteredUsers}
+            people={allPeople}
+            selected={selected}
+            setSelected={setSelected}
+            results={newLogins}
+            setResults={setNewLogins}
+            onFinished={reload}
+         />
+
          <UsersTable
+            selected={selected}
+            onToggleSelect={(person) => setSelected((old) => {
+               const next = new Set(old);
+               if (!next.delete(personKey(person))) next.add(personKey(person));
+               return next;
+            })}
             rows={filteredUsers}
             error={error}
             currentUserId={currentUserId}
