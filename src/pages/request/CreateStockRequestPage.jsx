@@ -13,6 +13,7 @@ import { AI_DRAFT_ENABLED, PHOTO_ATTACH_ENABLED } from '../../lib/core/features.
 import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import AiDraftBox from '../../components/request/AiDraftBox.jsx';
+import QtyStep from '../../components/stock/QtyStep.jsx';
 
 const CATEGORY_COLUMN = 'ประเภทหลัก';
 const NO_CATEGORY = 'ไม่ระบุประเภท';
@@ -711,6 +712,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                   disabled={submitting}
                 />
               </label>
+              <QtyStep value={quantityText} onChange={setQuantityText} disabled={submitting} />
               <button type="button" className="btn btn-primary" onClick={addItem} disabled={!canAdd}>
                 <Icon name="plus" size={16} /> เพิ่มลงใบเบิก
               </button>

@@ -88,3 +88,9 @@
   #root .mobile-me { overscroll-behavior: contain; }
   #root .mobile-me .mobile-close { margin-left: auto; flex: none; width: 48px; height: 48px; border: 0; border-radius: 12px; background: #e8effa; color: #17212f; font-size: 20px; }
 }
+.qty-step { display: none; }
+@media (max-width: 768px) {
+  #root .app-main main .qty-step { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #root .app-main main .qty-step button { min-height: 52px; border: 1.5px solid #1d5fd1; border-radius: 12px; background: #fff; color: #1d5fd1; font-size: 26px; font-weight: 700; }
+  #root .app-main main .qty-step button:disabled { border-color: #dde3ec; color: #8a94a3; }
+}
