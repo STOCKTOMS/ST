@@ -365,7 +365,7 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
                       disabled={isSubmitting}
                       style={{ width: '100%', marginTop: 8, boxSizing: 'border-box' }}
                     />
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+                    <div className="decide-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
                       <button type="button" className="btn-action btn-approve" onClick={() => decide(request, 'approved')} disabled={isSubmitting || !detail || !mySignature}>
                         {isSubmitting ? 'กำลังบันทึก...' : 'ลงนามอนุมัติ'}
                       </button>
