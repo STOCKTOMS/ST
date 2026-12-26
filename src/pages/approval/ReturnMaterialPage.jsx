@@ -5,6 +5,7 @@ import { rememberReturnNo } from '../../lib/core/activityLog.js';
 import { loadPendingBlankReturnReceives } from '../../lib/stock/blankReturn.js';
 import { PhotoGallery } from '../../components/request/PhotoAttach.jsx';
 import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
+import QtyStep from '../../components/stock/QtyStep.jsx';
 
 function formatDate(value) {
   if (!value) return '—';
@@ -659,6 +660,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                                     ผู้ขอแจ้งคืน {numberText(row.requested)} {unit} · จ่ายจริง {numberText(row.item?.quantity_issued)} · คลังรับคืนแล้ว {numberText(row.received)} · คืนได้อีก {numberText(row.outstanding)}
                                   </div>
                                 </div>
+                                <div>
                                 <label style={{ display: 'grid', gap: 6, fontSize: 13, color: '#334155' }}>
                                   จำนวนที่คลังรับคืนจริง {unit ? `(${unit})` : ''}
                                   <input
@@ -673,6 +675,13 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                                     style={{ width: '100%', padding: '9px 10px', border: '1px solid #cbd5e1', borderRadius: 8 }}
                                   />
                                 </label>
+                                <QtyStep
+                                  value={quantities[key] ?? '0'}
+                                  max={Math.min(row.requested, row.outstanding)}
+                                  onChange={(next) => setQuantities((current) => ({ ...current, [key]: next || '0' }))}
+                                  disabled={row.outstanding <= 0 || busy}
+                                />
+                                </div>
                               </div>
                             );
                           })}

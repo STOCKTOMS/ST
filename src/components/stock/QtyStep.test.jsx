@@ -17,4 +17,12 @@ describe('QtyStep', () => {
     rerender(<QtyStep value="" onChange={onChange} />);
     expect(screen.getByLabelText('ลดจำนวน').disabled).toBe(true);
   });
+  it('ไม่เกินค่าสูงสุด', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<QtyStep value="2" max={2.5} onChange={onChange} />);
+    fireEvent.click(screen.getByLabelText('เพิ่มจำนวน'));
+    expect(onChange).toHaveBeenLastCalledWith('2.5');
+    rerender(<QtyStep value="2.5" max={2.5} onChange={onChange} />);
+    expect(screen.getByLabelText('เพิ่มจำนวน').disabled).toBe(true);
+  });
 });

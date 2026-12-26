@@ -9,6 +9,7 @@ import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 import './createStockRequest.css';
+import QtyStep from '../../components/stock/QtyStep.jsx';
 
 // ใบคืนของเปล่า: คืนของโดยไม่อ้างอิงใบเบิก (เลือกสินค้าเอง เหมือนหน้าสร้างใบเบิก)
 // ขั้นตอน: ส่งให้ผู้อนุมัติของแผนก -> อนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ -> สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น
@@ -315,6 +316,7 @@ export default function BlankReturnPage() {
     </>
   );
   const quantityField = (
+    <>
     <label className="form-row" style={label}>
       <span>{mobile ? '' : '3) '}จำนวนที่คืน {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
       <input
@@ -329,6 +331,8 @@ export default function BlankReturnPage() {
         disabled={submitting}
       />
     </label>
+      <QtyStep value={quantityText} onChange={setQuantityText} disabled={submitting} />
+    </>
   );
   const addButton = (
     <button type="button" className={mobile ? 'btn btn-primary' : 'refresh-button'} onClick={addItem} disabled={!canAdd}>
