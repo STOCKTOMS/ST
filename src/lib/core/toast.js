@@ -86,6 +86,10 @@ function describe(method, url) {
   // ฟังก์ชันอ่านข้อมูลที่มีโค้ดสำรอง (ยังไม่ได้รัน migration ก็ใช้งานได้) ไม่ต้องขึ้นแจ้งเตือนเมื่อเรียกไม่สำเร็จ
   if (path.includes('/rest/v1/rpc/get_stock_alert_summary')) return null;
   if (path.includes('/rest/v1/rpc/')) return { kind: 'rpc', ok: null, fail: 'ดำเนินการไม่สำเร็จ' };
+  // ประวัติแจ้งเตือนถูกบันทึก/ทำเครื่องหมายอ่านแล้วเบื้องหลัง สำเร็จไม่ต้องขึ้นป้าย (บังปุ่มบนมือถือ) พลาดยังแจ้ง
+  if (path.includes('/rest/v1/user_notifications') && method !== 'GET') {
+    return { kind: 'background', ok: null, fail: 'บันทึกประวัติแจ้งเตือนไม่สำเร็จ' };
+  }
   if (path.includes('/rest/v1/')) {
     if (method === 'POST') return { kind: 'insert', ok: 'บันทึกข้อมูลสำเร็จ', fail: 'บันทึกข้อมูลไม่สำเร็จ' };
     if (method === 'PATCH' || method === 'PUT') return { kind: 'update', ok: 'อัปเดตข้อมูลสำเร็จ', fail: 'อัปเดตข้อมูลไม่สำเร็จ' };
