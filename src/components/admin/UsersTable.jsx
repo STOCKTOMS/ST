@@ -36,10 +36,12 @@ export default function UsersTable({
   onEditPassword,
   onToggleStatus,
   onSyncUsername,
+  selected,
+  onToggleSelect,
 }) {
   return (
       <div className="table-wrap table-wrap-sticky">
-         <table className="parts-table stack-table">
+         <table className="parts-table stack-table admin-users-table">
             <thead>
                <tr>
                   <th>ชื่อ-นามสกุล</th>
@@ -64,6 +66,15 @@ export default function UsersTable({
                      <tr key={profile.user_id || `directory-${profile.directory_id}`}>
                         <td data-label="ชื่อ-นามสกุล">
                            <div>
+                              {onToggleSelect && (
+                                 <input
+                                    type="checkbox"
+                                    aria-label={`เลือก ${getDisplayName(profile)}`}
+                                    checked={selected.has(profile.user_id || `directory-${profile.directory_id}`)}
+                                    onChange={() => onToggleSelect(profile)}
+                                    style={{ width: 'auto', marginRight: 8 }}
+                                 />
+                              )}
                               {getDisplayName(profile)}
                               {getEmployeeCode(profile) && (
                                  <div><small className="description">รหัส {getEmployeeCode(profile)}</small></div>

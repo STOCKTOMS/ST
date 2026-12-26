@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ROLE_LABELS, ROLE_OPTIONS } from '../../lib/admin/userHelpers.js';
 
 /**
@@ -24,9 +25,12 @@ export default function UsersFilterBar({
   hasActiveFilter,
   onClear,
 }) {
+  // ใช้บนมือถือเท่านั้น (ปุ่มถูกซ่อนบนจอกว้างด้วย CSS)
+  const [open, setOpen] = useState(false);
+  const activeCount = [departmentFilter, roleFilter, statusFilter].filter((v) => v !== 'all').length;
   return (
     <>
-         <div className="admin-users-filters">
+         <div className={open ? 'admin-users-filters is-open' : 'admin-users-filters'}>
          <label htmlFor="admin-users-search">ค้นหาผู้ใช้งาน</label>
          <input
             id="admin-users-search"
@@ -79,6 +83,9 @@ export default function UsersFilterBar({
             <option value="inactive">ปิดใช้งาน</option>
          </select>
          </div>
+         <button type="button" className="refresh-button admin-users-filter-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? 'ซ่อนตัวกรอง' : 'แสดงตัวกรอง'}{activeCount > 0 ? ` (ใช้อยู่ ${activeCount})` : ''}
+         </button>
          <p className="description">
             พบพนักงานและผู้ใช้งาน {resultCount} รายการ
             {departmentFilter !== 'all' && (
