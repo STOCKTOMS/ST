@@ -203,7 +203,7 @@ export default function PartsPage({ onNavigate }) {
         ) : (
           <>
             <div className="table-wrap table-wrap-sticky">
-              <table className="parts-table stack-table">
+              <table className="parts-table stack-table parts-list">
                 <thead>
                   <tr>
                     <th>ลำดับ</th>
