@@ -1,3 +1,4 @@
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import { loadAllActiveParts, getCategoryCode } from '../../lib/stock/parts.js';
@@ -30,7 +31,18 @@ function readDraft(wh) {
   try { return JSON.parse(localStorage.getItem(storeKey(wh)) || 'null'); } catch { return null; }
 }
 
+// กด Enter/ถัดไป บนแป้นตัวเลข → ไปช่องนับของรายการถัดไป (รายการสุดท้าย = ปิดแป้นพิมพ์)
+function focusNext(event) {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const inputs = [...document.querySelectorAll('.cc-item input')];
+  const next = inputs[inputs.indexOf(event.currentTarget) + 1];
+  if (next) next.focus();
+  else event.currentTarget.blur();
+}
+
 export default function CycleCountPage({ openPage }) {
+  const mobile = useIsMobile();
   const [parts, setParts] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [warehouseId, setWarehouseId] = useState('');
@@ -178,8 +190,15 @@ export default function CycleCountPage({ openPage }) {
     ...counted.map((r) => [r.p.part_code, r.p.part_name, r.p.unit || '', r.sys, r.qty, r.diff]),
   ]);
 
+  const exportButton = (
+    <button type="button" className="refresh-button" onClick={exportSummary} disabled={!counted.length}>ส่งออกสรุป Excel</button>
+  );
+  const adjustButton = (
+    <button type="button" className="refresh-button" onClick={() => openPage?.('stock-adjust')}>ไปหน้ารับเข้า/ปรับยอด</button>
+  );
+
   return (
-    <section className="parts-panel">
+    <section className="parts-panel cc-page">
       <style>{`
         .cc-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 12px; }
         .cc-item { display: grid; grid-template-columns: 1fr 110px; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #dbe6f3; border-radius: 14px; background: #fff; margin-bottom: 8px; }
@@ -205,18 +224,19 @@ export default function CycleCountPage({ openPage }) {
             return (
               <div className="cc-item" key={p.id}>
                 <div><b>{p.part_code}</b> {p.part_name}<br /><small>ในระบบ {fmt(sys)} {p.unit || ''}{diff != null && diff !== 0 && <> · <span className={diff > 0 ? 'cc-diff-pos' : 'cc-diff-neg'}>ต่าง {diff > 0 ? '+' : ''}{fmt(diff)}</span></>}</small></div>
-                <input id={`cc-${p.id}`} type="number" inputMode="decimal" min="0" step="any" placeholder="นับได้" value={c?.qty ?? ''} onChange={(e) => setQty(p.id, e.target.value)} />
+                <input id={`cc-${p.id}`} type="number" inputMode="decimal" min="0" step="any" placeholder="นับได้" enterKeyHint="next" onKeyDown={focusNext} value={c?.qty ?? ''} onChange={(e) => setQty(p.id, e.target.value)} />
               </div>
             );
           })}
           <div className="cc-sum">
             <span>นับแล้ว <b>{counted.length}</b> · ต่างจากระบบ <b>{diffs.length}</b> รายการ</span>
-            <button type="button" className="refresh-button" onClick={exportSummary} disabled={!counted.length}>ส่งออกสรุป Excel</button>
+            {!mobile && exportButton}
             <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || !counted.length}>{busy ? 'กำลังบันทึก...' : `ยืนยันผลนับ (${counted.length})`}</button>
-            <button type="button" className="refresh-button" onClick={() => openPage?.('stock-adjust')}>ไปหน้ารับเข้า/ปรับยอด</button>
+            {!mobile && adjustButton}
           </div>
+          {mobile && <div className="cc-more">{exportButton}{adjustButton}</div>}
           {diffs.length > 0 && (
-            <div className="table-wrap"><table className="parts-table stack-table"><thead><tr><th>รหัส</th><th>ชื่อ</th><th className="num">ระบบ</th><th className="num">นับได้</th><th className="num">ต่าง</th></tr></thead>
+            <div className="table-wrap"><table className="parts-table stack-table cc-diff-table"><thead><tr><th>รหัส</th><th>ชื่อ</th><th className="num">ระบบ</th><th className="num">นับได้</th><th className="num">ต่าง</th></tr></thead>
               <tbody>{diffs.map((r) => <tr key={r.p.id}><td data-label="รหัส">{r.p.part_code}</td><td data-label="ชื่อ">{r.p.part_name}</td><td data-label="ระบบ" className="num">{fmt(r.sys)}</td><td data-label="นับได้" className="num">{fmt(r.qty)}</td><td data-label="ต่าง" className={`num ${r.diff > 0 ? 'cc-diff-pos' : 'cc-diff-neg'}`}>{r.diff > 0 ? '+' : ''}{fmt(r.diff)}</td></tr>)}</tbody></table></div>
           )}
           {result && <p role="status">สำเร็จ {result.ok} รายการ{result.fail.length > 0 && <> · ไม่สำเร็จ {result.fail.length}: {result.fail.map((f) => `${f.p.part_code} (${f.message})`).join(', ')}</>}</p>}
