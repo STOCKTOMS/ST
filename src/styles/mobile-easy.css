@@ -1,0 +1,69 @@
+/* มือถือแบบอ่านง่าย: ตัวใหญ่ ปุ่มใหญ่ สีแยกหมวด ย้อนกลับ: เอา import ใน MobileMenu.jsx ออก */
+@media (max-width: 768px) {
+  #root .app-layout { background: #eef4ff; color: #111827; }
+  #root .app-main main { font-size: 17px; line-height: 1.55; }
+  #root .app-main main :is(p, td, li, label, .form-row span) { font-size: 17px; }
+  #root .app-main main :is(small, .description) { font-size: 15px; color: #374151; }
+  #root .app-main main td::before { font-size: 15px; color: #475467; }
+  #root .app-main main :is(input:not([type='checkbox'], [type='radio']), select, textarea) { min-height: 54px; font-size: 18px !important; border: 2px solid #94a3b8; border-radius: 14px; color: #111827; }
+  #root .app-main main :is(input, select, textarea):focus { border-color: #1d4ed8; outline: 3px solid #bfdbfe; }
+  #root .app-main main input[type='checkbox'], #root .app-main main input[type='radio'] { width: 26px; height: 26px; }
+
+  /* ปุ่ม: หลัก = น้ำเงิน, รอง = ขาวขอบน้ำเงิน, อนุมัติ = เขียว, ลบ/ไม่อนุมัติ = แดง */
+  #root .app-main main :is(.btn, .refresh-button, .btn-action) { min-height: 54px; font-size: 18px; font-weight: 700; border-radius: 16px; justify-content: center; }
+  #root .app-main main .btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  #root .app-main main .refresh-button { background: #fff; border: 2px solid #1d4ed8; color: #1d4ed8; }
+  #root .app-main main .btn-approve { background: #15803d; border-color: #15803d; color: #fff; }
+  #root .app-main main .btn-reject { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+  #root .app-main main button.text-action { min-height: 48px; min-width: 64px; font-size: 16px; }
+  #root .app-main main :is(.btn, .refresh-button, .btn-action):disabled { background: #e5e7eb; border-color: #e5e7eb; color: #4b5563; opacity: 1; }
+
+  /* กล่องและหัวข้อ */
+  #root .app-main main :is(h3, h4) { font-size: 21px; color: #0e3a66; }
+  #root .app-main main .parts-heading h3 { padding-left: 10px; border-left: 6px solid #f59e0b; }
+  #root .app-main main .form-box { background: #fff; border: 2px solid #bfdbfe !important; border-radius: 18px !important; }
+  #root .app-main main table.stack-table tbody tr { border-left: 6px solid #3b82f6; border-radius: 16px; }
+  #root .app-main main .error-message { background: #fee2e2; color: #991b1b; border: 2px solid #f87171; border-radius: 14px; padding: 12px; font-weight: 700; }
+  #root .app-main main .message { background: #dcfce7; color: #14532d; border: 2px solid #4ade80; border-radius: 14px; padding: 12px; font-weight: 700; }
+
+  /* หน้าแรก: ปุ่มเมนูใหญ่ พื้นสีตามหมวด */
+  #root .mobile-hero { background: linear-gradient(135deg, #0e3a66, #1d4ed8); }
+  #root .mobile-hero p { font-size: 24px; }
+  #root .mobile-tiles button { min-height: 124px; font-size: 18px; font-weight: 700; color: #111827; }
+  #root .mobile-tiles i { width: 62px; height: 62px; }
+  #root .mobile-tiles button[data-page='request-create'] { background: #dbeafe; }
+  #root .mobile-tiles button[data-page='request-return'] { background: #ffedd5; }
+  #root .mobile-tiles button[data-page='requests'] { background: #f1f5f9; }
+  #root .mobile-tiles button[data-page='parts'] { background: #cffafe; }
+  #root .mobile-tiles button[data-page$='approvals'] { background: #dcfce7; }
+  #root .mobile-tiles button[data-page^='store-'] { background: #ede9fe; }
+
+  /* แถบเมนูล่างและเมนูของฉัน */
+  #root .mobile-nav button { font-size: 15px; color: #1f2937; min-height: 60px; }
+  #root .mobile-nav button[aria-current='page'], #root .mobile-nav button[aria-expanded='true'] { color: #1d4ed8; }
+  #root .mobile-list button { min-height: 60px; font-size: 18px; }
+  #root .mobile-list button svg { box-sizing: content-box; padding: 8px; border-radius: 12px; background: #dbeafe; color: #1d4ed8; }
+  #root .mobile-list button:nth-child(3n+2) svg { background: #dcfce7; color: #166534; }
+  #root .mobile-list button:nth-child(3n) svg { background: #ffedd5; color: #9a3412; }
+}
+@media (max-width: 768px) {
+  html[data-text='big'] #root .app-main main, html[data-text='big'] .mobile-me { zoom: 1.1; }
+  html[data-text='huge'] #root .app-main main, html[data-text='huge'] .mobile-me { zoom: 1.2; }
+  .text-size { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .text-size b { grid-column: 1 / -1; font-size: 18px; }
+  .text-size button { min-height: 56px; border: 2px solid #1d4ed8; border-radius: 14px; background: #fff; color: #1d4ed8; font: inherit; font-size: 17px; font-weight: 700; }
+  .text-size button[aria-pressed='true'] { background: #1d4ed8; color: #fff; }
+}
+/* แก้จากการดูหน้าจอจริง (REV.109) */
+@media (max-width: 768px) {
+  #root .app-main main .mobile-hero :is(p, small) { color: #fff; opacity: 1; }
+  #root .mobile-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #root .mobile-tiles button { min-height: 116px; border-radius: 18px; font-size: 19px; }
+  /* ช่องกรอกที่มีกรอบแบบ inline */
+  #root .app-main main :is(input:not([type='checkbox'], [type='radio']), select, textarea) { border: 2px solid #94a3b8 !important; }
+  /* แท็บสร้างใบ: ไม่มีไอคอน ตัวใหญ่ขึ้น */
+  #root .app-main main [role='tablist'] > .page-tab { min-height: 60px; font-size: 16px; font-weight: 700; }
+  #root .app-main main [role='tablist'] > .page-tab svg { display: none; }
+  /* ปุ่มในหน้าลายเซ็นและปุ่มเปลี่ยนหน้า */
+  #root .app-main main .parts-panel button:not([role='option'], .text-action, .page-tab) { min-height: 52px; font-size: 17px; }
+}
