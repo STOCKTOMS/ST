@@ -457,9 +457,16 @@ function MainApp() {
           />
         </main>
 
-        {!signatureLocked && (
-          <MobileNav activePage={activePage} openPage={openPage} onOpenMenu={() => setMobileMenuOpen(true)} />
-        )}
+        <MobileNav
+          activePage={activePage}
+          openPage={openPage}
+          isAdmin={isAdmin}
+          isStoreHead={isStoreHead}
+          userName={userFullName}
+          roleLabel={userRoleLabel}
+          onLogout={handleLogout}
+          locked={signatureLocked}
+        />
 
         <footer>
           © Thai Oil Tool Machinery Services Co., Ltd.
