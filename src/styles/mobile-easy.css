@@ -88,6 +88,7 @@
 
   /* หน้าแรก: พื้นเข้ม ตัวหนังสือขาว */
   #root .mobile-hero { background: #06264d; }
+  #root .app-main main .mobile-hero :is(p, small) { color: #fff; }
   #root .mobile-tiles button[data-page] { background: #1f2937; color: #fff; }
   #root .mobile-tiles button[data-page='request-create'] { background: #0b3fa8; }
   #root .mobile-tiles button[data-page='request-return'] { background: #9a3412; }
