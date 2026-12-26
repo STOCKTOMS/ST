@@ -75,3 +75,8 @@
   .text-size button { min-height: 52px; border: 1.5px solid #1d5fd1; border-radius: 12px; background: #fff; color: #1d5fd1; font: inherit; font-weight: 700; }
   .text-size button[aria-pressed='true'] { background: #1d5fd1; color: #fff; }
 }
+@media (max-width: 768px) {
+  #root .mobile-nav button { position: relative; }
+  html.m-kb #root .mobile-nav { display: none; }
+  html.m-kb #root .app-main main :is(.create-request .cr-actions, .decide-bar, .cc-sum) { bottom: 0; }
+}
