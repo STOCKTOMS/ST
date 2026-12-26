@@ -1,6 +1,7 @@
 import Icon from '../../components/common/Icon.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './createStockRequest.css';
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/core/supabase.js';
 import { exportStockRequestPdf } from '../../lib/export/exportPdfLazy.js';
@@ -92,6 +93,9 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
 
   const [initLoading, setInitLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // มือถือ: กรอกเป็น 3 ขั้นตอน (ซ่อนด้วย CSS ข้อมูลที่กรอกไว้จึงไม่หาย)
+  const mobile = useIsMobile();
+  const [step, setStep] = useState(1);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
 
@@ -459,6 +463,20 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     !customerName.trim() && 'ชื่อลูกค้า',
     items.length === 0 && 'รายการวัสดุ',
   ].filter(Boolean);
+  const stepMissing = step === 1
+    ? missing.filter((name) => name !== 'รายการวัสดุ')
+    : step === 2 && items.length === 0 ? ['รายการวัสดุ'] : [];
+  function goStep(next) {
+    setStep(next);
+    window.scrollTo?.({ top: 0 });
+  }
+  // ปุ่ม Enter บนคีย์บอร์ดมือถือต้องไม่ส่งใบเบิกก่อนถึงขั้นตรวจสอบ
+  function handleFormSubmit(event) {
+    if (!mobile || step === 3) return submit(event);
+    event.preventDefault();
+    if (!stepMissing.length) goStep(step + 1);
+  }
+  if (step === 3 && !jobName && items.length === 0) setStep(1); // ส่งแล้วหรือล้างฟอร์ม: เริ่มใหม่
   // เตือนเมื่อ (จำนวนที่อยู่ในใบเบิกแล้ว + จำนวนที่กำลังจะเพิ่ม) เกินยอดที่เบิกได้ ไม่ใช่นับเฉพาะจำนวนที่พิมพ์อยู่
   const pendingQuantity = parseQuantity(quantityText);
   const alreadyInRequest = selectedPart
@@ -511,9 +529,18 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
       {initLoading ? (
         <p className="empty-state">กำลังโหลดข้อมูลและรายการสินค้า...</p>
       ) : !departmentId || !warehouseId ? null : (
-        <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
+        <form onSubmit={handleFormSubmit} data-step={mobile ? step : undefined} style={{ display: 'grid', gap: 16 }}>
+          {mobile && (
+            <ol className="cr-stepper" aria-label="ขั้นตอนการเบิก">
+              {['ข้อมูลงาน', 'เลือกวัสดุ', 'ตรวจและส่ง'].map((name, i) => (
+                <li key={name} className={step > i + 1 ? 'done' : ''} aria-current={step === i + 1 ? 'step' : undefined}>
+                  <b>{i + 1}</b>{name}
+                </li>
+              ))}
+            </ol>
+          )}
           {authorizedDepartments.length > 1 && (
-            <label className="form-row" style={label}>
+            <label className="form-row cr-s1" style={label}>
               <span>แผนกที่ต้องการเบิก {required}</span>
               <select style={input} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} required disabled={submitting}>
                 {authorizedDepartments.map((department) => (
@@ -523,7 +550,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             </label>
           )}
           {/* ข้อมูลงาน */}
-          <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div className="form-rows cr-s1" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
             <label className="form-row" style={label}>
               <span>ชื่องาน {required}</span>
               <input type="text" style={input} value={jobName} onChange={(e) => setJobName(e.target.value)} disabled={submitting} />
@@ -542,17 +569,17 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             </label>
           </div>
 
-          {AI_DRAFT_ENABLED && <AiDraftBox parts={parts} onApply={applyAiDraft} />}
+          {AI_DRAFT_ENABLED && <div className="cr-s1"><AiDraftBox parts={parts} onApply={applyAiDraft} /></div>}
 
           {PHOTO_ATTACH_ENABLED && (
-            <div className="form-box" style={{ ...box, display: 'grid', gap: 8 }}>
+            <div className="form-box cr-s3" style={{ ...box, display: 'grid', gap: 8 }}>
               <strong>แนบรูปประกอบ (ไม่บังคับ)</strong>
               <PhotoAttach value={photos} onChange={setPhotos} disabled={submitting} />
             </div>
           )}
 
           {/* เพิ่มรายการสินค้า */}
-          <div className="form-box" style={{ ...box, display: 'grid', gap: 12 }}>
+          <div className="form-box cr-s2" style={{ ...box, display: 'grid', gap: 12 }}>
             <strong>เพิ่มรายการวัสดุ</strong>
             <div className="form-row" style={{ ...label, position: 'relative' }}>
               <span>ค้นหาสินค้า (พิมพ์รหัสหรือชื่อสินค้า)</span>
@@ -686,7 +713,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
           </div>
 
           {/* ตารางรายการในใบเบิก */}
-          <div>
+          <div className="cr-s3">
             <h4 style={{ margin: '0 0 8px' }}>รายการในใบเบิก ({items.length})</h4>
             {items.length === 0 ? (
               <p className="empty-state">ยังไม่มีรายการ ค้นหาสินค้าด้านบน ใส่จำนวน แล้วกด Enter</p>
@@ -760,7 +787,16 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
           </div>
 
           <div className="cr-actions">
-            <p className={pageError ? 'cr-status cr-warn' : 'cr-status'}>
+            {mobile && step < 3 && (
+              <>
+                <p className="cr-status">{stepMissing.length ? `ยังต้องกรอก: ${stepMissing.join(', ')}` : step === 2 ? `เลือกแล้ว ${items.length} รายการ` : 'กรอกครบแล้ว'}</p>
+                <button key="next" type="button" className="btn btn-primary" disabled={stepMissing.length > 0} onClick={() => goStep(step + 1)}>ถัดไป</button>
+              </>
+            )}
+            {mobile && step > 1 && (
+              <button key="prev" type="button" className="refresh-button cr-prev" disabled={submitting} onClick={() => goStep(step - 1)}>ขั้นก่อนหน้า</button>
+            )}
+            <p hidden={mobile && step < 3 && !pageError} className={pageError ? 'cr-status cr-warn' : 'cr-status'}>
               {pageError || (missing.length ? `ยังต้องกรอก: ${missing.join(', ')}` : `พร้อมส่ง ${items.length} รายการ`)}
             </p>
             <button className="btn btn-primary"

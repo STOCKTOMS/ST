@@ -660,3 +660,23 @@ describe('เบิกซ้ำจากใบเดิม (?copy=)', () => {
     expect(screen.getByLabelText('จำนวนเบิก WIR-001').value).toBe('4');
   });
 });
+
+describe('มือถือ: กรอกเป็นขั้นตอน', () => {
+  afterEach(() => { delete window.matchMedia; });
+
+  it('ต้องกรอกข้อมูลงานครบก่อนไปขั้นเลือกวัสดุ และกด Enter ไม่ส่งใบเบิก', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    await renderPage();
+    const next = await screen.findByRole('button', { name: 'ถัดไป' });
+    const form = next.closest('form');
+    expect(next.disabled).toBe(true);
+    for (const name of ['ชื่องาน', 'เลขที่งาน', 'ชื่อลูกค้า']) {
+      fireEvent.change(screen.getByLabelText(new RegExp(`^${name}`)), { target: { value: 'ก' } });
+    }
+    fireEvent.submit(form);
+    expect(form.dataset.step).toBe('2');
+    expect(h.rpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'ขั้นก่อนหน้า' }));
+    expect(form.dataset.step).toBe('1');
+  });
+});
