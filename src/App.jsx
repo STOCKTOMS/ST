@@ -463,6 +463,9 @@ function MainApp() {
           openPage={openPage}
           isAdmin={isAdmin}
           isStoreHead={isStoreHead}
+          isApprover={isApprover}
+          hasSpecialApproval={hasSpecialApproval}
+          badges={sidebarBadges}
           userName={userFullName}
           roleLabel={userRoleLabel}
           onLogout={handleLogout}
