@@ -9,7 +9,7 @@ export function planImport(rows, { people, departments }) {
   const col = IMPORT_HEADER.map((name) => head.indexOf(name));
   if (col[0] < 0 || col[1] < 0) throw new Error('ไม่พบหัวคอลัมน์ "รหัสพนักงาน" และ "ชื่อ-นามสกุล" ในแถวแรก');
   const existing = new Set(people.map((p) => getEmployeeCode(p).toLowerCase()));
-  const deptByName = new Map(departments.map((d) => [text(d.name).toLowerCase(), d.id]));
+  const deptByName = new Map(departments.filter((d) => d.is_active !== false).map((d) => [text(d.name).toLowerCase(), d.id]));
   const ready = [];
   const skipped = [];
   rows.slice(1).forEach((r, i) => {
