@@ -124,6 +124,7 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
     ['dashboard', 'หน้าแรก', 'grid'],
     ['request-create', 'เบิก', 'plus'],
     ['requests', 'ติดตาม', 'file-text'],
+    ...(staff ? [['reports', 'รายงาน', 'bar-chart-2']] : []),
   ];
   // เปิดลิงก์ตรงเข้าหน้าย่อย (ไม่มีประวัติในแอป) ให้กลับหน้าแรกแทนการออกจากเว็บ
   const goBack = () => {
