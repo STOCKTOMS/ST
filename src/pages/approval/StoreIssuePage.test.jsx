@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ tables: {}, rpc: null, seen: {} }));
@@ -355,5 +355,29 @@ describe('StoreIssuePage: ไม่อนุมัติจ่ายของ', 
     clickReject();
     expect((await screen.findByRole('alert')).textContent).toContain('จ่ายวัสดุไปบางส่วนแล้ว');
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('StoreIssuePage: สแกนหารายการ', () => {
+  // jsdom ไม่มีกล้อง จึงส่งรหัสผ่านช่องพิมพ์ในหน้าต่างสแกน
+  const scan = (code) => {
+    fireEvent.click(screen.getByRole('button', { name: /สแกนหารายการ/ }));
+    const dialog = screen.getByRole('dialog', { name: 'สแกนบาร์โค้ด' });
+    fireEvent.change(within(dialog).getByPlaceholderText('หรือพิมพ์รหัสสินค้า'), { target: { value: code } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ตกลง' }));
+  };
+
+  it('รหัสตรง → ไปช่องจำนวนของรายการนั้นโดยไม่เปลี่ยนจำนวน', async () => {
+    await openPanel();
+    const before = qtyInput('P-002').value;
+    scan('p-002');
+    await waitFor(() => expect(document.activeElement).toBe(qtyInput('P-002')));
+    expect(qtyInput('P-002').value).toBe(before);
+  });
+
+  it('รหัสไม่อยู่ในใบ → แจ้งเตือน', async () => {
+    await openPanel();
+    scan('XXX');
+    expect(screen.getByText('ไม่พบรหัส XXX ในใบเบิกนี้')).toBeTruthy();
   });
 });

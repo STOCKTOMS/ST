@@ -663,6 +663,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                                   จำนวนที่คลังรับคืนจริง {unit ? `(${unit})` : ''}
                                   <input
                                     type="number"
+                                    inputMode="decimal"
                                     min="0"
                                     max={Math.min(row.requested, row.outstanding)}
                                     step="any"

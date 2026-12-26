@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
+import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 import { clickable } from '../../lib/core/clickable.js';
 import { RequestListStyle } from '../../components/request/RequestListStyle.jsx';
 import { STATUS_COLORS } from '../../lib/core/constants.js';
@@ -38,6 +39,7 @@ function errorText(error) {
 /** แผงจ่ายวัสดุของใบเบิกหนึ่งใบ: กรอกจำนวนจ่ายจริง แล้วเรียก issue_stock_request (ตัดสต็อกใน transaction เดียว) */
 function IssuePanel({ request, onDone, onCancel }) {
   const [items, setItems] = useState([]);
+  const [scan, setScan] = useState(null); // { itemId, text }
   const [balances, setBalances] = useState(new Map());
   const [qty, setQty] = useState({});
   const [note, setNote] = useState('');
@@ -100,6 +102,20 @@ function IssuePanel({ request, onDone, onCancel }) {
     const suggest = Math.max(0, Math.min(remaining, available));
     return [item.id, suggest > 0 ? String(round(suggest)) : ''];
   })));
+
+  // สแกนเพื่อหารายการในใบ: ไฮไลต์และไปช่องจำนวน ไม่แก้จำนวนให้เอง
+  const findScanned = (code) => {
+    const key = String(code).trim().toLowerCase();
+    const same = rows.filter((row) => String(row.item.part?.part_code || '').trim().toLowerCase() === key);
+    const hit = same.find((row) => row.remaining > 0) || same[0];
+    if (!hit) { setScan({ text: `ไม่พบรหัส ${code} ในใบเบิกนี้` }); return; }
+    setScan({ itemId: hit.item.id, text: hit.remaining > 0 ? `พบ ${hit.item.part.part_code} ค้างจ่าย ${fmtQty(hit.remaining)}` : `${hit.item.part.part_code} จ่ายครบแล้ว` });
+    setTimeout(() => {
+      const input = document.getElementById(`issue-qty-${hit.item.id}`);
+      input?.scrollIntoView?.({ block: 'center' });
+      input?.focus();
+    }, 50);
+  };
 
   const submit = async () => {
     if (submittingRef.current) return;
@@ -189,6 +205,8 @@ function IssuePanel({ request, onDone, onCancel }) {
           <button type="button" className="refresh-button" onClick={() => setQty({})} disabled={submitting}>ล้างจำนวน</button>
         </div>
       )}
+      {pending.length > 0 && <ScanButton label="สแกนหารายการ" onDetected={findScanned} style={{ marginBottom: 10 }} />}
+      {scan && <p role="status" style={{ margin: '0 0 10px', fontWeight: 600, color: scan.itemId ? '#047857' : '#b45309' }}>{scan.text}</p>}
       <div className="table-wrap">
         <table className="parts-table stack-table issue-table">
           <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>ขอเบิก</th><th>จ่ายแล้ว</th><th>ค้างจ่าย</th><th>พร้อมจ่าย</th><th>จ่ายครั้งนี้</th></tr></thead>
@@ -196,7 +214,7 @@ function IssuePanel({ request, onDone, onCancel }) {
             {rows.map(({ item, remaining, available, hasBalance }) => {
               const done = remaining <= 0;
               return (
-                <tr key={item.id}>
+                <tr key={item.id} className={scan?.itemId === item.id ? 'issue-scanned' : undefined}>
                   <td><strong>{item.part?.part_code || '—'}</strong> {item.part?.part_name || item.description || ''}</td>
                   <td data-label="ขอเบิก">{fmtQty(item.quantity_requested)} {item.part?.unit || ''}</td>
                   <td data-label="จ่ายแล้ว">{fmtQty(item.quantity_issued)}</td>
@@ -207,7 +225,7 @@ function IssuePanel({ request, onDone, onCancel }) {
                   <td data-label="จ่ายครั้งนี้">
                     {done ? <span className="description">จ่ายครบแล้ว</span> : (
                       <input
-                        type="number" min="0" step="any" inputMode="decimal"
+                        id={`issue-qty-${item.id}`} type="number" min="0" step="any" inputMode="decimal"
                         className="search-input" style={{ width: 110 }}
                         value={qty[item.id] ?? ''} disabled={submitting || !hasBalance}
                         aria-label={`จำนวนจ่าย ${item.part?.part_code || ''}`}
