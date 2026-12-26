@@ -7,6 +7,8 @@ import Icon from '../../components/common/Icon.jsx';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
+import './createStockRequest.css';
 
 // ใบคืนของเปล่า: คืนของโดยไม่อ้างอิงใบเบิก (เลือกสินค้าเอง เหมือนหน้าสร้างใบเบิก)
 // ขั้นตอน: ส่งให้ผู้อนุมัติของแผนก -> อนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ -> สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น
@@ -72,6 +74,9 @@ export default function BlankReturnPage() {
   const [scanMiss, setScanMiss] = useState(''); // รหัสที่สแกนแล้วไม่พบในรายการสินค้า
   const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบคืนของเปล่า
   const submittingRef = useRef(false);
+  const mobile = useIsMobile(); // มือถือ: แบ่ง 3 ขั้นเหมือนหน้าสร้างใบเบิก
+  const [step, setStep] = useState(1);
+  const qtyRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +135,7 @@ export default function BlankReturnPage() {
     setSelectedPart(part);
     setCategory(categoryOf(part));
     setPartSearch(`${part.part_code} — ${part.part_name}`);
+    if (mobile) qtyRef.current?.focus();
   }
 
   // เลือกจาก drop down
@@ -179,6 +185,7 @@ export default function BlankReturnPage() {
     setQuantityText('');
     setScanMiss('');
     setPhotos([]);
+    setStep(1);
   }
 
   // ผูกรูปกับใบคืนของเปล่าที่สร้างแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบคืนล้มเหลว แต่แจ้งผู้ใช้
@@ -243,8 +250,94 @@ export default function BlankReturnPage() {
     }
   }
 
+  const missing = [
+    !reason.trim() && 'เหตุผลในการคืนของ',
+    !jobName.trim() && 'ชื่องาน',
+    !jobNo.trim() && 'เลขที่งาน',
+    !customerName.trim() && 'ชื่อลูกค้า',
+    items.length === 0 && 'รายการวัสดุ',
+  ].filter(Boolean);
+  const stepMissing = step === 1
+    ? missing.filter((name) => name !== 'รายการวัสดุ')
+    : step === 2 && items.length === 0 ? ['รายการวัสดุ'] : [];
+  function goStep(next) {
+    setStep(next);
+    window.scrollTo?.({ top: 0 });
+  }
+  // ปุ่ม Enter บนคีย์บอร์ดมือถือต้องไม่ส่งใบคืนก่อนถึงขั้นตรวจสอบ
+  function handleFormSubmit(event) {
+    if (!mobile || step === 3) return submit(event);
+    event.preventDefault();
+    if (!stepMissing.length) goStep(step + 1);
+  }
+
+  const scanButton = (
+    <ScanButton
+      label={mobile ? 'สแกนรหัสสินค้า' : undefined}
+      onDetected={(code) => {
+        const found = parts.find((p) => String(p.part_code).toLowerCase() === String(code).trim().toLowerCase());
+        if (found) {
+          pickPart(found);
+        } else {
+          // ไม่พบ: ต้องล้างสินค้าที่เลือกไว้ก่อนหน้า ไม่งั้นช่องค้นหาแสดงรหัสที่สแกนแต่ปุ่มเพิ่มจะเพิ่มสินค้าเดิม
+          setSelectedPart(null);
+          setPartSearch(String(code));
+          setScanMiss(String(code).trim());
+        }
+      }}
+    />
+  );
+  const categoryFields = (
+    <>
+      <label className="form-row" style={label}>
+        <span>{mobile ? '' : '1) '}ประเภทหลัก</span>
+        <select style={input} value={category} onChange={(e) => pickCategory(e.target.value)} disabled={submitting}>
+          <option value="">— เลือกประเภทหลัก —</option>
+          {categories.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="form-row" style={label}>
+        <span>{mobile ? '' : '2) '}รายการสินค้า</span>
+        <select
+          style={input}
+          value={selectedPart?.id || ''}
+          onChange={(e) => pickFromDropdown(e.target.value)}
+          disabled={submitting || !category}
+        >
+          <option value="">{category ? '— เลือกรายการสินค้า —' : 'เลือกประเภทหลักก่อน'}</option>
+          {partsInCategory.map((part) => (
+            <option key={part.id} value={part.id}>{part.part_code} — {part.part_name}</option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+  const quantityField = (
+    <label className="form-row" style={label}>
+      <span>{mobile ? '' : '3) '}จำนวนที่คืน {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
+      <input
+        ref={qtyRef}
+        type="text"
+        inputMode="decimal"
+        style={input}
+        value={quantityText}
+        onChange={(e) => setQuantityText(sanitizeQuantity(e.target.value))}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }}
+        placeholder="เช่น 2 หรือ 1.25"
+        disabled={submitting}
+      />
+    </label>
+  );
+  const addButton = (
+    <button type="button" className={mobile ? 'btn btn-primary' : 'refresh-button'} onClick={addItem} disabled={!canAdd}>
+      <Icon name="plus" size={16} /> เพิ่มลงใบคืนของ
+    </button>
+  );
+
   return (
-    <section className="parts-panel" style={{ padding: 20 }}>
+    <section className={mobile ? 'parts-panel create-request' : 'parts-panel'} style={{ padding: 20 }}>
       <div className="parts-heading">
         <div>
           <h3>สร้างใบคืนของเปล่า</h3>
@@ -260,8 +353,17 @@ export default function BlankReturnPage() {
       {loading ? (
         <p className="empty-state">กำลังโหลดรายการสินค้า...</p>
       ) : (
-        <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
-          <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+        <form onSubmit={handleFormSubmit} data-step={mobile ? step : undefined} style={{ display: 'grid', gap: 16 }}>
+          {mobile && (
+            <ol className="cr-stepper" aria-label="ขั้นตอนการคืนของ">
+              {['ข้อมูลงาน', 'เลือกวัสดุ', 'ตรวจและส่ง'].map((name, i) => (
+                <li key={name} className={step > i + 1 ? 'done' : ''} aria-current={step === i + 1 ? 'step' : undefined}>
+                  <b>{i + 1}</b>{name}
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="form-rows cr-s1" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
             {departments.length > 1 && (
               <label className="form-row" style={{ ...label, gridColumn: '1 / -1' }}>
                 <span>แผนกที่ส่งให้ผู้อนุมัติ {required}</span>
@@ -290,7 +392,7 @@ export default function BlankReturnPage() {
             </label>
           </div>
 
-          <div className="form-box" style={{ ...box, display: 'grid', gap: 12 }}>
+          <div className="form-box cr-s2" style={{ ...box, display: 'grid', gap: 12 }}>
             <strong>เพิ่มรายการที่คืน</strong>
             <div className="form-row" style={label}>
               <span>ค้นหาสินค้า (พิมพ์รหัสหรือชื่อสินค้า)</span>
@@ -304,19 +406,7 @@ export default function BlankReturnPage() {
                     disabled={submitting}
                   />
                 </div>
-                <ScanButton
-                  onDetected={(code) => {
-                    const found = parts.find((p) => String(p.part_code).toLowerCase() === String(code).trim().toLowerCase());
-                    if (found) {
-                      pickPart(found);
-                    } else {
-                      // ไม่พบ: ต้องล้างสินค้าที่เลือกไว้ก่อนหน้า ไม่งั้นช่องค้นหาแสดงรหัสที่สแกนแต่ปุ่มเพิ่มจะเพิ่มสินค้าเดิม
-                      setSelectedPart(null);
-                      setPartSearch(String(code));
-                      setScanMiss(String(code).trim());
-                    }
-                  }}
-                />
+                {!mobile && scanButton}
               </div>
               {scanMiss && (
                 <span role="note" style={{ color: '#b45309', fontWeight: 400 }}>
@@ -324,52 +414,33 @@ export default function BlankReturnPage() {
                 </span>
               )}
             </div>
-            <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-              <label className="form-row" style={label}>
-                <span>1) ประเภทหลัก</span>
-                <select style={input} value={category} onChange={(e) => pickCategory(e.target.value)} disabled={submitting}>
-                  <option value="">— เลือกประเภทหลัก —</option>
-                  {categories.map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-row" style={label}>
-                <span>2) รายการสินค้า</span>
-                <select
-                  style={input}
-                  value={selectedPart?.id || ''}
-                  onChange={(e) => pickFromDropdown(e.target.value)}
-                  disabled={submitting || !category}
-                >
-                  <option value="">{category ? '— เลือกรายการสินค้า —' : 'เลือกประเภทหลักก่อน'}</option>
-                  {partsInCategory.map((part) => (
-                    <option key={part.id} value={part.id}>{part.part_code} — {part.part_name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-row" style={label}>
-                <span>3) จำนวนที่คืน {selectedPart?.unit ? `(${selectedPart.unit})` : ''}</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  style={input}
-                  value={quantityText}
-                  onChange={(e) => setQuantityText(sanitizeQuantity(e.target.value))}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }}
-                  placeholder="เช่น 2 หรือ 1.25"
-                  disabled={submitting}
-                />
-              </label>
-            </div>
-            <div>
-              <button type="button" className="refresh-button" onClick={addItem} disabled={!canAdd}>
-                <Icon name="plus" size={16} /> เพิ่มลงใบคืนของ
-              </button>
-            </div>
+            {mobile ? (
+              <>
+                {!submitting && scanButton}
+                <details className="cr-browse">
+                  <summary>หรือเลือกจากประเภทหลัก</summary>
+                  <div className="form-rows" style={{ display: 'grid', gap: 12 }}>{categoryFields}</div>
+                </details>
+                <div className="cr-add">
+                  <div className="cr-selected" aria-live="polite">
+                    {selectedPart ? <><b>{selectedPart.part_code}</b> {selectedPart.part_name}</> : <span>ค้นหาแล้วกด Enter เพื่อเลือกสินค้า</span>}
+                  </div>
+                  {quantityField}
+                  {addButton}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+                  {categoryFields}
+                  {quantityField}
+                </div>
+                <div>{addButton}</div>
+              </>
+            )}
           </div>
 
-          <div>
+          <div className="cr-s3">
             <h4 style={{ margin: '0 0 8px' }}>รายการในใบคืนของ ({items.length})</h4>
             {items.length === 0 ? (
               <p className="empty-state">ยังไม่มีรายการ เลือกประเภทหลัก สินค้า (หรือค้นหาด้วยรหัส/ชื่อ) และจำนวน แล้วกด “เพิ่มลงใบคืนของ”</p>
@@ -421,13 +492,27 @@ export default function BlankReturnPage() {
           </div>
 
           {PHOTO_ATTACH_ENABLED && (
-            <div style={{ display: 'grid', gap: 6 }}>
+            <div className="cr-s3" style={{ display: 'grid', gap: 6 }}>
               <strong>แนบรูปวัสดุที่คืน (ไม่บังคับ)</strong>
               <PhotoAttach value={photos} onChange={setPhotos} disabled={submitting} />
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className={mobile ? 'cr-actions' : undefined} style={mobile ? undefined : { display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {mobile && step < 3 && (
+              <>
+                <p className="cr-status">{stepMissing.length ? `ยังต้องกรอก: ${stepMissing.join(', ')}` : step === 2 ? `เลือกแล้ว ${items.length} รายการ` : 'กรอกครบแล้ว'}</p>
+                <button key="next" type="button" className="btn btn-primary" disabled={stepMissing.length > 0} onClick={() => goStep(step + 1)}>ถัดไป</button>
+              </>
+            )}
+            {mobile && step > 1 && (
+              <button key="prev" type="button" className="refresh-button cr-prev" disabled={submitting} onClick={() => goStep(step - 1)}>ขั้นก่อนหน้า</button>
+            )}
+            {mobile && step === 3 && (
+              <p className={pageError ? 'cr-status cr-warn' : 'cr-status'}>
+                {pageError || (missing.length ? `ยังต้องกรอก: ${missing.join(', ')}` : `พร้อมส่ง ${items.length} รายการ`)}
+              </p>
+            )}
             <button className="btn btn-primary" type="submit" disabled={submitting || !departmentsReady || items.length === 0}>
               {submitting ? 'กำลังส่งใบคืนของ...' : !departmentsReady ? 'กำลังโหลดแผนก...' : 'ส่งใบคืนของให้ผู้อนุมัติ'}
             </button>

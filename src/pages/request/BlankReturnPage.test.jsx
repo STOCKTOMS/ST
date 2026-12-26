@@ -696,3 +696,21 @@ describe('ล้างแบบฟอร์ม', () => {
     expect(resetButton().disabled).toBe(true);
   });
 });
+
+describe('BlankReturnPage บนมือถือ', () => {
+  afterEach(() => { delete window.matchMedia; });
+
+  it('แบ่ง 3 ขั้นเหมือนใบเบิก และ Enter ไม่ส่งใบก่อนขั้นตรวจสอบ', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    await renderPage();
+    const form = document.querySelector('form');
+    const next = () => screen.getByRole('button', { name: 'ถัดไป' });
+    expect(form.dataset.step).toBe('1');
+    expect(next().disabled).toBe(true);
+    fillJob();
+    fireEvent.submit(form);
+    expect(form.dataset.step).toBe('2');
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(next().disabled).toBe(true);
+  });
+});
