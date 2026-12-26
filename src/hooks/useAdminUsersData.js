@@ -3,7 +3,17 @@
 // reload() สั่งโหลดใหม่ (แทน reloadKey เดิมในหน้า)
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/core/supabase.js';
+import { fetchAllRows } from '../lib/core/fetchAll.js';
 import { getErrorMessage } from '../lib/admin/userHelpers.js';
+
+// อ่านครบทุกแถว (Supabase จำกัดต่อครั้ง) ถ้าอ่านไม่ครบให้ error ดีกว่าแสดงสิทธิ์ขาด
+function readAll(table, columns, orderBy) {
+  return fetchAllRows((from, to, withCount) => {
+    let query = supabase.from(table).select(columns, withCount ? { count: 'exact' } : undefined);
+    orderBy.forEach((column) => { query = query.order(column, { ascending: true }); });
+    return query.range(from, to);
+  }, { strict: true });
+}
 
 export default function useAdminUsersData() {
   const [users, setUsers] = useState([]);
@@ -25,25 +35,14 @@ export default function useAdminUsersData() {
            await supabase.auth.getUser();
         if (sessionError) throw sessionError;
         setCurrentUserId(sessionData.user?.id || '');
-        const { data: profileData, error: profileError } =
-           await supabase
-              .from('profiles')
-              .select('*')
-              .order('full_name', { ascending: true });
-        if (profileError) throw profileError;
-        const { data: accessData, error: accessError } = await supabase
-           .from('employee_department_access')
-           .select('user_id, department_id');
-        if (accessError) throw accessError;
+        const profileData = await readAll('profiles', '*', ['full_name', 'user_id']);
+        const accessData = await readAll('employee_department_access', 'user_id, department_id', ['user_id', 'department_id']);
         const accessByUser = new Map();
         (accessData || []).forEach((row) => {
            const key = String(row.user_id);
            accessByUser.set(key, [...(accessByUser.get(key) || []), String(row.department_id)]);
         });
-        const { data: directoryAccessData, error: directoryAccessError } = await supabase
-           .from('employee_directory_department_access')
-           .select('directory_id, department_id');
-        if (directoryAccessError) throw directoryAccessError;
+        const directoryAccessData = await readAll('employee_directory_department_access', 'directory_id, department_id', ['directory_id', 'department_id']);
         const accessByDirectory = new Map();
         (directoryAccessData || []).forEach((row) => {
            const key = String(row.directory_id);
@@ -61,17 +60,12 @@ export default function useAdminUsersData() {
               .select('id, name, is_active')
               .order('name', { ascending: true });
         if (departmentError) throw departmentError;
-        const { data: roleData, error: roleLoadError } =
-           await supabase
-              .from('user_roles')
-              .select('user_id, role');
-        if (roleLoadError) throw roleLoadError;
+        const roleData = await readAll('user_roles', 'user_id, role', ['user_id', 'role']);
         // ข้อมูลการเชื่อมต่อ LINE: ถ้าอ่านไม่ได้ (เช่น RLS) ไม่ให้ทั้งหน้าล้มเหลว
-        const { data: lineData, error: lineLoadError } =
-           await supabase
-              .from('line_links')
-              .select('user_id, display_name, enabled, linked_at');
-        if (lineLoadError) {
+        let lineData = [];
+        try {
+           lineData = await readAll('line_links', 'user_id, display_name, enabled, linked_at', ['user_id']);
+        } catch (lineLoadError) {
            console.error('Load line links error:', lineLoadError);
         }
         setUsers(profilesWithDepartments);
@@ -79,10 +73,13 @@ export default function useAdminUsersData() {
         setRoles(roleData || []);
         setLineLinks(lineData || []);
         // ทะเบียนพนักงานเป็นข้อมูลแยกจากบัญชี Login จึงโหลดมาแสดงในหน้านี้อีกส่วนหนึ่ง
-        const { data: directoryData, error: directoryError } = await supabase
-           .from('employee_directory')
-           .select('id, employee_code, first_name, last_name, full_name, username, department_id, position, role, is_active')
-           .order('full_name', { ascending: true });
+        let directoryData = [];
+        let directoryError = null;
+        try {
+           directoryData = await readAll('employee_directory', 'id, employee_code, first_name, last_name, full_name, username, department_id, position, role, is_active', ['full_name', 'id']);
+        } catch (err) {
+           directoryError = err;
+        }
         if (directoryError) {
            console.error('Load employee directory error:', directoryError);
            setEmployeeDirectoryError(directoryError.message || 'โหลดทะเบียนพนักงานไม่สำเร็จ');
