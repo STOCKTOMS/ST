@@ -9,6 +9,7 @@ import lazyPage from '../../lib/core/lazyPage.js';
 import DashboardPage from '../../pages/dashboard/DashboardPage.jsx';
 
 import AdminTabs from './AdminTabs.jsx';
+import { MobileHome } from './MobileMenu.jsx';
 const AdminUsers = lazyPage(() => import('../../pages/admin/AdminUsers.jsx'));
 const DepartmentsPage = lazyPage(() => import('../../pages/admin/DepartmentsPage.jsx'));
 const InviteEmployeePage = lazyPage(() => import('../../pages/admin/InviteEmployeePage.jsx'));
@@ -73,6 +74,15 @@ export default function AppPages({
     <PageErrorBoundary resetKey={`${activePage}/${focusId || ''}`}>
     <Suspense fallback={<div style={{ padding: 24, color: '#667487' }}>กำลังโหลด...</div>}>
     {/* Dashboard (แยกไปอยู่ใน pages/DashboardPage.jsx) */}
+    {activePage === 'dashboard' && (
+      <MobileHome
+        isAdmin={isAdmin}
+        isApprover={isApprover}
+        isStoreHead={isStoreHead}
+        hasSpecialApproval={hasSpecialApproval}
+        openPage={openPage}
+      />
+    )}
     {activePage === 'dashboard' && (
       <DashboardPage
         dashboardRequestCounts={dashboardRequestCounts}
