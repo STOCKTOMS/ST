@@ -1,4 +1,5 @@
 import Icon from '../../components/common/Icon.jsx';
+import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './createStockRequest.css';
 import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
@@ -254,6 +255,16 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     setPartSearch('');
     setSearchOpen(false);
     qtyRef.current?.focus();
+  };
+
+  // สแกนได้รหัสตรง → เลือกสินค้าให้เลย ; ไม่ตรง → ใส่ในช่องค้นหาและเปิดรายการแนะนำ
+  const pickScanned = (code) => {
+    const key = String(code).trim().toLowerCase();
+    const hit = parts.find((part) => String(part.part_code).trim().toLowerCase() === key);
+    if (hit) return pickFromSearch(hit);
+    setPartId('');
+    setPartSearch(code);
+    setSearchOpen(true);
   };
 
   const selectedPart = useMemo(
@@ -636,6 +647,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                 </div>
               )}
             </div>
+            {!submitting && <ScanButton label="สแกนรหัสสินค้า" onDetected={pickScanned} />}
             <details className="cr-browse">
               <summary>หรือเลือกจากประเภทหลัก</summary>
             <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>

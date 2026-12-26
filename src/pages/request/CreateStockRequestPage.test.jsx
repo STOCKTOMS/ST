@@ -680,3 +680,31 @@ describe('มือถือ: กรอกเป็นขั้นตอน', ()
     expect(form.dataset.step).toBe('1');
   });
 });
+
+describe('สแกนรหัสสินค้า', () => {
+  // jsdom ไม่มีกล้อง จึงส่งรหัสผ่านช่องพิมพ์ในหน้าต่างสแกน (เส้นทางเดียวกับผลจากกล้อง)
+  const scan = (code) => {
+    fireEvent.click(screen.getByRole('button', { name: /สแกนรหัสสินค้า/ }));
+    const dialog = screen.getByRole('dialog', { name: 'สแกนบาร์โค้ด' });
+    fireEvent.change(within(dialog).getByPlaceholderText('หรือพิมพ์รหัสสินค้า'), { target: { value: code } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ตกลง' }));
+  };
+
+  it('รหัสตรง (ไม่สนตัวพิมพ์) → เลือกสินค้าและเพิ่มลงใบได้เลย', async () => {
+    await renderPage();
+    scan('brg-001');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('searchbox').value).toBe('');
+    fireEvent.change(qtyInput(), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: /เพิ่มลงใบเบิก/ }));
+    expect(screen.queryByText('กรุณาเลือกรายการสินค้า')).toBeNull();
+    expect(screen.getAllByText(/BRG-001/).length).toBeGreaterThan(0);
+  });
+
+  it('รหัสไม่ตรง → ใส่ในช่องค้นหาและแจ้งว่าไม่พบ', async () => {
+    await renderPage();
+    scan('XXX-999');
+    expect(screen.getByRole('searchbox').value).toBe('XXX-999');
+    expect(screen.getByText('ไม่พบสินค้าที่ตรงกับคำค้น')).toBeTruthy();
+  });
+});
