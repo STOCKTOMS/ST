@@ -1,5 +1,5 @@
 // เมนูปุ่มใหญ่สำหรับมือถือ: แสดงเฉพาะจอแคบ (คอมพิวเตอร์ใช้เมนูด้านข้างเหมือนเดิม)
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import InstallApp from './InstallApp.jsx';
 import '../../styles/mobile.css';
@@ -101,11 +101,31 @@ function useKeyboardClass(mobile) {
   }, [mobile]);
 }
 
+// เมนูเปิดอยู่: ปุ่ม/ท่าย้อนกลับของ Android (CloseWatcher) หรือ Esc ปิดเมนู และหน้าด้านหลังไม่เลื่อน
+function useSheet(open, close) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const watcher = window.CloseWatcher ? new window.CloseWatcher() : null;
+    if (watcher) watcher.onclose = close;
+    const onKey = (e) => { if (!watcher && e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      watcher?.destroy();
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = before;
+    };
+  }, [open, close]);
+}
+
 export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activePage, openPage, isAdmin, isStoreHead, userName, roleLabel, onLogout, locked }) {
   const mobile = useIsMobile();
   const [mine, setMine] = useState(false);
   useCardTables(mobile);
   useKeyboardClass(mobile);
+  const closeMine = useCallback(() => setMine(false), []);
+  useSheet(mobile && mine, closeMine);
   // เปลี่ยนหน้าแล้วเลื่อนเข้าแบบแอป และเริ่มที่บนสุดเสมอ
   useEffect(() => {
     const main = mobile && document.getElementById('main-content');
@@ -133,22 +153,38 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
     if (page === activePage) window.scrollTo?.({ top: 0, behavior: 'smooth' });
     openPage(page);
   };
-  const links = [
-    [true, 'my-drafts', 'ฉบับร่างของฉัน', 'edit'],
-    [true, 'signature', 'ลายเซ็นของฉัน', 'edit-3'],
-    [true, 'line-settings', 'แจ้งเตือน LINE', 'bell'],
-    [staff, 'low-stock', 'สินค้าใกล้หมด', 'alert-triangle'],
-    [staff, 'stock-card', 'สต็อคการ์ด', 'book-open'],
-    [staff, 'stock-adjust', 'รับเข้า / ปรับยอดสต็อก', 'download'],
-    [staff, 'cycle-count', 'นับสต็อกประจำงวด', 'check-circle'],
-    [staff, 'reports', 'รายงานและสถิติ', 'bar-chart-2'],
-    [staff, 'forecast', 'พยากรณ์ / จุดสั่งซื้อ', 'refresh-cw'],
-    [staff, 'excel-tools', 'นำเข้า / ส่งออก Excel', 'upload'],
-    [isAdmin, 'admin-users', 'ข้อมูลผู้ใช้งาน', 'users'],
-    [isAdmin, 'invite', 'เชิญพนักงาน', 'plus'],
-    [isAdmin, 'departments', 'จัดการแผนก', 'grid'],
-    [isAdmin, 'chain-of-command', 'สายบังคับบัญชา', 'repeat'],
-  ];
+  const approver = isAdmin || isApprover || hasSpecialApproval;
+  // เมนู "ของฉัน" แยกเป็นหมวด: [แสดงหรือไม่, หน้า, ชื่อ, ไอคอน, จำนวนค้าง]
+  const groups = [
+    ['งานรอดำเนินการ', [
+      [approver, 'approvals', 'อนุมัติใบเบิก', 'check-circle', badges.approval],
+      [isAdmin || isApprover, 'return-approvals', 'อนุมัติใบคืน', 'rotate-ccw', badges.returnApproval],
+      [staff, 'store-issue', 'จ่ายของ', 'truck', badges.issue],
+      [staff, 'store-return', 'ตรวจรับคืน', 'repeat', badges.returns],
+    ]],
+    ['ส่วนตัว', [
+      [true, 'my-drafts', 'ฉบับร่างของฉัน', 'edit'],
+      [true, 'signature', 'ลายเซ็นของฉัน', 'edit-3'],
+      [true, 'line-settings', 'แจ้งเตือน LINE', 'bell'],
+    ]],
+    ['คลังสินค้า', [
+      [staff, 'low-stock', 'สินค้าใกล้หมด', 'alert-triangle', badges.lowStock],
+      [staff, 'stock-card', 'สต็อคการ์ด', 'book-open'],
+      [staff, 'stock-adjust', 'รับเข้า / ปรับยอดสต็อก', 'download'],
+      [staff, 'cycle-count', 'นับสต็อกประจำงวด', 'check-circle'],
+      [staff, 'reports', 'รายงานและสถิติ', 'bar-chart-2'],
+      [staff, 'forecast', 'พยากรณ์ / จุดสั่งซื้อ', 'refresh-cw'],
+      [staff, 'excel-tools', 'นำเข้า / ส่งออก Excel', 'upload'],
+    ]],
+    ['ผู้ดูแลระบบ', [
+      [isAdmin, 'admin-users', 'ข้อมูลผู้ใช้งาน', 'users'],
+      [isAdmin, 'invite', 'เชิญพนักงาน', 'plus'],
+      [isAdmin, 'departments', 'จัดการแผนก', 'grid'],
+      [isAdmin, 'chain-of-command', 'สายบังคับบัญชา', 'repeat'],
+    ]],
+  ].map(([title, items]) => [title, items.filter(([show]) => show)])
+    // ยังไม่มีลายเซ็น: ไม่แสดงหมวดงานค้าง
+    .filter(([title, items]) => items.length && !(locked && title === 'งานรอดำเนินการ'));
   const tabs = [
     ['dashboard', 'หน้าแรก', 'grid'],
     ['request-create', 'เบิก', 'plus'],
@@ -178,15 +214,22 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
             <header>
               <b aria-hidden="true">{(userName || '?').trim().charAt(0)}</b>
               <p><strong>{userName}</strong><br />{roleLabel}</p>
+              <button type="button" className="mobile-close" aria-label="ปิดเมนู" onClick={closeMine}>✕</button>
             </header>
-            <div className="mobile-list">
-              {links.filter(([show]) => show).map(([, page, label, icon]) => (
-                <button key={page} type="button" onClick={() => go(page)}>
-                  <Icon name={icon} size={22} />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+            {groups.map(([title, items]) => (
+              <section key={title} aria-label={title}>
+                <h3 className="mobile-group">{title}</h3>
+                <div className="mobile-list">
+                  {items.map(([, page, label, icon, count]) => (
+                    <button key={page} type="button" onClick={() => go(page)}>
+                      <Icon name={icon} size={22} />
+                      <span>{label}</span>
+                      {count > 0 && <b className="mobile-count">{count > 99 ? '99+' : count}</b>}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
             <TextSize />
             <InstallApp />
             <button type="button" className="mobile-logout" onClick={onLogout}>ออกจากระบบ</button>

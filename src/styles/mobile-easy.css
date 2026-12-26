@@ -80,3 +80,11 @@
   html.m-kb #root .mobile-nav { display: none; }
   html.m-kb #root .app-main main :is(.create-request .cr-actions, .decide-bar, .cc-sum) { bottom: 0; }
 }
+@media (max-width: 768px) {
+  #root .mobile-me .mobile-group { margin: 14px 0 6px; font-size: 14px; color: #556274; }
+  #root .mobile-me .mobile-count { margin-left: auto; min-width: 26px; padding: 0 7px; border-radius: 13px; background: #d92d20; color: #fff; font-size: 14px; line-height: 26px; text-align: center; }
+}
+@media (max-width: 768px) {
+  #root .mobile-me { overscroll-behavior: contain; }
+  #root .mobile-me .mobile-close { margin-left: auto; flex: none; width: 48px; height: 48px; border: 0; border-radius: 12px; background: #e8effa; color: #17212f; font-size: 20px; }
+}

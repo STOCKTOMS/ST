@@ -37,6 +37,26 @@ describe('MobileMenu', () => {
     render(<MobileNav isStoreHead badges={{ issue: 2, returns: 1 }} openPage={() => {}} />);
     expect(screen.getByLabelText('งานค้าง 3 รายการ')).toBeTruthy();
   });
+  it('ของฉัน: แยกหมวด และเข้างานค้างได้', () => {
+    const openPage = vi.fn();
+    render(<MobileNav isStoreHead badges={{ issue: 4 }} openPage={openPage} />);
+    fireEvent.click(screen.getByText('ของฉัน'));
+    expect(screen.getByText('คลังสินค้า')).toBeTruthy();
+    expect(screen.queryByText('ผู้ดูแลระบบ')).toBeNull();
+    fireEvent.click(screen.getByText('จ่ายของ'));
+    expect(openPage).toHaveBeenCalledWith('store-issue');
+  });
+  it('ของฉัน: ปิดได้ด้วยปุ่มปิดหรือ Esc และคืนการเลื่อนหน้า', () => {
+    render(<MobileNav openPage={() => {}} />);
+    fireEvent.click(screen.getByText('ของฉัน'));
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.click(screen.getByLabelText('ปิดเมนู'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByText('ของฉัน'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
   it('หน้าย่อยมีปุ่มย้อนกลับ หน้าแท็บหลักไม่มี', () => {
     const openPage = vi.fn();
     const { rerender } = render(<MobileNav activePage="reports" openPage={openPage} />);
