@@ -169,3 +169,51 @@
 @media (prefers-reduced-motion: reduce) {
   .app-main main.m-enter, .mobile-me { animation: none !important; }
 }
+/* มือถือ: ชื่อช่องอยู่เหนือช่องกรอก ช่องกว้างเต็มแถว (เดิมชื่ออยู่ซ้าย ช่องแคบจนข้อความถูกตัด)
+   ย้อนกลับ: ลบบล็อกนี้ */
+@media (max-width: 768px) {
+  #root .app-layout .form-row,
+  #root .app-layout .request-list-toolbar .request-list-label {
+    grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important;
+  }
+  #root .app-layout .parts-filters { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  #root .app-layout .form-row input, #root .app-layout .form-row select,
+  #root .app-layout .parts-filters .search-input { font-size: 16px !important; } /* ต่ำกว่า 16px iPhone จะซูมเอง */
+  /* ตัวกรองที่ติดบนจอสูง 3 ชั้นจะบังรายการ จึงให้เลื่อนตามหน้า */
+  #root .app-main .parts-filters { position: static; }
+  /* แท็บสร้างใบ 3 ปุ่ม กว้างเท่ากัน */
+  #root .app-main [role='tablist']:has(> .page-tab) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  #root .app-main main [role='tablist'] > .page-tab { width: 100%; min-width: 0; margin: 0; padding: 6px; justify-content: center; text-align: center; white-space: normal; font-size: 13px; line-height: 1.3; }
+}
+/* มือถือ: ปุ่มดาวน์โหลด PDF/Excel ในหน้ารายละเอียด เรียงคู่กว้างเท่ากัน */
+@media (max-width: 768px) {
+  #root .app-main div:has(> .refresh-button + .refresh-button):not(.cr-actions):not(.parts-heading) { display: flex; flex-wrap: wrap; gap: 8px; }
+  #root .app-main div:has(> .refresh-button + .refresh-button):not(.cr-actions):not(.parts-heading) > .refresh-button { flex: 1 1 130px; margin: 0 !important; justify-content: center; } /* ทับ marginLeft แบบ inline */
+}
+/* มือถือ: หน้าจ่ายของ ชื่อวัสดุเต็มแถว ตัวเลข 4 ช่องเรียงกันแถวเดียว ลดการเลื่อน */
+@media (max-width: 768px) {
+  #root .app-main table.issue-table.m-cards tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  #root .app-main table.issue-table.m-cards td { display: block; width: auto; padding: 0; text-align: center; }
+  #root .app-main table.issue-table.m-cards td[data-label]::before { display: block; text-align: inherit; }
+  #root .app-main table.issue-table.m-cards td:first-child, #root .app-main table.issue-table.m-cards td:last-child { grid-column: 1 / -1; text-align: left; }
+  #root .app-main table.issue-table.m-cards td:first-child::before { display: none; }
+  #root .app-main table.issue-table.m-cards td:first-child strong { display: block; }
+  #root .app-main table.issue-table.m-cards td:last-child input { width: 100% !important; text-align: right; }
+}
+/* มือถือ: รายการวัสดุในหน้าอนุมัติ จาก 7 บรรทัดซ้อนกันเป็นการ์ดกระชับ (ลำดับ+รหัส / ชื่อ / จำนวน 3 ช่อง / หมายเหตุ) */
+@media (max-width: 768px) {
+  #root .app-main table.items-table.m-cards tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 8px; }
+  #root .app-main table.items-table.m-cards td { display: block; width: auto; padding: 0; grid-column: 1 / -1; }
+  #root .app-main table.items-table.m-cards td:nth-child(-n+3)::before { display: none; }
+  #root .app-main table.items-table.m-cards td:nth-child(1) { grid-column: 1; font-weight: 700; color: #667085; }
+  #root .app-main table.items-table.m-cards td:nth-child(2) { grid-column: 2 / -1; color: #667085; }
+  #root .app-main table.items-table.m-cards td:nth-child(3) { font-weight: 600; }
+  #root .app-main table.items-table.m-cards td:nth-child(n+4):nth-child(-n+6) { grid-column: span 2; }
+}
+/* มือถือ ขั้นที่ 2: "ขั้นก่อนหน้า" กับ "ถัดไป" อยู่แถวเดียว แถบปุ่มจึงบังฟอร์มน้อยลง */
+@media (max-width: 768px) {
+  #root .app-main form[data-step='2'] .cr-actions { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  #root .app-main form[data-step='2'] .cr-actions .cr-status { flex: 1 0 100%; margin: 0; }
+  #root .app-main form[data-step='2'] .cr-actions .cr-prev { order: 1; flex: 1 1 0; width: auto; margin: 0; }
+  #root .app-main form[data-step='2'] .cr-actions .btn-primary { order: 2; flex: 2 1 0; width: auto; margin: 0; }
+}
