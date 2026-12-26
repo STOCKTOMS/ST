@@ -66,3 +66,33 @@
 .admin-users-quick select { width: auto; margin: 0 0 0 auto; }
 .row-more summary { cursor: pointer; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 8px; white-space: nowrap; }
 .row-more-items { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.admin-users-quick .row-check, .row-check { display: inline-flex; align-items: center; gap: 8px; }
+.admin-users-quick select.search-input[aria-label="สิ่งที่ต้องการแก้"], .admin-users-quick select.search-input[aria-label="ค่าใหม่"] { margin: 0; }
+
+/* ===== มือถือ: หน้าจัดการผู้ใช้ ===== */
+.admin-users-filter-toggle { display: none; }
+@media screen and (max-width: 600px) {
+  /* ตัวกรองพับเก็บได้ เหลือช่องค้นหาไว้ */
+  #root .admin-users-filter-toggle { display: block; width: 100%; min-height: 44px; margin-bottom: 8px; }
+  #root .admin-users-filters { grid-template-columns: 1fr; gap: 6px; margin: 8px 0; }
+  #root .admin-users-filters:not(.is-open) > :nth-child(n+3) { display: none; }
+
+  /* ปุ่มกรองด่วนเลื่อนแนวนอนในแถวเดียว */
+  #root .admin-users-quick { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  #root .admin-users-quick > * { flex: none; }
+  #root .admin-users-quick button { min-height: 40px; }
+  #root .admin-users-quick select { margin: 0; }
+  /* แถบแก้หลายคน: เรียงลงล่าง */
+  #root .admin-users-bulk { flex-direction: column; align-items: stretch; overflow: visible; }
+  #root .admin-users-bulk select { width: 100%; }
+
+  /* การ์ดพนักงาน */
+  #root .admin-users-table tr { border: 1px solid #dbe3ee; border-radius: 12px; margin-bottom: 10px; }
+  #root .admin-users-table td[data-label="ชื่อ-นามสกุล"] { justify-content: flex-start; text-align: left; font-weight: 700; font-size: 1.05em; }
+  #root .admin-users-table td[data-label="ชื่อ-นามสกุล"]::before { content: none; }
+  #root .admin-users-table input[type="checkbox"] { width: 22px !important; height: 22px; }
+  #root .admin-users-table .action-buttons { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 8px; }
+  #root .admin-users-table .action-buttons button,
+  #root .admin-users-table .row-more summary { width: 100%; min-height: 44px; box-sizing: border-box; }
+  #root .admin-users-table .row-more summary { display: flex; align-items: center; justify-content: center; }
+}
