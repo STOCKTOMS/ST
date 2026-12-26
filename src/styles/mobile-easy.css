@@ -1,6 +1,6 @@
 /* หน้าตาโหมดมือถือ: พื้นเทาอ่อน การ์ดขาว น้ำเงินสีเดียว เหลืองอำพันเฉพาะปุ่มเบิก
    ย้อนกลับ: เอา import ใน MobileMenu.jsx ออก */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   #root { --navy: #123a63; --blue: #1d5fd1; --soft: #e8effa; --ink: #17212f; --muted: #556274; --line: #dde3ec; --bg: #f3f5f8; }
   #root .app-layout { background: var(--bg); color: var(--ink); }
   #root .app-main .topbar { background: var(--navy); box-shadow: none; }
@@ -67,7 +67,7 @@
   #root .app-main main .decide-bar .btn-action { flex: 1; }
   #root .app-main main :is(.create-request input[inputmode='decimal'], table.issue-table input) { font-size: 21px !important; font-weight: 700; text-align: center; }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   html[data-text='big'] #root .app-main main, html[data-text='big'] .mobile-me { zoom: 1.1; }
   html[data-text='huge'] #root .app-main main, html[data-text='huge'] .mobile-me { zoom: 1.2; }
   .text-size { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
@@ -75,22 +75,63 @@
   .text-size button { min-height: 52px; border: 1.5px solid #1d5fd1; border-radius: 12px; background: #fff; color: #1d5fd1; font: inherit; font-weight: 700; }
   .text-size button[aria-pressed='true'] { background: #1d5fd1; color: #fff; }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   #root .mobile-nav button { position: relative; }
   html.m-kb #root .mobile-nav { display: none; }
   html.m-kb #root .app-main main :is(.create-request .cr-actions, .decide-bar, .cc-sum) { bottom: 0; }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   #root .mobile-me .mobile-group { margin: 14px 0 6px; font-size: 14px; color: #556274; }
   #root .mobile-me .mobile-count { margin-left: auto; min-width: 26px; padding: 0 7px; border-radius: 13px; background: #d92d20; color: #fff; font-size: 14px; line-height: 26px; text-align: center; }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   #root .mobile-me { overscroll-behavior: contain; }
   #root .mobile-me .mobile-close { margin-left: auto; flex: none; width: 48px; height: 48px; border: 0; border-radius: 12px; background: #e8effa; color: #17212f; font-size: 20px; }
 }
 .qty-step { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   #root .app-main main .qty-step { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #root .app-main main .qty-step button { min-height: 52px; border: 1.5px solid #1d5fd1; border-radius: 12px; background: #fff; color: #1d5fd1; font-size: 26px; font-weight: 700; }
   #root .app-main main .qty-step button:disabled { border-color: #dde3ec; color: #8a94a3; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  #root .mobile-top { position: fixed; right: 12px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); z-index: 30; width: 48px; height: 48px; border: 1px solid #dde3ec; border-radius: 50%; background: #fff; color: #1d5fd1; font-size: 22px; font-weight: 700; box-shadow: 0 3px 10px rgb(17 48 86 / 18%); }
+  html.m-kb #root .mobile-top { display: none; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* หน้าที่มีแถบปุ่มลอยด้านล่าง: ยกปุ่มกลับขึ้นบนสุดให้พ้นแถบ */
+  #root:has(.decide-bar, .cr-actions, .cc-sum) .mobile-top { bottom: calc(230px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ตัวอักษรใหญ่ใช้ zoom ซึ่งขยายความสูงและระยะล่างด้วย จึงหารกลับไม่ให้เมนู "ของฉัน" ล้นจอ */
+  html[data-text='big'] #root .mobile-me { max-height: calc(76dvh / 1.1); bottom: calc((68px + env(safe-area-inset-bottom, 0px)) / 1.1); }
+  html[data-text='huge'] #root .mobile-me { max-height: calc(76dvh / 1.2); bottom: calc((68px + env(safe-area-inset-bottom, 0px)) / 1.2); }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ตัวเลขงานค้าง: อยู่กลางวงกลม และเกาะข้างไอคอนแม้ปุ่มเมนูล่างกว้าง (จอแนวนอน) */
+  #root .mobile-badge { text-align: center; padding: 0 5px; }
+  #root .mobile-nav .mobile-badge { left: calc(50% + 8px); right: auto; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  #root .app-main main .qty-step { margin-top: 8px; }
+}
+/* มือถือแนวนอน: เมนูล่างเตี้ยลง (ไอคอนคู่กับชื่อ) ให้เห็นเนื้อหามากขึ้น */
+@media (max-width: 768px) and (orientation: landscape) and (max-height: 500px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  #root .mobile-nav { min-height: 50px; padding-top: 2px; padding-bottom: max(2px, env(safe-area-inset-bottom, 0px)); }
+  #root .mobile-nav button { flex-direction: row; justify-content: center; gap: 6px; min-height: 46px; }
+  #root .mobile-nav button i { width: 28px; height: 28px; }
+  #root .mobile-nav button[data-page='request-create'] i { width: 28px; height: 28px; margin-top: 0; border-width: 2px; }
+  #root .mobile-nav .mobile-badge { top: 2px; left: 4px; }
+  #root .app-main .decide-bar { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); padding: 6px 0; }
+  #root .app-main .create-request .cr-actions, #root .app-main .cc-sum { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
+  #root .app-main main .decide-bar .btn-action { min-height: 46px; }
+  html.m-kb #root .app-main main :is(.create-request .cr-actions, .decide-bar, .cc-sum) { bottom: 0; }
+}
+@media (max-width: 768px) and (orientation: landscape) and (max-height: 500px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  #root .mobile-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #root .mobile-nav .mobile-badge { position: static; align-self: center; border: 0; }
+}
+/* กฎตารางหัวตรึงของจอคอม (กว้างเกิน 760px) ไม่ใช้กับมือถือแนวนอน */
+@media (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  #root .table-wrap.table-wrap-sticky { max-height: none; overflow: visible; }
 }

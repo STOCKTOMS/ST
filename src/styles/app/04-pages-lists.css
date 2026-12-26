@@ -188,7 +188,7 @@ body { font-size: 16px; line-height: 1.6; }
 .notif-bell { display: inline-grid; place-items: center; }
 
 /* มือถือ: ให้ส่วนเมนูเลื่อนเองได้ ไม่ให้ทั้งแถบเลื่อน */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   .app-layout .sidebar { overflow: hidden; }
   .app-layout .sidebar-nav { padding-bottom: 8px; }
 }

@@ -496,7 +496,7 @@
   50% { transform: translateY(-6px); }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   .hero-decor { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

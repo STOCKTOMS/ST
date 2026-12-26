@@ -530,7 +530,7 @@ export default function DashboardPage({
         .dash-rain { position: absolute; left: 0; right: 0; top: 0; height: 560px; overflow: hidden; pointer-events: none; z-index: 0; border-radius: 24px; }
         .dash-rain span { position: absolute; top: -40px; left: var(--x); font-size: var(--s); opacity: 0.35; animation: dashFall var(--d) linear infinite; animation-delay: var(--delay); }
         @keyframes dashFall { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(620px) rotate(40deg); } }
-        @media (max-width: 768px) { .dash-rain span:nth-child(n+7) { display: none; } }
+        @media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) { .dash-rain span:nth-child(n+7) { display: none; } }
         @media (prefers-reduced-motion: reduce) { .dash-rain { display: none; } }
 
         .summary-icon.red { background: #fee2e2; color: #b91c1c; }
@@ -598,7 +598,7 @@ export default function DashboardPage({
         .hero-soon { display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); font-size: 13px; }
         .dashboard-hero.is-calm .hero-circle { display: none; }
         @keyframes heroFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-        @media (max-width: 768px) {
+        @media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
           .hero-decor { right: 14px; top: 12px; transform: none; gap: 8px; font-size: 22px; }
           .dashboard-hero .hero-emoji { margin-right: 6px; }
         }

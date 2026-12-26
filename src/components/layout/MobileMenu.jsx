@@ -6,7 +6,7 @@ import '../../styles/mobile.css';
 import '../../styles/mobile-easy.css';
 import TextSize from './TextSize.jsx';
 
-const QUERY = '(max-width: 768px)';
+const QUERY = '(max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)';
 
 export function useIsMobile() {
   const [mobile, setMobile] = useState(() => Boolean(window.matchMedia?.(QUERY).matches));
@@ -119,6 +119,21 @@ function useSheet(open, close) {
   }, [open, close]);
 }
 
+// เลื่อนลงไกลแล้วแสดงปุ่มกลับขึ้นบนสุด
+function ToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const update = () => setShow(window.scrollY > 600);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  if (!show) return null;
+  return (
+    <button type="button" className="mobile-top" aria-label="กลับขึ้นบนสุด" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>↑</button>
+  );
+}
+
 export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activePage, openPage, isAdmin, isStoreHead, userName, roleLabel, onLogout, locked }) {
   const mobile = useIsMobile();
   const [mine, setMine] = useState(false);
@@ -145,6 +160,22 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
     };
     document.addEventListener('focusin', selectNumber);
     return () => document.removeEventListener('focusin', selectNumber);
+  }, [mobile]);
+  // ช่องค้นหา: ปุ่ม Enter บนคีย์บอร์ดเป็น "ค้นหา" กดแล้วปิดคีย์บอร์ดให้เห็นผลลัพธ์
+  useEffect(() => {
+    if (!mobile) return undefined;
+    const isSearch = (el) => el.matches?.('input[type="search"]');
+    const hint = (e) => { if (isSearch(e.target)) e.target.setAttribute('enterkeyhint', 'search'); };
+    // ช่องที่จัดการ Enter เอง (preventDefault) หรือกำลังประกอบตัวอักษร ไม่ยุ่ง
+    const done = (e) => {
+      if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && isSearch(e.target)) e.target.blur();
+    };
+    document.addEventListener('focusin', hint);
+    document.addEventListener('keydown', done);
+    return () => {
+      document.removeEventListener('focusin', hint);
+      document.removeEventListener('keydown', done);
+    };
   }, [mobile]);
   if (!mobile) return null;
   const staff = isAdmin || isStoreHead;
@@ -239,6 +270,7 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
       {!locked && activePage && !tabs.some(([page]) => page === activePage) && (
         <button type="button" className="mobile-back" aria-label="ย้อนกลับ" onClick={goBack}>‹</button>
       )}
+      {!mine && <ToTop />}
       <nav className="mobile-nav" aria-label="เมนูด้านล่าง">
         {!locked && tabs.map(([page, label, icon, count]) => (
           <button key={page} type="button" data-page={page} aria-current={!mine && activePage === page ? 'page' : undefined} onClick={() => go(page)}>

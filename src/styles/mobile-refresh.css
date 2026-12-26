@@ -1,6 +1,6 @@
 /* TOMS STOCK — Mobile-first visual refinement layer.
    Keeps existing page components and workflows intact. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   :root {
     --mobile-navy: #0b3768;
     --mobile-blue: #1674df;
