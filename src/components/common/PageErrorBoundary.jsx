@@ -36,7 +36,11 @@ export default class PageErrorBoundary extends Component {
           กด "ลองใหม่" หรือเลือกเมนูอื่น หากยังพบปัญหาให้แจ้งผู้ดูแลระบบ
         </p>
         {detail && <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{detail}</pre>}
-        <button type="button" className="refresh-button" onClick={() => this.setState({ error: null })}>
+        <button type="button" className="refresh-button" onClick={() => {
+          // โหลดไฟล์ของหน้าไม่สำเร็จ (มักเกิดหลังอัปเดตเว็บ) ต้องโหลดเว็บใหม่จึงหาย
+          if (/dynamically imported module|module script/i.test(error?.message)) window.location.reload();
+          else this.setState({ error: null });
+        }}>
           ลองใหม่
         </button>
       </section>

@@ -97,6 +97,17 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
     void main.offsetWidth; // ให้ animation เริ่มใหม่
     main.classList.add('m-enter');
   }, [mobile, activePage]);
+  // แตะช่องจำนวนแล้วเลือกตัวเลขเดิมให้ พิมพ์ทับได้ทันที
+  useEffect(() => {
+    if (!mobile) return undefined;
+    const selectNumber = (e) => {
+      if (e.target.matches?.('input[inputmode="decimal"], input[inputmode="numeric"], input[type="number"]')) {
+        setTimeout(() => e.target.select(), 0);
+      }
+    };
+    document.addEventListener('focusin', selectNumber);
+    return () => document.removeEventListener('focusin', selectNumber);
+  }, [mobile]);
   if (!mobile) return null;
   const staff = isAdmin || isStoreHead;
   const go = (page) => {

@@ -103,3 +103,23 @@
   #root .mobile-nav button[aria-current='page'], #root .mobile-nav button[aria-expanded='true'] { color: #0b3fa8; font-weight: 800; }
   #root .mobile-nav button[aria-current='page']:not([data-page='request-create']) i, #root .mobile-nav button[aria-expanded='true'] i { background: #0b3fa8; color: #fff; }
 }
+
+/* การ์ด ป้ายสถานะ หน้าสร้างใบเบิก อนุมัติ จ่ายของ */
+@media (max-width: 768px) {
+  #root .app-main main .request-list-status { font-size: 15px; font-weight: 800; border: 2px solid currentColor; padding: 4px 10px; }
+  #root .app-main main .request-list-number-button { font-size: 19px; font-weight: 800; }
+  #root .app-main main .request-list-inline-meta { display: grid; gap: 4px; width: 100%; font-size: 16px; }
+  #root .app-main main .request-list-inline-meta-separator { display: none; }
+  #root .app-main main .rq-step { font-size: 14px; font-weight: 700; }
+  #root .app-main main .chip { min-height: 46px; font-size: 16px; font-weight: 700; }
+
+  /* สร้างใบเบิก */
+  #root .app-main main .create-request .cr-actions { background: #fff; border-top: 2px solid #475569; }
+  #root .app-main main .create-request .cr-actions button { min-height: 58px; font-size: 19px; }
+  #root .app-main main .create-request input[inputmode='decimal'] { font-size: 22px !important; font-weight: 800; text-align: center; }
+
+  /* อนุมัติ / จ่ายของ: ปุ่มตัดสินใจใหญ่เต็มแถว */
+  #root .app-main main .decide-bar { gap: 10px; background: #fff; border-top: 2px solid #475569; }
+  #root .app-main main .decide-bar .btn-action { flex: 1; min-height: 60px; font-size: 19px; }
+  #root .app-main main table.issue-table input { font-size: 22px !important; font-weight: 800; }
+}
