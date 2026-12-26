@@ -84,10 +84,28 @@ export function MobileHome({ isAdmin, isApprover, isStoreHead, hasSpecialApprova
   );
 }
 
-export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName, roleLabel, onLogout, locked }) {
+// คีย์บอร์ดเปิดอยู่: ติดคลาส m-kb ให้ CSS ซ่อนเมนูล่าง จะได้เห็นช่องกรอกเต็มที่
+function useKeyboardClass(mobile) {
+  useEffect(() => {
+    const view = mobile && window.visualViewport;
+    if (!view) return undefined;
+    const root = document.documentElement;
+    // คูณ scale เพื่อไม่ให้การซูมหน้าจอถูกนับเป็นคีย์บอร์ด
+    const update = () => root.classList.toggle('m-kb', window.innerHeight - view.height * (view.scale || 1) > 150);
+    update();
+    view.addEventListener('resize', update);
+    return () => {
+      view.removeEventListener('resize', update);
+      root.classList.remove('m-kb');
+    };
+  }, [mobile]);
+}
+
+export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activePage, openPage, isAdmin, isStoreHead, userName, roleLabel, onLogout, locked }) {
   const mobile = useIsMobile();
   const [mine, setMine] = useState(false);
   useCardTables(mobile);
+  useKeyboardClass(mobile);
   // เปลี่ยนหน้าแล้วเลื่อนเข้าแบบแอป และเริ่มที่บนสุดเสมอ
   useEffect(() => {
     const main = mobile && document.getElementById('main-content');
@@ -137,6 +155,14 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
     ['requests', 'ติดตาม', 'file-text'],
     ...(staff ? [['reports', 'รายงาน', 'bar-chart-2']] : []),
   ];
+  const approvals = (badges.approval || 0) + (badges.returnApproval || 0);
+  if (!staff && (isApprover || hasSpecialApproval)) {
+    // มีแต่ใบคืนรออยู่ ให้เปิดหน้าอนุมัติใบคืนเลย
+    const page = !badges.approval && badges.returnApproval ? 'return-approvals' : 'approvals';
+    tabs.push([page, 'อนุมัติ', 'check-circle', approvals]);
+  }
+  // คลัง/แอดมิน: แถบเต็มแล้ว จึงรวมจำนวนงานค้างไว้ที่ปุ่มหน้าแรก
+  if (staff) tabs[0].push(approvals + (badges.issue || 0) + (badges.returns || 0));
   // เปิดลิงก์ตรงเข้าหน้าย่อย (ไม่มีประวัติในแอป) ให้กลับหน้าแรกแทนการออกจากเว็บ
   const goBack = () => {
     setMine(false);
@@ -171,10 +197,11 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
         <button type="button" className="mobile-back" aria-label="ย้อนกลับ" onClick={goBack}>‹</button>
       )}
       <nav className="mobile-nav" aria-label="เมนูด้านล่าง">
-        {!locked && tabs.map(([page, label, icon]) => (
+        {!locked && tabs.map(([page, label, icon, count]) => (
           <button key={page} type="button" data-page={page} aria-current={!mine && activePage === page ? 'page' : undefined} onClick={() => go(page)}>
             <i><Icon name={icon} size={24} /></i>
             <span>{label}</span>
+            {count > 0 && <b className="mobile-badge" aria-label={`งานค้าง ${count} รายการ`}>{count > 99 ? '99+' : count}</b>}
           </button>
         ))}
         <button type="button" aria-expanded={mine} onClick={() => setMine((open) => !open)}>

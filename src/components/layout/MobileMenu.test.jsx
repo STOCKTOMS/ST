@@ -26,6 +26,17 @@ describe('MobileMenu', () => {
     fireEvent.click(screen.getByText('ของฉัน'));
     expect(screen.getByText('ออกจากระบบ')).toBeTruthy();
   });
+  it('ผู้อนุมัติมีแท็บอนุมัติพร้อมจำนวน และเปิดใบคืนเมื่อเหลือแต่ใบคืน', () => {
+    const openPage = vi.fn();
+    render(<MobileNav isApprover badges={{ returnApproval: 3 }} openPage={openPage} />);
+    expect(screen.getByLabelText('งานค้าง 3 รายการ')).toBeTruthy();
+    fireEvent.click(screen.getByText('อนุมัติ'));
+    expect(openPage).toHaveBeenCalledWith('return-approvals');
+  });
+  it('คลัง: งานค้างรวมอยู่ที่ปุ่มหน้าแรก', () => {
+    render(<MobileNav isStoreHead badges={{ issue: 2, returns: 1 }} openPage={() => {}} />);
+    expect(screen.getByLabelText('งานค้าง 3 รายการ')).toBeTruthy();
+  });
   it('หน้าย่อยมีปุ่มย้อนกลับ หน้าแท็บหลักไม่มี', () => {
     const openPage = vi.fn();
     const { rerender } = render(<MobileNav activePage="reports" openPage={openPage} />);
