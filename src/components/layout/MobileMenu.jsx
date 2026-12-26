@@ -1,6 +1,7 @@
 // เมนูปุ่มใหญ่สำหรับมือถือ: แสดงเฉพาะจอแคบ (คอมพิวเตอร์ใช้เมนูด้านข้างเหมือนเดิม)
 import { useEffect, useState } from 'react';
 import Icon from '../common/Icon.jsx';
+import InstallApp from './InstallApp.jsx';
 import '../../styles/mobile.css';
 
 const QUERY = '(max-width: 768px)';
@@ -146,6 +147,7 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
                 </button>
               ))}
             </div>
+            <InstallApp />
             <button type="button" className="mobile-logout" onClick={onLogout}>ออกจากระบบ</button>
           </div>
         </>
