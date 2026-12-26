@@ -81,6 +81,8 @@ export default function AppPages({
         isStoreHead={isStoreHead}
         hasSpecialApproval={hasSpecialApproval}
         openPage={openPage}
+        userName={userFullName}
+        badges={sidebarBadges}
       />
     )}
     {activePage === 'dashboard' && (
