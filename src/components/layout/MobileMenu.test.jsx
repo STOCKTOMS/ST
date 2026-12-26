@@ -26,4 +26,12 @@ describe('MobileMenu', () => {
     fireEvent.click(screen.getByText('ของฉัน'));
     expect(screen.getByText('ออกจากระบบ')).toBeTruthy();
   });
+  it('หน้าย่อยมีปุ่มย้อนกลับ หน้าแท็บหลักไม่มี', () => {
+    const openPage = vi.fn();
+    const { rerender } = render(<MobileNav activePage="reports" openPage={openPage} />);
+    fireEvent.click(screen.getByLabelText('ย้อนกลับ'));
+    expect(openPage).toHaveBeenCalledWith('dashboard');
+    rerender(<MobileNav activePage="requests" openPage={openPage} />);
+    expect(screen.queryByLabelText('ย้อนกลับ')).toBeNull();
+  });
 });

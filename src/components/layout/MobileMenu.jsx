@@ -5,7 +5,7 @@ import '../../styles/mobile.css';
 
 const QUERY = '(max-width: 768px)';
 
-function useIsMobile() {
+export function useIsMobile() {
   const [mobile, setMobile] = useState(() => Boolean(window.matchMedia?.(QUERY).matches));
   useEffect(() => {
     const media = window.matchMedia?.(QUERY);
@@ -47,8 +47,8 @@ function useCardTables(mobile) {
 
 function Tiles({ items, openPage }) {
   return items.filter(([show]) => show).map(([, page, label, icon, color, badge]) => (
-    <button key={page} type="button" style={{ background: color }} onClick={() => openPage(page)}>
-      <Icon name={icon} size={40} />
+    <button key={page} type="button" onClick={() => openPage(page)}>
+      <i style={{ background: color }}><Icon name={icon} size={26} /></i>
       <span>{label}</span>
       {badge > 0 && <b className="mobile-badge">{badge}</b>}
     </button>
@@ -70,7 +70,10 @@ export function MobileHome({ isAdmin, isApprover, isStoreHead, hasSpecialApprova
   ];
   return (
     <div className="mobile-home">
-      <p>สวัสดี {userName}</p>
+      <div className="mobile-hero">
+        <p>สวัสดี {userName}</p>
+        <small>{new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</small>
+      </div>
       <nav className="mobile-tiles" aria-label="เมนูหลัก">
         <Tiles items={items} openPage={openPage} />
       </nav>
@@ -82,54 +85,83 @@ export function MobileNav({ activePage, openPage, isAdmin, isStoreHead, userName
   const mobile = useIsMobile();
   const [mine, setMine] = useState(false);
   useCardTables(mobile);
+  // เปลี่ยนหน้าแล้วเลื่อนเข้าแบบแอป และเริ่มที่บนสุดเสมอ
+  useEffect(() => {
+    const main = mobile && document.getElementById('main-content');
+    if (!main) return;
+    window.scrollTo?.(0, 0);
+    main.classList.remove('m-enter');
+    void main.offsetWidth; // ให้ animation เริ่มใหม่
+    main.classList.add('m-enter');
+  }, [mobile, activePage]);
   if (!mobile) return null;
   const staff = isAdmin || isStoreHead;
   const go = (page) => {
     setMine(false);
+    if (page === activePage) window.scrollTo?.({ top: 0, behavior: 'smooth' });
     openPage(page);
   };
   const links = [
-    [true, 'my-drafts', 'ฉบับร่างของฉัน'],
-    [true, 'signature', 'ลายเซ็นของฉัน'],
-    [true, 'line-settings', 'แจ้งเตือน LINE'],
-    [staff, 'low-stock', 'สินค้าใกล้หมด'],
-    [staff, 'stock-card', 'สต็อคการ์ด'],
-    [staff, 'stock-adjust', 'รับเข้า / ปรับยอดสต็อก'],
-    [staff, 'cycle-count', 'นับสต็อกประจำงวด'],
-    [staff, 'reports', 'รายงานและสถิติ'],
-    [staff, 'forecast', 'พยากรณ์ / จุดสั่งซื้อ'],
-    [staff, 'excel-tools', 'นำเข้า / ส่งออก Excel'],
-    [isAdmin, 'admin-users', 'ข้อมูลผู้ใช้งาน'],
-    [isAdmin, 'invite', 'เชิญพนักงาน'],
-    [isAdmin, 'departments', 'จัดการแผนก'],
-    [isAdmin, 'chain-of-command', 'สายบังคับบัญชา'],
+    [true, 'my-drafts', 'ฉบับร่างของฉัน', 'edit'],
+    [true, 'signature', 'ลายเซ็นของฉัน', 'edit-3'],
+    [true, 'line-settings', 'แจ้งเตือน LINE', 'bell'],
+    [staff, 'low-stock', 'สินค้าใกล้หมด', 'alert-triangle'],
+    [staff, 'stock-card', 'สต็อคการ์ด', 'book-open'],
+    [staff, 'stock-adjust', 'รับเข้า / ปรับยอดสต็อก', 'download'],
+    [staff, 'cycle-count', 'นับสต็อกประจำงวด', 'check-circle'],
+    [staff, 'reports', 'รายงานและสถิติ', 'bar-chart-2'],
+    [staff, 'forecast', 'พยากรณ์ / จุดสั่งซื้อ', 'refresh-cw'],
+    [staff, 'excel-tools', 'นำเข้า / ส่งออก Excel', 'upload'],
+    [isAdmin, 'admin-users', 'ข้อมูลผู้ใช้งาน', 'users'],
+    [isAdmin, 'invite', 'เชิญพนักงาน', 'plus'],
+    [isAdmin, 'departments', 'จัดการแผนก', 'grid'],
+    [isAdmin, 'chain-of-command', 'สายบังคับบัญชา', 'repeat'],
   ];
   const tabs = [
     ['dashboard', 'หน้าแรก', 'grid'],
     ['request-create', 'เบิก', 'plus'],
     ['requests', 'ติดตาม', 'file-text'],
   ];
+  // เปิดลิงก์ตรงเข้าหน้าย่อย (ไม่มีประวัติในแอป) ให้กลับหน้าแรกแทนการออกจากเว็บ
+  const goBack = () => {
+    setMine(false);
+    if (window.history.state?.idx > 0) window.history.back();
+    else openPage('dashboard');
+  };
   return (
     <>
       {mine && (
-        <div className="mobile-me" role="dialog" aria-label="ของฉัน">
-          <h2>ของฉัน</h2>
-          <p><strong>{userName}</strong><br />{roleLabel}</p>
-          {links.filter(([show]) => show).map(([, page, label]) => (
-            <button key={page} type="button" onClick={() => go(page)}>{label}</button>
-          ))}
-          <button type="button" className="mobile-logout" onClick={onLogout}>ออกจากระบบ</button>
-        </div>
+        <>
+          <div className="mobile-scrim" aria-hidden="true" onClick={() => setMine(false)} />
+          <div className="mobile-me" role="dialog" aria-label="ของฉัน">
+            <header>
+              <b aria-hidden="true">{(userName || '?').trim().charAt(0)}</b>
+              <p><strong>{userName}</strong><br />{roleLabel}</p>
+            </header>
+            <div className="mobile-list">
+              {links.filter(([show]) => show).map(([, page, label, icon]) => (
+                <button key={page} type="button" onClick={() => go(page)}>
+                  <Icon name={icon} size={22} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="mobile-logout" onClick={onLogout}>ออกจากระบบ</button>
+          </div>
+        </>
+      )}
+      {!locked && activePage && !tabs.some(([page]) => page === activePage) && (
+        <button type="button" className="mobile-back" aria-label="ย้อนกลับ" onClick={goBack}>‹</button>
       )}
       <nav className="mobile-nav" aria-label="เมนูด้านล่าง">
         {!locked && tabs.map(([page, label, icon]) => (
-          <button key={page} type="button" aria-current={!mine && activePage === page ? 'page' : undefined} onClick={() => go(page)}>
-            <Icon name={icon} size={24} />
+          <button key={page} type="button" data-page={page} aria-current={!mine && activePage === page ? 'page' : undefined} onClick={() => go(page)}>
+            <i><Icon name={icon} size={24} /></i>
             <span>{label}</span>
           </button>
         ))}
         <button type="button" aria-expanded={mine} onClick={() => setMine((open) => !open)}>
-          <Icon name="users" size={24} />
+          <i><Icon name="users" size={24} /></i>
           <span>ของฉัน</span>
         </button>
       </nav>
