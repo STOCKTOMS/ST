@@ -8,7 +8,6 @@
   .app-main .topbar-page-title strong { color: #fff; font-size: 19px; }
   .app-main main { padding: 12px; }
 
-  .mobile-home ~ * { display: none !important; }
   .mobile-hero { margin: -12px -12px 0; padding: 8px 20px 44px; background: #0e3a66; color: #fff; border-radius: 0 0 28px 28px; }
   .mobile-hero p { margin: 0; font-size: 20px; font-weight: 700; }
   .mobile-hero small { font-size: 14px; opacity: .8; }
@@ -216,4 +215,123 @@
   #root .app-main form[data-step='2'] .cr-actions .cr-status { flex: 1 0 100%; margin: 0; }
   #root .app-main form[data-step='2'] .cr-actions .cr-prev { order: 1; flex: 1 1 0; width: auto; margin: 0; }
   #root .app-main form[data-step='2'] .cr-actions .btn-primary { order: 2; flex: 2 1 0; width: auto; margin: 0; }
+}
+/* มือถือ: หน้านับสต็อก แถบยืนยันลอยเหนือเมนูล่าง และตารางส่วนต่างเป็นการ์ดกระชับ */
+@media (max-width: 768px) {
+  #root .app-main section.cc-page { overflow: visible !important; }
+  #root .app-main .cc-sum { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); z-index: 10; justify-content: space-between; flex-wrap: nowrap; }
+  #root .app-main .cc-more { display: flex; gap: 8px; margin: 8px 0 12px; }
+  #root .app-main .cc-more > button { flex: 1; margin: 0; }
+  #root .app-main table.cc-diff-table.m-cards tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
+  #root .app-main table.cc-diff-table.m-cards td { display: block; width: auto; padding: 0; }
+  #root .app-main table.cc-diff-table.m-cards td:nth-child(-n+2) { grid-column: 1 / -1; }
+  #root .app-main table.cc-diff-table.m-cards td:nth-child(-n+2)::before { display: none; }
+}
+/* หน้าแรกบนมือถือ: ข้อมูลชุดเดียวกับหน้าเว็บ จัดเป็นแนวตั้ง อ่านง่าย (เมนูปุ่มใหญ่อยู่ด้านบน) */
+@media (max-width: 768px) {
+  .mobile-home ~ .halloween-ghost, #root .app-main .mobile-home ~ .dash-themed-wrap .halloween-ghost, #root .app-main .mobile-home ~ .dash-themed-wrap .dash-rain { display: none !important; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap { display: block; margin-top: 16px; }
+  /* แถบต้อนรับซ้ำกับหัวมือถือ เหลือแค่ปุ่มรีเฟรช */
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dashboard-hero { display: flex; justify-content: flex-end; min-height: 0; margin: 0 0 8px; padding: 0; background: none !important; box-shadow: none; border: 0; animation: none; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dashboard-hero > :not(.hero-actions), #root .app-main .mobile-home ~ .dash-themed-wrap .hero-btn-primary { display: none !important; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .hero-actions { margin: 0; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .hero-actions button.hero-btn { min-height: 44px; font-size: 14px; background: #fff; color: #14508c; border: 1px solid #d5dbe4; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-stack, #root .app-main .mobile-home ~ .dash-themed-wrap .dash-split, #root .app-main .mobile-home ~ .dash-themed-wrap .dashboard-analytics-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dashboard-analytics-grid { margin-top: 12px !important; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dashboard-widget { margin: 0; padding: 14px; border-radius: 18px; min-width: 0; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-head h3 { margin: 0; font-size: 16px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap button:is(.dash-link, .refresh-button) { width: auto; min-height: 40px; font-size: 13px; }
+  /* สถานะงาน: ช่องตัวเลข 2 คอลัมน์ */
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-btns button.dash-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; gap: 6px; width: 100%; min-height: 92px; padding: 10px 12px; text-align: left; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-btn > .summary-icon { grid-area: 1 / 1; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-btn-count { grid-area: 1 / 2; font-size: 26px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-btn-text { grid-area: 2 / 1 / 3 / -1; font-size: 13px; line-height: 1.35; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-btn-text small { display: none; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .summary-card { min-width: 0; padding: 12px; border-radius: 16px; }
+  /* รายการ: บรรทัดแรกเลขที่ + สถานะ บรรทัดสองรายละเอียด */
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-rows button.dash-row:not(.dash-stock-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'no status' 'desc age'; gap: 4px 8px; width: 100%; padding: 10px 2px; text-align: left; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-row .no { grid-area: no; font-weight: 700; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-row .status-col { grid-area: status; justify-self: end; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-row .desc { grid-area: desc; min-width: 0; font-size: 13px; color: #566072; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-row .dash-age { grid-area: age; justify-self: end; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-rows button.dash-stock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; padding: 8px 2px; text-align: left; font-size: 14px; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-meter { display: none; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .rr-head { display: none !important; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .recent-request-list button.recent-request-single { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 4px 8px !important; width: 100%; padding: 12px 2px !important; text-align: left; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .recent-request-single > .rr-desc { grid-column: 1 / -1; grid-row: 2; font-size: 13px; color: #566072; }
+  /* ป้ายชนิด (ใบเบิก/ใบคืน) ดูได้จากเลขที่ เหลือป้ายสถานะ */
+  #root .app-main .mobile-home ~ .dash-themed-wrap .recent-request-single > .request-status-pill:nth-child(2) { display: none; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .recent-request-single > .request-status-pill:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .recent-request-single > .rr-date { display: none; }
+}
+/* มือถือ: สินค้าใกล้หมดและพยากรณ์ เป็นการ์ดกระชับ (แตะการ์ดเพื่อเปิดสต็อคการ์ด) */
+@media (max-width: 768px) {
+  #root .app-main table.ls-table.m-cards tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
+  #root .app-main table.ls-table.m-cards td { display: block; width: auto; padding: 0; }
+  #root .app-main table.ls-table.m-cards td[colspan] { grid-column: 1 / -1; }
+  #root .app-main table.ls-table.m-cards td:nth-child(3) { grid-area: 1 / 1 / 2 / -1; font-weight: 600; }
+  #root .app-main table.ls-table.m-cards td:nth-child(2) { grid-area: 2 / 1 / 3 / 3; color: #667085; font-size: 13px; }
+  #root .app-main table.ls-table.m-cards td:nth-child(1):not([colspan]) { grid-area: 2 / 3; justify-self: end; }
+  #root .app-main table.ls-table.m-cards td:nth-child(-n+3)::before,
+  #root .app-main table.ls-table.m-cards td:nth-child(4),
+  #root .app-main table.ls-table.m-cards td:nth-child(8) { display: none; }
+
+  #root .app-main table.fc-table.m-cards tr { display: grid; grid-template-columns: 32px repeat(4, minmax(0, 1fr)); gap: 6px 8px; }
+  #root .app-main table.fc-table.m-cards td { display: block; width: auto; padding: 0; }
+  #root .app-main table.fc-table.m-cards td[colspan] { grid-column: 1 / -1; }
+  #root .app-main table.fc-table.m-cards td:nth-child(1):not([colspan]) { grid-area: 1 / 1 / 3 / 2; }
+  #root .app-main table.fc-table td:nth-child(1) input { width: 24px; height: 24px; }
+  #root .app-main table.fc-table.m-cards td:nth-child(3) { grid-area: 1 / 2 / 2 / -1; font-weight: 600; }
+  #root .app-main table.fc-table.m-cards td:nth-child(2) { grid-area: 2 / 2 / 3 / -1; color: #667085; font-size: 13px; }
+  #root .app-main table.fc-table.m-cards td:nth-child(6) { grid-area: 3 / 1 / 4 / -1; }
+  #root .app-main table.fc-table.m-cards td:nth-child(4) { grid-area: 4 / 1 / 5 / 3; }
+  #root .app-main table.fc-table.m-cards td:nth-child(5) { grid-area: 4 / 3; }
+  #root .app-main table.fc-table.m-cards td:nth-child(7) { grid-area: 4 / 4; }
+  #root .app-main table.fc-table.m-cards td:nth-child(8) { grid-area: 4 / 5; }
+  #root .app-main table.fc-table.m-cards td:nth-child(-n+3)::before,
+  #root .app-main table.fc-table.m-cards td:nth-child(6)::before,
+  #root .app-main table.fc-table.m-cards td:nth-child(9) { display: none; }
+}
+/* มือถือ: สต็อคการ์ด แต่ละรายการเป็นการ์ด วันที่+เลขอ้างอิง / รายการ / รับ-จ่าย-คงเหลือ / หมายเหตุ */
+@media (max-width: 768px) {
+  #root .app-main table.sc-table.m-cards { min-width: 0; }
+  #root .app-main table.sc-table.m-cards tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
+  #root .app-main table.sc-table.m-cards td { display: block; width: auto; min-width: 0; padding: 0; text-align: left; }
+  #root .app-main table.sc-table.m-cards td[colspan] { grid-column: 1 / -1; }
+  #root .app-main table.sc-table.m-cards td:nth-child(1):not([colspan])::before, #root .app-main table.sc-table.m-cards td:nth-child(2)::before, #root .app-main table.sc-table.m-cards td:nth-child(3)::before, #root .app-main table.sc-table.m-cards td:nth-child(7)::before { display: none; }
+  #root .app-main table.sc-table.m-cards td:nth-child(1):not([colspan]) { grid-area: 1 / 1 / 2 / 3; color: #667085; font-size: 13px; }
+  #root .app-main table.sc-table.m-cards td:nth-child(3) { grid-area: 1 / 3; justify-self: end; color: #667085; font-size: 13px; }
+  #root .app-main table.sc-table.m-cards td:nth-child(2) { grid-area: 2 / 1 / 3 / -1; font-weight: 600; }
+  #root .app-main table.sc-table.m-cards td:nth-child(4) { grid-area: 3 / 1; }
+  #root .app-main table.sc-table.m-cards td:nth-child(5) { grid-area: 3 / 2; }
+  #root .app-main table.sc-table.m-cards td:nth-child(6) { grid-area: 3 / 3; font-weight: 700; }
+  #root .app-main table.sc-table.m-cards td:nth-child(7) { grid-area: 4 / 1 / 5 / -1; font-size: 13px; }
+  #root .app-main table.sc-table.m-cards td:empty, #root .app-main table.sc-table.m-cards tr.sc-open td:is(:nth-child(4), :nth-child(5)) { display: none; }
+  #root .app-main table.sc-table.m-cards tr.sc-open td:nth-child(6) { grid-area: 3 / 1 / 4 / -1; }
+  #root .app-main table.sc-table.m-cards :is(.sc-label, .sc-edit) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #root .app-main table.sc-table.m-cards button.sc-edit-btn { width: 40px; min-height: 40px !important; border-radius: 10px; }
+}
+/* มือถือ: การ์ดรายการจัดชิดซ้ายให้ตรงกับหัวข้อ (เดิมตัวเลขและชื่อชิดขวา) และแสดงป้ายสถานะในงานค้างหน้าแรก */
+@media (max-width: 768px) {
+  #root .app-main table:is(.ls-table, .fc-table, .cc-diff-table).m-cards td,
+  #root .app-main table:is(.ls-table, .fc-table, .cc-diff-table).m-cards td::before { text-align: left !important; }
+  #root .app-main table.ls-table.m-cards td:nth-child(1):not([colspan]) { text-align: right !important; }
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-row .status-col { display: inline-block !important; width: auto; }
+}
+/* มือถือ: ตารางการ์ดทั่วไป หัวข้อกว้างเท่ากันด้านซ้าย ค่าชิดซ้าย อ่านข้อความยาวง่ายขึ้น */
+@media (max-width: 600px) {
+  #root .app-main table.stack-table:not(.ls-table, .fc-table, .cc-diff-table, .issue-table, .sc-table, .parts-list, .items-table, .admin-users-table) td[data-label] { justify-content: flex-start; text-align: left; }
+  #root .app-main table.stack-table:not(.ls-table, .fc-table, .cc-diff-table, .issue-table, .sc-table, .parts-list, .items-table, .admin-users-table) td[data-label]:not([data-label=''])::before { flex: 0 0 96px; }
+}
+/* หน้าจ่ายของ: รายการที่สแกนเจอ */
+#root .app-main table.issue-table tr.issue-scanned { outline: 3px solid #14508c; outline-offset: -3px; background: #eef5fd; }
+/* มือถือ (พบจากการรันแอปจริง): ข้อความเตือนงานค้างตัดบรรทัดได้ และตัวกรองหน้ารายงานไม่บีบช่องแผนก */
+@media (max-width: 768px) {
+  #root .app-main .mobile-home ~ .dash-themed-wrap .dash-widget button.dash-link { white-space: normal; height: auto; max-width: 100%; line-height: 1.5; }
+  #root .app-main .rp-filters { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #root .app-main .rp-filters > label { min-width: 0; }
+  #root .app-main .rp-filters > :nth-child(n+3) { grid-column: 1 / -1; }
 }
