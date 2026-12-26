@@ -59,7 +59,7 @@ export default function AiDraftBox({ onApply, parts = [] }) {
                   {it.candidates.map((c) => <option key={c.id} value={c.id}>{c.part_code} - {c.part_name}{c.unit ? ` (${c.unit})` : ''}</option>)}
                 </select>
               </div>
-              <input type="number" min="0" step="any" value={qtys[i]} onChange={(e) => setQtys((q) => ({ ...q, [i]: e.target.value }))} placeholder="จำนวน" style={{ minHeight: 40 }} />
+              <input type="number" inputMode="decimal" min="0" step="any" value={qtys[i]} onChange={(e) => setQtys((q) => ({ ...q, [i]: e.target.value }))} placeholder="จำนวน" style={{ minHeight: 40 }} />
             </div>
           ))}
           <button type="button" className="refresh-button" onClick={apply}>ใช้รายการนี้เป็นฉบับร่าง</button>
