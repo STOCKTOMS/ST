@@ -1,22 +1,52 @@
 @media (max-width: 768px) {
-  .mobile-home { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-  .mobile-home button {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    min-height: 120px; border: 0; border-radius: 16px; color: #fff;
-    font: inherit; font-size: 17px; font-weight: 700;
+  /* เอาเมนูแบบเว็บออก */
+  #app-sidebar, .sidebar-backdrop, .mobile-menu-toggle, .topbar-kicker, .app-layout footer { display: none !important; }
+  .app-layout { display: block; background: #eef1f5; }
+  .app-main { margin: 0; width: 100%; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .app-main .topbar { position: sticky; top: 0; z-index: 25; background: #0e3a66; color: #fff; }
+  .app-main .topbar-page-title strong { color: #fff; font-size: 22px; }
+  .app-main main { padding: 12px; }
+
+  .mobile-home p { margin: 0 0 12px; font-weight: 700; }
+  .mobile-home ~ * { display: none !important; }
+  .mobile-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mobile-tiles button {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    min-height: 128px; border: 0; border-radius: 16px; color: #fff; font: inherit; font-size: 17px; font-weight: 700;
   }
+  .mobile-badge { position: absolute; top: 8px; right: 10px; min-width: 26px; border-radius: 13px; background: #fff; color: #9b1c1c; font-size: 14px; }
+
+  /* การ์ดและปุ่มใหญ่ */
+  .app-main .parts-panel, .app-main .admin-user-form-panel, .app-main .rp-card,
+  .app-main .sc-card, .app-main .chain-card, .app-main .line-card { border-radius: 18px; padding: 14px; }
+  .app-main main button:not(.mobile-tiles button) { min-height: 52px; border-radius: 14px; font-size: 16px; }
+  .app-main main input:not([type='checkbox']):not([type='radio']),
+  .app-main main select, .app-main main textarea { width: 100%; min-height: 56px; border-radius: 14px; font-size: 16px; }
+
+  /* ตารางเป็นการ์ด */
+  .app-main table.m-cards, .app-main table.m-cards tbody, .app-main table.m-cards tr, .app-main table.m-cards td {
+    display: block; width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  .app-main table.m-cards thead { display: none; }
+  .app-main table.m-cards tr { background: #fff; border: 1px solid #d5dbe4; border-radius: 18px; padding: 12px; margin-bottom: 12px; }
+  .app-main table.m-cards td { border: 0; padding: 4px 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .app-main table.m-cards td[data-label]:not([data-label=''])::before { content: attr(data-label); display: block; color: #566072; font-size: 13px; }
+
+  .mobile-me {
+    position: fixed; inset: 0 0 calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 40; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #eef1f5;
+  }
+  .mobile-me h2, .mobile-me p { margin: 0; }
+  .mobile-me button { flex: none; min-height: 60px; border: 0; border-radius: 16px; background: #fff; color: #17202e; font: inherit; font-size: 18px; font-weight: 700; }
+  .mobile-me .mobile-logout { color: #9b1c1c; }
+
   .mobile-nav {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-    display: flex; background: #fff; border-top: 1px solid #d5dbe4;
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; display: flex; background: #fff;
+    border-top: 1px solid #d5dbe4; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
   }
   .mobile-nav button {
     flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 2px; border: 0; background: none; color: #566072; font: inherit; font-size: 13px;
   }
   .mobile-nav button[aria-current='page'] { color: #14508c; font-weight: 700; }
-  .app-main { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
-  .app-main main button:not(.mobile-home button) { min-height: 48px; }
-  .app-main main input:not([type='checkbox']):not([type='radio']),
-  .app-main main select { min-height: 48px; font-size: 16px; }
 }
