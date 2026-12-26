@@ -37,7 +37,7 @@ export default function EditUserPanel({
             const nextName = event.target.value;
             setForm((current) => {
               const oldDefault = makeDefaultUsername(current.full_name, user?.employee_code);
-              const shouldRefreshUsername = !current.username || current.username === oldDefault;
+              const shouldRefreshUsername = !user?.username && (!current.username || current.username === oldDefault);
               return {
                 ...current,
                 full_name: nextName,
