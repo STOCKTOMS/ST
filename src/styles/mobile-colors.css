@@ -1,0 +1,59 @@
+/* หน้าแรกมือถือแบบสีสัน (ตามภาพตัวอย่าง) */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .mobile-hero { background: linear-gradient(135deg, #123a63, #1d5fd1) !important; }
+  html #root .app-layout .mobile-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; background: transparent; border: 0; box-shadow: none; padding: 0; }
+  html #root .app-layout .mobile-tiles button[data-page] { grid-column: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 140px; padding: 16px 8px 12px; border: 0 !important; border-radius: 20px; color: #fff !important; text-align: center; box-shadow: 0 6px 16px rgb(18 58 99 / 16%); }
+  html #root .app-layout .mobile-tiles button[data-page] i { width: 60px; height: 60px; border-radius: 19px; background: #fff !important; }
+  html #root .app-layout .mobile-tiles button[data-page] i svg { width: 34px; height: 34px; }
+  html #root .app-layout .mobile-tiles button[data-page] > span { font-size: 17px; font-weight: 700; }
+  html #root .app-layout .mobile-tiles button[data-page]::after { font-size: 12px; font-weight: 400; opacity: .92; }
+  html #root .app-layout .mobile-tiles button[data-page='request-create'] { background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='request-create'] i { color: #1d4ed8 !important; }
+  html #root .app-layout .mobile-tiles button[data-page='request-create'] i svg > :first-child { fill: #c9dcfb; }
+  html #root .app-layout .mobile-tiles button[data-page='request-create']::after { content: 'สร้างใบเบิกใหม่'; }
+  html #root .app-layout .mobile-tiles button[data-page='request-return'] { background: linear-gradient(145deg, #f59e0b, #ea580c) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='request-return'] i { color: #ea580c !important; }
+  html #root .app-layout .mobile-tiles button[data-page='request-return'] i svg > :first-child { fill: #fed7aa; }
+  html #root .app-layout .mobile-tiles button[data-page='request-return']::after { content: 'ส่งคืนเข้าคลัง'; }
+  html #root .app-layout .mobile-tiles button[data-page='requests'] { background: linear-gradient(145deg, #a472f5, #7c3aed) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='requests'] i { color: #7c3aed !important; }
+  html #root .app-layout .mobile-tiles button[data-page='requests'] i svg > :first-child { fill: #ddd0fc; }
+  html #root .app-layout .mobile-tiles button[data-page='requests']::after { content: 'ดูสถานะล่าสุด'; }
+  html #root .app-layout .mobile-tiles button[data-page='parts'] { background: linear-gradient(145deg, #14b8a6, #0f766e) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='parts'] i { color: #0f766e !important; }
+  html #root .app-layout .mobile-tiles button[data-page='parts'] i svg > :first-child { fill: #b5ece4; }
+  html #root .app-layout .mobile-tiles button[data-page='parts']::after { content: 'ค้นหาและดูยอด'; }
+  html #root .app-layout .mobile-tiles button[data-page='approvals'] { background: linear-gradient(145deg, #22c55e, #15803d) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='approvals'] i { color: #15803d !important; }
+  html #root .app-layout .mobile-tiles button[data-page='approvals'] i svg > :first-child { fill: #c3efd1; }
+  html #root .app-layout .mobile-tiles button[data-page='approvals']::after { content: 'รอคุณตัดสินใจ'; }
+  html #root .app-layout .mobile-tiles button[data-page='return-approvals'] { background: linear-gradient(145deg, #84b81f, #4d7c0f) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='return-approvals'] i { color: #4d7c0f !important; }
+  html #root .app-layout .mobile-tiles button[data-page='return-approvals'] i svg > :first-child { fill: #dcefb8; }
+  html #root .app-layout .mobile-tiles button[data-page='return-approvals']::after { content: 'ตรวจใบคืน'; }
+  html #root .app-layout .mobile-tiles button[data-page='store-issue'] { background: linear-gradient(145deg, #6366f1, #4338ca) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='store-issue'] i { color: #4338ca !important; }
+  html #root .app-layout .mobile-tiles button[data-page='store-issue'] i svg > :first-child { fill: #d3d4fb; }
+  html #root .app-layout .mobile-tiles button[data-page='store-issue']::after { content: 'เตรียมและจ่าย'; }
+  html #root .app-layout .mobile-tiles button[data-page='store-return'] { background: linear-gradient(145deg, #ec4899, #be185d) !important; }
+  html #root .app-layout .mobile-tiles button[data-page='store-return'] i { color: #be185d !important; }
+  html #root .app-layout .mobile-tiles button[data-page='store-return'] i svg > :first-child { fill: #fbd0e5; }
+  html #root .app-layout .mobile-tiles button[data-page='store-return']::after { content: 'รับของกลับ'; }
+  html #root .app-layout .dash-sections { margin-top: 12px; gap: 12px; }
+  /* การ์ดสรุป */
+  html #root .app-layout :is(.dash-split, .dash-themed-wrap, .dash-stack) { background: transparent !important; box-shadow: none !important; }
+  html #root .app-layout .dashboard-widget.dash-sec { background: #fff !important; border: 0 !important; border-left: 6px solid #1d5fd1 !important; border-radius: 18px; box-shadow: 0 4px 12px rgb(18 58 99 / 8%); }
+  html #root .app-layout .dashboard-widget.dash-sec-return { border-left-color: #ea580c !important; }
+  html #root .app-layout .dash-sec::before { display: none !important; }
+  html #root .app-layout .dash-sec .dash-btn:nth-child(1) { background: #fff4dc !important; border-color: transparent !important; }
+  html #root .app-layout .dash-sec .dash-btn:nth-child(1) .dash-btn-count { color: #b45309 !important; }
+  html #root .app-layout .dash-sec .dash-btn:nth-child(2) { background: #f1ebfe !important; border-color: transparent !important; }
+  html #root .app-layout .dash-sec .dash-btn:nth-child(2) .dash-btn-count { color: #6d28d9 !important; }
+  html #root .app-layout .dash-sec .summary-icon { background: #fff !important; }
+  /* ปุ่ม + ตรงกลางเมนูล่าง */
+  html #root .mobile-nav button[data-page='request-create'] i { background: linear-gradient(145deg, #f59e0b, #ea580c) !important; color: #fff !important; }
+}
+/* แนวนอน: ปุ่มเรียง 4 คอลัมน์ */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .mobile-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
