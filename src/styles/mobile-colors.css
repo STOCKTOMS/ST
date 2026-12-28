@@ -51,7 +51,7 @@
   html #root .app-layout .dash-sec .dash-btn:nth-child(2) .dash-btn-count { color: #6d28d9 !important; }
   html #root .app-layout .dash-sec .summary-icon { background: #fff !important; }
   /* ปุ่ม + ตรงกลางเมนูล่าง */
-  html #root .mobile-nav button[data-page='request-create'] i { background: linear-gradient(145deg, #f59e0b, #ea580c) !important; color: #fff !important; }
+  html #root .mobile-nav button[data-page='request-create'] i { background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important; color: #fff !important; }
 }
 /* แนวนอน: ปุ่มเรียง 4 คอลัมน์ */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
@@ -81,4 +81,16 @@
   html #root .mobile-me .mobile-list button[data-page='invite'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
   html #root .mobile-me .mobile-list button[data-page='departments'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
   html #root .mobile-me .mobile-list button[data-page='chain-of-command'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
+}
+
+/* ทุกหน้า: เนื้อหาอยู่ในกรอบขาว มีระยะห่างจากขอบ */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .app-main main .parts-panel,
+  html #root .app-layout .app-main main .form-box {
+    box-sizing: border-box; padding: 16px 14px !important; background: #fff !important;
+    border: 1px solid #e1e7ef !important; border-radius: 18px !important;
+    box-shadow: 0 4px 12px rgb(18 58 99 / 7%) !important;
+  }
+  /* กรอบซ้อนกรอบ ไม่ต้องตีกรอบซ้ำ */
+  html #root .app-layout .app-main main .parts-panel :is(.parts-panel, .form-box) { padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 }
