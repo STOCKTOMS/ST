@@ -171,3 +171,16 @@
   html #root .app-layout .app-main main .history-detail-actions > .refresh-button { font-size: 13px; padding-inline: 2px; gap: 4px; }
   html #root .app-layout .app-main main .history-detail-actions > .refresh-button svg { display: none; }
 }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ตารางแบบการ์ด: ไม่ให้ความกว้างขั้นต่ำของตารางจอคอม (760px) ดันการ์ดล้นกรอบตอนถือแนวนอน */
+  #root .app-main table.m-cards { display: block; width: 100%; min-width: 0; }
+}
+@media (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ติดตามใบเบิกแนวนอน: ตัวนับสถานะแถวละ 3 ไม่กินความสูงจอ */
+  #root .app-main main .rq-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #root .app-main main .rq-stages .rq-stage:last-child:nth-child(odd) { grid-column: auto; }
+}
+@media (max-width: 389px) {
+  /* นับสต็อก: คลังและวันที่นับเต็มแถว ปีไม่ถูกตัด */
+  #root .app-main .cc-grid > label:is(:first-child, :nth-child(2)) { grid-column: 1 / -1; }
+}
