@@ -388,3 +388,30 @@
   /* จำนวนปุ่มเป็นเลขคี่ (ขึ้นกับสิทธิ์): ปุ่มสุดท้ายเต็มแถว ไม่เหลือช่องว่างข้างเดียว */
   #root .app-layout .mobile-home .mobile-tiles > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* หน้าแรก: ทุกกล่องใช้กรอบ มุม และเงาแบบเดียวกัน ระยะห่าง 12px เท่ากัน */
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap :is(.dashboard-widget.dashboard-widget, .summary-card.summary-card) { margin: 0; border: 1px solid #e2e9f2 !important; border-radius: 16px !important; box-shadow: 0 2px 10px rgb(17 48 86 / 7%) !important; }
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap :is(.dashboard-widget, .summary-card)::before { display: none !important; }
+  html #root .app-layout .mobile-home ~ .dash-themed-wrap :is(.dash-stack, .dash-split, .summary-grid, .dashboard-analytics-grid) { gap: 12px !important; }
+  html #root .app-layout .mobile-home .mobile-tiles { gap: 12px; margin-top: 12px; }
+  html #root .app-layout .mobile-home .mobile-tiles button { border-radius: 16px; }
+  html #root .app-layout .mobile-home .mobile-hero { padding-bottom: 16px; }
+  html #root .app-layout .mobile-home ~ .dash-themed-wrap .hero-actions button.hero-btn { border-radius: 16px; }
+  html #root .app-layout .mobile-home ~ .dash-themed-wrap .dash-row .no { white-space: nowrap; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ปุ่มช่วงวันที่ (รายงาน / Excel): แถวบน 3 แถวล่าง 2 เต็มความกว้าง */
+  #root .app-main .range-chips { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #root .app-main main .range-chips > button.chip { grid-column: span 2; width: 100%; margin: 0; justify-content: center; padding-inline: 4px; }
+  #root .app-main main .range-chips > button.chip:nth-child(n+4) { grid-column: span 3; }
+  /* ติดตามใบเบิก: แท็บกว้างเท่ากัน ตัวนับสถานะแถวละ 2 กล่อง */
+  #root .app-main main .rq-tabs .rq-tab { flex: 1 1 0; }
+  #root .app-main main .rq-stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; overflow: visible; }
+  #root .app-main main .rq-stages .rq-stage { width: 100%; margin: 0; border-radius: 12px; }
+  #root .app-main main .rq-stages .rq-stage:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ช่วงวันที่ในหน้า Excel: ช่องวันที่เต็มแถว คำว่า "ถึง" อยู่กลาง */
+  #root .app-main main div:has(> input[type='date'] ~ input[type='date']) { display: grid !important; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 8px; text-align: center; }
+  #root .app-main main div:has(> input[type='date'] ~ input[type='date']) > :is(input[type='date'], button) { width: 100% !important; margin: 0 !important; justify-content: center; }
+}
