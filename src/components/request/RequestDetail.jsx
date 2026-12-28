@@ -99,7 +99,7 @@ export default function RequestDetail({
         </div>
       </div>
 
-      <div style={{ margin: '0 0 12px' }}>
+      <div className="history-detail-actions">
         <button
           type="button"
           className="refresh-button"
@@ -111,7 +111,6 @@ export default function RequestDetail({
         <button
           type="button"
           className="refresh-button"
-          style={{ marginLeft: 8 }}
           onClick={() => onExportXlsx(selectedRequest.id)}
           disabled={exportingPdf}
         >
@@ -121,8 +120,7 @@ export default function RequestDetail({
           <button
             type="button"
             className="refresh-button"
-            style={{ marginLeft: 8 }}
-            onClick={() => onCopyRequest(selectedRequest.id)}
+              onClick={() => onCopyRequest(selectedRequest.id)}
             title="สร้างใบเบิกใหม่โดยคัดลอกงานและรายการสินค้าจากใบนี้"
           >
             <Icon name="repeat" size={16} /> เบิกซ้ำ
