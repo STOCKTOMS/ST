@@ -702,7 +702,7 @@ export default function DashboardPage({
                   {section.title}
                 </h3>
                 <button type="button" className="dash-link" onClick={section.goAll}>
-                  {section.allLabel} {section.total} ใบ
+                  {section.allLabel}{' '}<span className="dash-total">{section.total} ใบ</span>
                 </button>
               </div>
               <div className="dash-btns">

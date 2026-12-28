@@ -76,7 +76,7 @@ export function MobileHome({ isAdmin, isApprover, isStoreHead, hasSpecialApprova
       <div className="mobile-hero">
         {onRefresh && (
           <button type="button" className="mobile-refresh" aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูล" onClick={onRefresh}>
-            <Icon name="refresh-cw" size={18} />
+            <Icon name="refresh-cw" size={14} /> รีเฟรช
           </button>
         )}
         <p>สวัสดี {userName}</p>
