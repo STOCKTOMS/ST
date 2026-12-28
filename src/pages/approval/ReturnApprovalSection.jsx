@@ -178,7 +178,7 @@ export default function ReturnApprovalSection({ search = '', refreshKey = 0, onC
                 <div style={{ fontSize: 13 }}><strong>เหตุผลที่คืน:</strong> {row.reason || '—'}</div>
                 {detailLoadingId === row.id || !lines ? <div className="empty-state">กำลังโหลดรายการ…</div> : (
                   <div className="table-wrap">
-                    <table className="parts-table stack-table">
+                    <table className="parts-table stack-table return-lines">
                       <thead><tr><th>รหัส / ชื่อวัสดุ</th><th>จ่ายแล้ว</th><th>ขอคืน</th></tr></thead>
                       <tbody>
                         {lines.map((line) => (

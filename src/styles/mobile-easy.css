@@ -157,3 +157,17 @@
   #root .app-main main .rq-tabs .rq-tab { font-size: 13px; }
   #root .app-main main .sig-modes > .page-tab { font-size: 13px; padding-inline: 2px; }
 }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* อนุมัติใบคืนของ: รหัสและชื่อวัสดุเต็มแถว รหัสไม่ขาดกลางคำ */
+  #root .app-main table.return-lines td:first-child { display: block; text-align: left; }
+  #root .app-main table.return-lines td:first-child::before { display: block; }
+  #root .app-main table.return-lines td:first-child strong { display: block; }
+  /* รายละเอียดใบเบิก: ตัวอักษรในรายการวัสดุอย่างน้อย 12px */
+  #root .app-main :is(.history-item-code, .history-item-note, .history-item-index, .history-quantity, .history-quantity strong, .history-section-heading > span) { font-size: 12px !important; }
+}
+@media (max-width: 360px) {
+  /* จอแคบมาก: หัวข้อหน้าอยู่บรรทัดเดียว ; ปุ่มดาวน์โหลดข้อความไม่ชิดขอบ */
+  html #root .app-main .topbar-page-title strong { font-size: 17px; }
+  html #root .app-layout .app-main main .history-detail-actions > .refresh-button { font-size: 13px; padding-inline: 2px; gap: 4px; }
+  html #root .app-layout .app-main main .history-detail-actions > .refresh-button svg { display: none; }
+}
