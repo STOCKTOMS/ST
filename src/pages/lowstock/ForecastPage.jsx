@@ -190,9 +190,9 @@ export default function ForecastPage({ openPage }) {
       <div className="fc-controls">
         <label>ดูย้อนหลัง (วัน)<select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value))}>{[30, 60, 90].map((d) => <option key={d} value={d}>{d}</option>)}</select></label>
         <label>วิธีคำนวณการใช้<select value={method} onChange={(e) => setMethod(e.target.value)}><option value="robust">แนะนำ (ตัดค่าสูงผิดปกติ)</option><option value="plain">เฉลี่ยเรียบแบบเดิม</option></select></label>
-        <label>Lead time (วัน)<input type="number" min="0" value={leadTime} onChange={(e) => setLeadTime(Math.max(0, Number(e.target.value) || 0))} /></label>
-        <label>วันสำรอง<input type="number" min="0" value={safety} onChange={(e) => setSafety(Math.max(0, Number(e.target.value) || 0))} /></label>
-        <label>สั่งให้พอใช้ (วัน)<input type="number" min="1" value={cover} onChange={(e) => setCover(Math.max(1, Number(e.target.value) || 1))} /></label>
+        <label>Lead time (วัน)<input type="number" inputMode="numeric" min="0" value={leadTime} onChange={(e) => setLeadTime(Math.max(0, Number(e.target.value) || 0))} /></label>
+        <label>วันสำรอง<input type="number" inputMode="numeric" min="0" value={safety} onChange={(e) => setSafety(Math.max(0, Number(e.target.value) || 0))} /></label>
+        <label>สั่งให้พอใช้ (วัน)<input type="number" inputMode="numeric" min="1" value={cover} onChange={(e) => setCover(Math.max(1, Number(e.target.value) || 1))} /></label>
       </div>
 
       {!loading && backtest && (

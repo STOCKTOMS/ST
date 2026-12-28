@@ -184,3 +184,25 @@
   /* นับสต็อก: คลังและวันที่นับเต็มแถว ปีไม่ถูกตัด */
   #root .app-main .cc-grid > label:is(:first-child, :nth-child(2)) { grid-column: 1 / -1; }
 }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* หัวข้อแบบกดกาง (นำเข้าพนักงาน / ประวัติการแก้ไข ฯลฯ): แตะง่าย */
+  #root .app-main main details > summary { min-height: 44px; padding-block: 11px; box-sizing: border-box; }
+  /* วันที่ใต้กราฟในหน้ารายงาน */
+  html #root .app-main .rp-labels { font-size: 12px; }
+  /* ปุ่มดินสอแก้ Min / Max ในสต็อคการ์ด */
+  #root .app-main main button.sc-level-pencil { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* รายงาน: การ์ดกราฟไม่กว้างเกินกรอบบนจอแคบ (เดิมขั้นต่ำ 300px) */
+  html #root .app-main .rp-grid { grid-template-columns: minmax(0, 1fr); }
+  html #root .app-main .rp-grid > .rp-card { min-width: 0; }
+}
+@media (max-width: 360px) {
+  /* รายงานจอแคบมาก: วันที่เต็มแถวเห็นปีครบ ; ปุ่มดาวน์โหลดข้อความไม่ชิดขอบ */
+  html #root .app-layout .app-main .rp-filters > label:has(> input[type='date']) { grid-column: 1 / -1; }
+  html #root .app-layout .app-main .rp-filters > .refresh-button svg { display: none; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ช่องวันที่ในรายงานอย่างน้อย 16px: iPhone จะได้ไม่ซูมเองตอนแตะ */
+  html #root .app-layout .app-main main .rp-filters input[type='date'] { font-size: 16px !important; }
+}
