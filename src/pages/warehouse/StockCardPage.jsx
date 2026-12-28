@@ -8,6 +8,7 @@ import { exportStockCardXlsx, exportAllProductsXlsx } from '../../lib/export/exp
 import { progressText, updateTransactionLabel, updateTransactionNote, deleteTransactionRow, isCardRow, markCountRow, applyOpening, loadOpening, saveOpening, loadExtraRows, computeExtraBalances, parseQty, addExtraRow, updateExtraRow, deleteExtraRow, updateCountRow, loadCountRecords, hideCountRecord } from '../../lib/stock/stockCards.js';
 import { loadAllActiveParts, getCategoryCode, loadStockByPart, updatePartLevels } from '../../lib/stock/parts.js';
 import PartSearchBox from '../../components/stock/PartSearchBox.jsx';
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 import { STATUS_LABELS, STATUS_COLORS } from '../../lib/core/constants.js';
 import { applyRequestRefs } from '../../lib/stock/requestRefs.js';
 
@@ -212,6 +213,12 @@ export default function StockCardPage({ openPage, focusId = '' }) {
     setMinInput(part?.min_stock != null && Number(part.min_stock) > 0 ? String(part.min_stock) : '');
     setMaxInput(part?.max_stock != null && part.max_stock !== '' ? String(part.max_stock) : '');
   }, [part]);
+  // มือถือ: เลือกสินค้าแล้วเลื่อนไปที่การ์ดเลย (การ์ดอยู่ใต้ตัวกรองและปุ่มส่งออก มองไม่เห็นในจอแรก)
+  const mobile = useIsMobile();
+  const cardRef = useRef(null);
+  useEffect(() => {
+    if (mobile && part?.id) cardRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [mobile, part?.id]);
   // ล้างข้อความผลบันทึกเฉพาะตอนเปลี่ยนสินค้า (ถ้าล้างทุกครั้งที่ part เปลี่ยน ข้อความ "บันทึกแล้ว" จะหายทันที)
   useEffect(() => {
     setLevelMsg('');
@@ -906,7 +913,7 @@ export default function StockCardPage({ openPage, focusId = '' }) {
 
       {part && (
         <>
-          <div className="sc-part">
+          <div className="sc-part" ref={cardRef}>
             <div>
               <h4>{part.part_code} · {part.part_name}</h4>
               <small>

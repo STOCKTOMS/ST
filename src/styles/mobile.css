@@ -345,3 +345,25 @@
   /* ปุ่มปิดข้อความแจ้งเตือน: ให้แตะง่าย */
   body .toast .toast-close { min-width: 44px; min-height: 44px; }
 }
+@media (max-width: 360px), (max-width: 768px) and (max-height: 700px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* จอเล็ก/เตี้ย: แถบปุ่มล่างของใบเบิกและนับสต็อกเป็นแถวเดียว ไม่บังช่องกรอก */
+  html #root .app-layout .create-request form:is([data-step='1'], [data-step='2']) .cr-actions { display: flex; flex-flow: row wrap; align-items: center; gap: 6px; padding-block: 6px; }
+  html #root .app-layout .create-request form[data-step='1'] .cr-actions .cr-status { flex: 1 1 0; min-width: 0; margin: 0; font-size: 12px; line-height: 1.4; }
+  html #root .app-layout .create-request form[data-step='1'] .cr-actions .btn-primary { flex: 0 0 96px; width: 96px; margin: 0; }
+  html #root .app-layout .create-request form[data-step='2'] .cr-actions .cr-status { font-size: 12px; }
+  html #root .app-layout .create-request form:is([data-step='1'], [data-step='2']) .cr-actions button { min-height: 46px; }
+  html #root .app-layout .app-main .cc-sum { flex-wrap: nowrap; align-items: center; gap: 8px; padding-block: 6px; }
+  html #root .app-layout .app-main .cc-sum > span { flex: 1 1 0; min-width: 0; font-size: 12px; line-height: 1.4; }
+  html #root .app-layout .app-main .cc-sum > button { flex: 0 0 auto; width: auto; min-height: 46px; margin: 0; padding-inline: 10px; font-size: 14px; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* หัวรายการอนุมัติ/จ่ายของ: ปุ่มรีเฟรชลงบรรทัดใหม่เมื่อที่แคบ */
+  #root .app-main .request-list-header { flex-wrap: wrap; }
+  #root .app-main .request-list-header > div:first-child { flex: 1 1 240px; min-width: 0; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* สต็อคการ์ด: กล่องยอดแถวละ 2 ให้เห็นยอดคงเหลือโดยไม่ต้องเลื่อน ; กล่อง Min / Max เต็มแถว */
+  #root .app-main .sc-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #root .app-main .sc-cards > .sc-card { min-width: 0; margin: 0; }
+  #root .app-main .sc-cards > .sc-level { grid-column: 1 / -1; }
+}
