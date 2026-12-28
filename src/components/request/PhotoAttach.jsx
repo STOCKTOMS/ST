@@ -24,6 +24,7 @@ async function compress(file) {
 
 export default function PhotoAttach({ value = [], onChange, max = MAX_PHOTOS, disabled = false }) {
   const inputRef = useRef(null);
+  const galleryRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [urls, setUrls] = useState({});
@@ -44,10 +45,10 @@ export default function PhotoAttach({ value = [], onChange, max = MAX_PHOTOS, di
     e.target.value = '';
     if (!files.length) return;
     setBusy(true); setError('');
+    const added = [];
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('ยังไม่ได้เข้าสู่ระบบ');
-      const added = [];
       for (const f of files) {
         if (!f.type.startsWith('image/')) continue;
         const blob = await compress(f);
@@ -56,10 +57,11 @@ export default function PhotoAttach({ value = [], onChange, max = MAX_PHOTOS, di
         if (err) throw err;
         added.push({ path });
       }
-      onChange?.([...value, ...added]);
     } catch (err) {
       setError(`อัปโหลดรูปไม่สำเร็จ: ${err?.message || err}`);
     } finally {
+      // รูปที่อัปโหลดสำเร็จแล้วยังเก็บไว้ แม้รูปถัดไปจะล้มเหลว (เน็ตหน้างานหลุด)
+      if (added.length) onChange?.([...value, ...added]);
       setBusy(false);
     }
   }
@@ -74,9 +76,10 @@ export default function PhotoAttach({ value = [], onChange, max = MAX_PHOTOS, di
       <style>{`
         .photo-attach { display: grid; gap: 8px; }
         .pa-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .pa-actions > button { flex: 1 1 140px; min-height: 44px; }
         .pa-thumb { position: relative; width: 84px; height: 84px; border-radius: 12px; overflow: hidden; border: 1px solid #dbe6f3; background: #f1f5f9; }
         .pa-thumb img { width: 100%; height: 100%; object-fit: cover; }
-        .pa-thumb button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+        .pa-thumb button { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; font-size: 18px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
       `}</style>
       <div className="pa-row">
         {value.map((p) => (
@@ -88,10 +91,16 @@ export default function PhotoAttach({ value = [], onChange, max = MAX_PHOTOS, di
       </div>
       {!disabled && value.length < max && (
         <>
-          <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={onPick} />
+          <input ref={inputRef} type="file" accept="image/*" capture="environment" hidden onChange={onPick} />
+          <input ref={galleryRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
+          <div className="pa-row pa-actions">
           <button type="button" className="refresh-button" disabled={busy} onClick={() => inputRef.current?.click()}>
-            {busy ? 'กำลังอัปโหลด...' : `📷 ถ่าย/แนบรูป (${value.length}/${max})`}
+            {busy ? 'กำลังอัปโหลด...' : `📷 ถ่ายรูป (${value.length}/${max})`}
           </button>
+          <button type="button" className="refresh-button" disabled={busy} onClick={() => galleryRef.current?.click()}>
+            🖼️ เลือกจากคลังภาพ
+          </button>
+          </div>
         </>
       )}
       {error && <p className="error-message" role="alert">{error}</p>}

@@ -25,6 +25,7 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
   const [error, setError] = useState('');
   const [manual, setManual] = useState('');
   const [last, setLast] = useState('');
+  const [torch, setTorch] = useState({ track: null, on: false });
   const onDetectedRef = useRef(onDetected);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onDetectedRef.current = onDetected; onCloseRef.current = onClose; }, [onDetected, onClose]);
@@ -37,6 +38,12 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
     let zxingControls = null;
     let lastCode = '';
     let lastAt = 0;
+
+    // แสดงปุ่มไฟฉายเฉพาะเครื่องที่กล้องรองรับ
+    const findTorch = () => {
+      const track = videoRef.current?.srcObject?.getVideoTracks?.()[0];
+      if (!stopped && track?.getCapabilities?.().torch) setTorch({ track, on: false });
+    };
 
     const handle = (raw) => {
       const code = String(raw || '').trim();
@@ -64,6 +71,7 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
           const video = videoRef.current;
           video.srcObject = stream;
           await video.play();
+          findTorch();
           let detector;
           try {
             const supported = await window.BarcodeDetector.getSupportedFormats();
@@ -90,6 +98,9 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
             videoRef.current,
             (result) => { if (result) handle(result.getText()); }
           );
+          // ปิดหน้าสแกนระหว่างรอกล้อง: ต้องสั่งหยุดตรงนี้ ไม่อย่างนั้นกล้องค้าง
+          if (stopped) zxingControls.stop();
+          else findTorch();
         }
       } catch (err) {
         console.error('Scanner error:', err);
@@ -104,11 +115,35 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
 
     return () => {
       stopped = true;
+      setTorch({ track: null, on: false });
       cancelAnimationFrame(rafId);
       try { zxingControls?.stop(); } catch { /* ignore */ }
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [open, continuous]);
+
+  // ปุ่ม/ท่าย้อนกลับของ Android หรือ Esc ปิดหน้าสแกน
+  useEffect(() => {
+    if (!open) return undefined;
+    const watcher = window.CloseWatcher ? new window.CloseWatcher() : null;
+    if (watcher) watcher.onclose = () => onCloseRef.current?.();
+    const onKey = (e) => { if (!watcher && e.key === 'Escape') onCloseRef.current?.(); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      watcher?.destroy();
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  async function toggleTorch() {
+    const on = !torch.on;
+    try {
+      await torch.track.applyConstraints({ advanced: [{ torch: on }] });
+      setTorch({ track: torch.track, on });
+    } catch {
+      setError('เปิดไฟฉายไม่สำเร็จ');
+    }
+  }
 
   if (!open) return null;
 
@@ -119,6 +154,8 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
         .scan-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; color: #fff; font-weight: 700; }
         .scan-top button { all: unset; cursor: pointer; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.16); }
         .scan-stage { position: relative; display: grid; place-items: center; overflow: hidden; }
+        .scan-top button.scan-torch { margin-left: auto; margin-right: 8px; }
+        .scan-top button.scan-torch[aria-pressed='true'] { background: #facc15; color: #111827; }
         .scan-stage video { width: 100%; height: 100%; object-fit: cover; }
         .scan-frame { position: absolute; width: min(72vw, 320px); aspect-ratio: 1; border: 3px solid #4ade80; border-radius: 20px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
         .scan-bottom { padding: 14px 16px 18px; display: grid; gap: 10px; color: #fff; }
@@ -130,6 +167,9 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
       `}</style>
       <div className="scan-top">
         <span>สแกนบาร์โค้ด / QR</span>
+        {torch.track && (
+          <button type="button" className="scan-torch" aria-pressed={torch.on} onClick={toggleTorch}>🔦 ไฟฉาย</button>
+        )}
         <button type="button" onClick={onClose}>ปิด</button>
       </div>
       <div className="scan-stage">
