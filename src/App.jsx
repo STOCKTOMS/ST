@@ -7,6 +7,7 @@ import './styles/filters.css';
 import './styles/typography.css';
 import './styles/usability.css';
 import './styles/mobile-refresh.css';
+import './styles/mobile-colors.css';
 import AppSidebar from './components/layout/AppSidebar.jsx';
 import AppTopbar from './components/layout/AppTopbar.jsx';
 import AppPages from './components/layout/AppPages.jsx';
