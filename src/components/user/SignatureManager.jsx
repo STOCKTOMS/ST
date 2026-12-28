@@ -657,7 +657,7 @@ export default function SignatureManager({
             <div style={{ padding: 16, border: '1px solid #dbe3ee', borderRadius: 10, background: '#fff', display: 'grid', gap: 12 }}>
               <strong>{current ? 'เปลี่ยนลายเซ็น' : 'เพิ่มลายเซ็น'}</strong>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="sig-modes" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className={`page-tab${mode === 'draw' ? ' active' : ''}`} onClick={() => { setMode('draw'); clearCanvas(); }} disabled={saving}>
                   <Icon name="edit-3" size={16} /> เซ็นบนหน้าจอ
                 </button>

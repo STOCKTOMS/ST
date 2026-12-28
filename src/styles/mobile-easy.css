@@ -135,3 +135,25 @@
 @media (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   #root .table-wrap.table-wrap-sticky { max-height: none; overflow: visible; }
 }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* ป้ายหน้าข้อมูลในการ์ด ("งาน:") ไม่ถูกบีบจนขาดกลางคำ */
+  #root .app-main .request-list-inline-meta-item > strong { flex: none; white-space: nowrap; }
+  #root .app-main .request-list-inline-meta-item { align-items: baseline; }
+  /* ช่องเลือกใบเบิก: พื้นที่แตะ 44px (ตัวช่องขนาดเท่าเดิม) */
+  #root .app-main .approval-pick { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -6px -8px -6px -10px; }
+  /* ปุ่มค้นหา / แจ้งเตือน บนแถบหัว */
+  #root .app-main .topbar button.notif-button { min-width: 48px; min-height: 44px; }
+  /* เลือกวิธีใส่ลายเซ็น: สองปุ่มกว้างเท่ากัน ไม่มีไอคอน */
+  #root .app-main .sig-modes > .page-tab { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; padding-inline: 6px; }
+  #root .app-main .sig-modes > .page-tab svg { display: none; }
+  /* ติดตามใบเบิก: ชื่อแท็บไม่ตัดคำ "คืนของ" */
+  #root .app-main main .rq-tabs .rq-tab { padding-inline: 4px; gap: 4px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  /* จอแคบมาก: แถบขั้นตอนของใบเบิกเห็นครบ 4 ขั้น ; ชื่อปุ่มไม่ตัดกลางคำ */
+  #root .app-main .rq-steps { gap: 2px; }
+  #root .app-main .rq-step { padding-inline: 6px; }
+  #root .app-main .rq-steps > * { flex: none; min-width: 0; }
+  #root .app-main main .rq-tabs .rq-tab { font-size: 13px; }
+  #root .app-main main .sig-modes > .page-tab { font-size: 13px; padding-inline: 2px; }
+}

@@ -480,19 +480,21 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
                 <div className="request-list-card-main request-list-card-main-inline">
                   <div className="request-list-card-content">
                     <div className="request-list-number-row">
-                      <input
-                        type="checkbox"
-                        aria-label={`เลือกใบเบิก ${request.request_no || ''}`}
-                        checked={selectedIds.includes(request.id)}
-                        onClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => event.stopPropagation()}
-                        onChange={() =>
-                          setSelectedIds((cur) =>
-                            cur.includes(request.id) ? cur.filter((x) => x !== request.id) : [...cur, request.id]
-                          )
-                        }
-                        style={{ width: 20, height: 20, flex: '0 0 auto' }}
-                      />
+                      <label className="approval-pick" onClick={(event) => event.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`เลือกใบเบิก ${request.request_no || ''}`}
+                          checked={selectedIds.includes(request.id)}
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => event.stopPropagation()}
+                          onChange={() =>
+                            setSelectedIds((cur) =>
+                              cur.includes(request.id) ? cur.filter((x) => x !== request.id) : [...cur, request.id]
+                            )
+                          }
+                          style={{ width: 20, height: 20, flex: '0 0 auto' }}
+                        />
+                      </label>
                       <span className="request-list-number-button">
                         {detailLoadingId === request.id ? 'กำลังโหลด...' : request.request_no || 'ไม่พบเลขที่ใบเบิก'}
                       </span>
