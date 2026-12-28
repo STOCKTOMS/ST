@@ -57,3 +57,28 @@
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   html #root .app-layout .mobile-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* หน้าอื่น ๆ และเมนู "ของฉัน" ให้สีชุดเดียวกับหน้าแรก */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .app-main .topbar { background: linear-gradient(135deg, #123a63, #1d5fd1) !important; }
+  html #root .app-layout .app-main main .btn-primary:not(:disabled) { background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important; border-color: #1d4ed8 !important; color: #fff !important; }
+  html #root .mobile-me .mobile-list button[data-page] svg { color: #fff !important; }
+  html #root .mobile-me .mobile-list button[data-page='approvals'] svg { background: linear-gradient(145deg, #22c55e, #15803d) !important; }
+  html #root .mobile-me .mobile-list button[data-page='return-approvals'] svg { background: linear-gradient(145deg, #84b81f, #4d7c0f) !important; }
+  html #root .mobile-me .mobile-list button[data-page='store-issue'] svg { background: linear-gradient(145deg, #6366f1, #4338ca) !important; }
+  html #root .mobile-me .mobile-list button[data-page='store-return'] svg { background: linear-gradient(145deg, #ec4899, #be185d) !important; }
+  html #root .mobile-me .mobile-list button[data-page='my-drafts'] svg { background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important; }
+  html #root .mobile-me .mobile-list button[data-page='signature'] svg { background: linear-gradient(145deg, #a472f5, #7c3aed) !important; }
+  html #root .mobile-me .mobile-list button[data-page='line-settings'] svg { background: linear-gradient(145deg, #22c55e, #15803d) !important; }
+  html #root .mobile-me .mobile-list button[data-page='low-stock'] svg { background: linear-gradient(145deg, #f87171, #c2261a) !important; }
+  html #root .mobile-me .mobile-list button[data-page='stock-card'] svg { background: linear-gradient(145deg, #14b8a6, #0f766e) !important; }
+  html #root .mobile-me .mobile-list button[data-page='stock-adjust'] svg { background: linear-gradient(145deg, #f59e0b, #ea580c) !important; }
+  html #root .mobile-me .mobile-list button[data-page='cycle-count'] svg { background: linear-gradient(145deg, #84b81f, #4d7c0f) !important; }
+  html #root .mobile-me .mobile-list button[data-page='reports'] svg { background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important; }
+  html #root .mobile-me .mobile-list button[data-page='forecast'] svg { background: linear-gradient(145deg, #a472f5, #7c3aed) !important; }
+  html #root .mobile-me .mobile-list button[data-page='excel-tools'] svg { background: linear-gradient(145deg, #22c55e, #15803d) !important; }
+  html #root .mobile-me .mobile-list button[data-page='admin-users'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
+  html #root .mobile-me .mobile-list button[data-page='invite'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
+  html #root .mobile-me .mobile-list button[data-page='departments'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
+  html #root .mobile-me .mobile-list button[data-page='chain-of-command'] svg { background: linear-gradient(145deg, #64748b, #334155) !important; }
+}
