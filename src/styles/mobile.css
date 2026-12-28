@@ -335,3 +335,13 @@
   #root .app-main .rp-filters > label { min-width: 0; }
   #root .app-main .rp-filters > :nth-child(n+3) { grid-column: 1 / -1; }
 }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* การ์ดสินค้า: ชื่อและรหัสชิดซ้าย ยอดและหน่วยชิดขวา */
+  #root table.parts-list.m-cards td:not([colspan]):nth-child(n+2) { display: block; text-align: left; }
+  #root table.parts-list.m-cards td:not([colspan]):is(:nth-child(4), :nth-child(5)) { text-align: right; }
+  /* หัวกล่อง: ปุ่มเยอะให้ลงบรรทัดใหม่ แทนการบีบชื่อหัวข้อ */
+  #root .app-main .parts-heading { flex-wrap: wrap; }
+  #root .app-main .parts-heading > div:first-child { flex: 1 1 200px; min-width: 0; }
+  /* ปุ่มปิดข้อความแจ้งเตือน: ให้แตะง่าย */
+  body .toast .toast-close { min-width: 44px; min-height: 44px; }
+}

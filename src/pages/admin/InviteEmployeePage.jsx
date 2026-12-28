@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PageHeading } from '../../components/common/PageHeading.jsx';
 import { PAGE_TITLES } from '../../lib/core/pageMeta.js';
 import { supabase } from '../../lib/core/supabase.js';
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 
 /**
  * หน้า "เชิญพนักงาน" (แยกออกจาก App.jsx) — สร้างบัญชีผู้ใช้, นำเข้าทะเบียนพนักงานจาก CSV, แสดงทะเบียนพนักงาน
@@ -11,6 +12,7 @@ import { supabase } from '../../lib/core/supabase.js';
 export default function InviteEmployeePage({ isAdmin, departments, departmentLoading, onDepartmentsChange, onNavigate }) {
   const [inviteUsername, setInviteUsername] = useState('');
   const [inviteFullName, setInviteFullName] = useState('');
+  const mobile = useIsMobile();
   const [inviteDepartmentIds, setInviteDepartmentIds] = useState([]);
   const [inviteRole, setInviteRole] = useState('requester');
   const [invitePassword, setInvitePassword] = useState('');
@@ -362,7 +364,7 @@ export default function InviteEmployeePage({ isAdmin, departments, departmentLoa
                 </option>
               ))}
           </select>
-          <small className="description">เลือกได้มากกว่า 1 แผนก (กด Ctrl ค้างไว้เพื่อเลือกหลายรายการ)</small>
+          <small className="description">เลือกได้มากกว่า 1 แผนก{mobile ? '' : ' (กด Ctrl ค้างไว้เพื่อเลือกหลายรายการ)'}</small>
 
           <label htmlFor="invite-role">
             บทบาทผู้ใช้งาน
