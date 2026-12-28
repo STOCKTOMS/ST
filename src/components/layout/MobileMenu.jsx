@@ -252,7 +252,7 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
                 <h3 className="mobile-group">{title}</h3>
                 <div className="mobile-list">
                   {items.map(([, page, label, icon, count]) => (
-                    <button key={page} type="button" onClick={() => go(page)}>
+                    <button key={page} type="button" data-page={page} onClick={() => go(page)}>
                       <Icon name={icon} size={22} />
                       <span>{label}</span>
                       {count > 0 && <b className="mobile-count">{count > 99 ? '99+' : count}</b>}
