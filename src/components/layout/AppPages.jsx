@@ -83,6 +83,7 @@ export default function AppPages({
         openPage={openPage}
         userName={userFullName}
         badges={sidebarBadges}
+        onRefresh={() => setReloadKey((current) => current + 1)}
       />
     )}
     {activePage === 'dashboard' && (

@@ -154,3 +154,43 @@
   html #root .app-layout .create-request .cr-actions button { min-height: 56px; border-radius: 16px; font-size: 17px; }
   html #root .app-layout .create-request .cr-actions .btn-primary:disabled { background: #e4e9f1 !important; border-color: #e4e9f1 !important; color: #7a8699 !important; opacity: 1; }
 }
+
+.cr-more { display: none; }
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  /* หน้าแรก: ปุ่มรีเฟรชเล็กมุมขวาบนของแถบทักทาย */
+  html #root .app-layout .mobile-home .mobile-hero { position: relative; padding-right: 68px; }
+  html #root .app-layout .mobile-home .mobile-refresh { position: absolute; top: 10px; right: 14px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(255 255 255 / 14%); color: #fff; }
+  html #root .app-layout .mobile-home ~ .dash-themed-wrap .dashboard-hero { display: none !important; }
+
+  /* ผู้อนุมัติ / คลัง: กล่องใบเบิกและใบคืนของเล็กลง อยู่แถวเดียวกัน */
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap .dash-sections.dash-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap .dash-compact .dashboard-widget.dash-sec { padding: 8px; }
+  html #root .app-layout .app-main .dash-compact .dash-head { margin: 0 0 4px; }
+  html #root .app-layout .app-main .dash-compact .dash-sec-title, html #root .app-layout .app-main .dash-compact .summary-icon { display: none; }
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap .dash-compact button.dash-link { width: 100%; min-height: 36px; font-size: 12px; text-align: left; }
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap .dash-compact .dash-btns { grid-template-columns: minmax(0, 1fr); }
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap .dash-compact .dash-btns button.dash-btn { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 10px; }
+  html #root .app-layout .app-main .mobile-home ~ .dash-themed-wrap .dash-compact .dash-btn-count { font-size: 22px; }
+
+  /* เมนูล่าง 5 ปุ่ม: ชื่อยาวอยู่บรรทัดเดียว */
+  html #root .app-layout .mobile-nav button { min-width: 0; padding-inline: 1px; font-size: 12px; white-space: nowrap; }
+
+  /* ประเภทหลัก + รายการสินค้า แสดงเลย */
+  html #root .app-layout .create-request .cr-browse .form-rows { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
+
+  /* รายการในใบ: การ์ดเตี้ย ช่องหมายเหตุพับไว้ */
+  html #root .app-layout .create-request table.stack-table.cr-list tbody tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 4px; margin: 0 0 8px; padding: 8px 10px !important; border-left-width: 4px !important; border-radius: 12px; }
+  html #root .app-layout .create-request table.stack-table.cr-list tbody td { width: auto; padding: 0 !important; margin: 0; }
+  html #root .app-layout .create-request table.stack-table.cr-list tbody td::before { display: none; }
+  html #root .app-layout .create-request table.cr-list td[data-label='รหัสวัสดุ'] { grid-column: 1 / -1; font-size: 15px; }
+  html #root .app-layout .create-request table.cr-list td[data-label='รายละเอียดวัสดุ'] { grid-column: 1 / -1; font-size: 14px; line-height: 1.4; }
+  html #root .app-layout .create-request table.cr-list td:is([data-label='จำนวนเบิก'], [data-label='จำนวนคืน']) { grid-column: 1; }
+  html #root .app-layout .create-request table.cr-list td:is([data-label='จำนวนเบิก'], [data-label='จำนวนคืน']) input { width: 84px !important; flex: 0 0 84px; min-height: 40px !important; font-size: 18px !important; font-weight: 700; text-align: center; }
+  html #root .app-layout .create-request table.cr-list td[data-label='หน่วย'] { grid-column: 2; }
+  html #root .app-layout .create-request table.cr-list td.cr-act { grid-column: 3; display: flex; justify-content: flex-end; gap: 6px; }
+  html #root .app-layout .create-request table.cr-list td.cr-act :is(.cr-more, .text-action) { width: auto; min-width: 0; min-height: 40px; margin: 0; padding: 0 10px; border-radius: 10px; font: inherit; font-size: 13px; white-space: nowrap; }
+  html #root .app-layout .create-request table.cr-list .cr-more { display: inline-block; border: 1px solid #cfdcf3; background: #f4f7fd; color: #1d5fd1; }
+  html #root .app-layout .create-request table.stack-table.cr-list tbody td.cr-opt { display: none; }
+  html #root .app-layout .create-request table.stack-table.cr-list tbody tr.cr-open td.cr-opt { display: block; grid-column: 1 / -1; }
+  html #root .app-layout .create-request table.cr-list td.cr-opt input { min-height: 40px !important; }
+}

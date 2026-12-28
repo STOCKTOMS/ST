@@ -73,6 +73,7 @@ export default function BlankReturnPage() {
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
   const [scanMiss, setScanMiss] = useState(''); // รหัสที่สแกนแล้วไม่พบในรายการสินค้า
+  const [openRows, setOpenRows] = useState({}); // มือถือ: แถวที่กางช่องหมายเหตุ
   const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบคืนของเปล่า
   const submittingRef = useRef(false);
   const mobile = useIsMobile(); // มือถือ: แบ่ง 3 ขั้นเหมือนหน้าสร้างใบเบิก
@@ -421,10 +422,9 @@ export default function BlankReturnPage() {
             {mobile ? (
               <>
                 {!submitting && scanButton}
-                <details className="cr-browse">
-                  <summary>หรือเลือกจากประเภทหลัก</summary>
+                <div className="cr-browse">
                   <div className="form-rows" style={{ display: 'grid', gap: 12 }}>{categoryFields}</div>
-                </details>
+                </div>
                 <div className="cr-add">
                   <div className="cr-selected" aria-live="polite">
                     {selectedPart ? <><b>{selectedPart.part_code}</b> {selectedPart.part_name}</> : <span>ค้นหาแล้วกด Enter เพื่อเลือกสินค้า</span>}
@@ -450,7 +450,7 @@ export default function BlankReturnPage() {
               <p className="empty-state">ยังไม่มีรายการ เลือกประเภทหลัก สินค้า (หรือค้นหาด้วยรหัส/ชื่อ) และจำนวน แล้วกด “เพิ่มลงใบคืนของ”</p>
             ) : (
               <div className="table-wrap">
-                <table className="parts-table stack-table">
+                <table className="parts-table stack-table cr-list">
                   <thead>
                     <tr>
                       <th>ลำดับ</th><th>รหัสวัสดุ</th><th>รายละเอียดวัสดุ</th><th>จำนวนคืน</th><th>หน่วย</th><th>หมายเหตุ</th><th />
@@ -458,7 +458,7 @@ export default function BlankReturnPage() {
                   </thead>
                   <tbody>
                     {items.map((row, index) => (
-                      <tr key={row.part.id}>
+                      <tr key={row.part.id} className={openRows[row.part.id] || row.extra || row.note ? 'cr-open' : undefined}>
                         <td data-label="ลำดับ">{index + 1}</td>
                         <td data-label="รหัสวัสดุ">{row.part.part_code}</td>
                         <td data-label="รายละเอียดวัสดุ" style={{ minWidth: 180 }}>{row.part.part_name}</td>
@@ -474,7 +474,7 @@ export default function BlankReturnPage() {
                           />
                         </td>
                         <td data-label="หน่วย">{row.part.unit || '—'}</td>
-                        <td data-label="หมายเหตุ">
+                        <td data-label="หมายเหตุ" className="cr-opt">
                           <input
                             type="text"
                             value={row.note}
@@ -482,9 +482,13 @@ export default function BlankReturnPage() {
                             disabled={submitting}
                             style={{ ...input, minWidth: 130, minHeight: 36, padding: 8 }}
                             aria-label={`หมายเหตุ ${row.part.part_code}`}
+                            placeholder="หมายเหตุ"
                           />
                         </td>
-                        <td>
+                        <td className="cr-act">
+                          <button type="button" className="cr-more" aria-expanded={Boolean(openRows[row.part.id] || row.extra || row.note)} onClick={() => setOpenRows((c) => ({ ...c, [row.part.id]: !c[row.part.id] }))}>
+                            ＋ หมายเหตุ
+                          </button>
                           <button type="button" className="text-action" onClick={() => removeItem(row.part.id)} disabled={submitting}>ลบ</button>
                         </td>
                       </tr>

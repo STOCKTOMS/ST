@@ -26,16 +26,22 @@ describe('MobileMenu', () => {
     fireEvent.click(screen.getByText('ของฉัน'));
     expect(screen.getByText('ออกจากระบบ')).toBeTruthy();
   });
-  it('ผู้อนุมัติมีแท็บอนุมัติพร้อมจำนวน และเปิดใบคืนเมื่อเหลือแต่ใบคืน', () => {
+  const tabNames = () => [...document.querySelectorAll('.mobile-nav button span')].map((el) => el.textContent);
+  it('ผู้อนุมัติ: เมนูล่างเป็นอนุมัติใบเบิก/ใบคืน ไม่มีปุ่มเบิก', () => {
     const openPage = vi.fn();
     render(<MobileNav isApprover badges={{ returnApproval: 3 }} openPage={openPage} />);
+    expect(tabNames()).toEqual(['หน้าแรก', 'อนุมัติใบเบิก', 'อนุมัติใบคืน', 'ติดตาม', 'ของฉัน']);
     expect(screen.getByLabelText('งานค้าง 3 รายการ')).toBeTruthy();
-    fireEvent.click(screen.getByText('อนุมัติ'));
+    fireEvent.click(screen.getByText('อนุมัติใบคืน'));
     expect(openPage).toHaveBeenCalledWith('return-approvals');
   });
-  it('คลัง: งานค้างรวมอยู่ที่ปุ่มหน้าแรก', () => {
-    render(<MobileNav isStoreHead badges={{ issue: 2, returns: 1 }} openPage={() => {}} />);
-    expect(screen.getByLabelText('งานค้าง 3 รายการ')).toBeTruthy();
+  it('คลัง: เมนูล่างเป็นจ่ายของ/ตรวจรับคืน และเมนูส่วนตัวอยู่ล่างสุด', () => {
+    render(<MobileNav isStoreHead badges={{ issue: 2 }} openPage={() => {}} />);
+    expect(tabNames()).toEqual(['หน้าแรก', 'จ่ายของ', 'ตรวจรับคืน', 'รายงาน', 'ของฉัน']);
+    expect(screen.getByLabelText('งานค้าง 2 รายการ')).toBeTruthy();
+    fireEvent.click(screen.getByText('ของฉัน'));
+    const titles = [...document.querySelectorAll('.mobile-group')].map((el) => el.textContent);
+    expect(titles.at(-1)).toBe('ส่วนตัว');
   });
   it('ของฉัน: แยกหมวด และเข้างานค้างได้', () => {
     const openPage = vi.fn();
@@ -43,7 +49,7 @@ describe('MobileMenu', () => {
     fireEvent.click(screen.getByText('ของฉัน'));
     expect(screen.getByText('คลังสินค้า')).toBeTruthy();
     expect(screen.queryByText('ผู้ดูแลระบบ')).toBeNull();
-    fireEvent.click(screen.getByText('จ่ายของ'));
+    fireEvent.click(screen.getAllByText('จ่ายของ').at(-1));
     expect(openPage).toHaveBeenCalledWith('store-issue');
   });
   it('ของฉัน: ปิดได้ด้วยปุ่มปิดหรือ Esc และคืนการเลื่อนหน้า', () => {

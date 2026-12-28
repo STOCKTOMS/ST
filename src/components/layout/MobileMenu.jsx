@@ -58,7 +58,7 @@ function Tiles({ items, openPage }) {
   ));
 }
 
-export function MobileHome({ isAdmin, isApprover, isStoreHead, hasSpecialApproval, openPage, userName, badges = {} }) {
+export function MobileHome({ isAdmin, isApprover, isStoreHead, hasSpecialApproval, openPage, userName, badges = {}, onRefresh }) {
   if (!useIsMobile()) return null;
   const staff = isAdmin || isStoreHead;
   const items = [
@@ -74,6 +74,11 @@ export function MobileHome({ isAdmin, isApprover, isStoreHead, hasSpecialApprova
   return (
     <div className="mobile-home">
       <div className="mobile-hero">
+        {onRefresh && (
+          <button type="button" className="mobile-refresh" aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูล" onClick={onRefresh}>
+            <Icon name="refresh-cw" size={18} />
+          </button>
+        )}
         <p>สวัสดี {userName}</p>
         <small>{new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</small>
       </div>
@@ -193,11 +198,6 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
       [staff, 'store-issue', 'จ่ายของ', 'truck', badges.issue],
       [staff, 'store-return', 'ตรวจรับคืน', 'repeat', badges.returns],
     ]],
-    ['ส่วนตัว', [
-      [true, 'my-drafts', 'ฉบับร่างของฉัน', 'edit'],
-      [true, 'signature', 'ลายเซ็นของฉัน', 'edit-3'],
-      [true, 'line-settings', 'แจ้งเตือน LINE', 'bell'],
-    ]],
     ['คลังสินค้า', [
       [staff, 'low-stock', 'สินค้าใกล้หมด', 'alert-triangle', badges.lowStock],
       [staff, 'stock-card', 'สต็อคการ์ด', 'book-open'],
@@ -213,23 +213,40 @@ export function MobileNav({ isApprover, hasSpecialApproval, badges = {}, activeP
       [isAdmin, 'departments', 'จัดการแผนก', 'grid'],
       [isAdmin, 'chain-of-command', 'สายบังคับบัญชา', 'repeat'],
     ]],
+    ['ส่วนตัว', [
+      [true, 'my-drafts', 'ฉบับร่างของฉัน', 'edit'],
+      [true, 'signature', 'ลายเซ็นของฉัน', 'edit-3'],
+      [true, 'line-settings', 'แจ้งเตือน LINE', 'bell'],
+    ]],
   ].map(([title, items]) => [title, items.filter(([show]) => show)])
     // ยังไม่มีลายเซ็น: ไม่แสดงหมวดงานค้าง
     .filter(([title, items]) => items.length && !(locked && title === 'งานรอดำเนินการ'));
-  const tabs = [
-    ['dashboard', 'หน้าแรก', 'grid'],
-    ['request-create', 'เบิก', 'plus'],
-    ['requests', 'ติดตาม', 'file-text'],
-    ...(staff ? [['reports', 'รายงาน', 'bar-chart-2']] : []),
-  ];
+  // แถบล่างตามบทบาท: [หน้า, ชื่อ, ไอคอน, จำนวนค้าง]
   const approvals = (badges.approval || 0) + (badges.returnApproval || 0);
-  if (!staff && (isApprover || hasSpecialApproval)) {
-    // มีแต่ใบคืนรออยู่ ให้เปิดหน้าอนุมัติใบคืนเลย
-    const page = !badges.approval && badges.returnApproval ? 'return-approvals' : 'approvals';
-    tabs.push([page, 'อนุมัติ', 'check-circle', approvals]);
+  const home = ['dashboard', 'หน้าแรก', 'grid'];
+  const track = ['requests', 'ติดตาม', 'file-text'];
+  const report = ['reports', 'รายงาน', 'bar-chart-2'];
+  let tabs;
+  if (isAdmin) {
+    // ผู้ดูแลระบบ: รวมจำนวนงานค้างไว้ที่ปุ่มหน้าแรก
+    tabs = [[...home, approvals + (badges.issue || 0) + (badges.returns || 0)], ['request-create', 'เบิก', 'plus'], track, report];
+  } else if (isStoreHead) {
+    tabs = [
+      [...home, approvals],
+      ['store-issue', 'จ่ายของ', 'truck', badges.issue],
+      ['store-return', 'ตรวจรับคืน', 'repeat', badges.returns],
+      report,
+    ];
+  } else if (approver) {
+    tabs = [
+      home,
+      ['approvals', 'อนุมัติใบเบิก', 'check-circle', badges.approval],
+      ...(isApprover ? [['return-approvals', 'อนุมัติใบคืน', 'rotate-ccw', badges.returnApproval]] : []),
+      track,
+    ];
+  } else {
+    tabs = [home, ['request-create', 'เบิก', 'plus'], track];
   }
-  // คลัง/แอดมิน: แถบเต็มแล้ว จึงรวมจำนวนงานค้างไว้ที่ปุ่มหน้าแรก
-  if (staff) tabs[0].push(approvals + (badges.issue || 0) + (badges.returns || 0));
   // เปิดลิงก์ตรงเข้าหน้าย่อย (ไม่มีประวัติในแอป) ให้กลับหน้าแรกแทนการออกจากเว็บ
   const goBack = () => {
     setMine(false);

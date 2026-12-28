@@ -693,7 +693,7 @@ export default function DashboardPage({
 
       <div className="dash-stack">
         {/* งานที่ต้องทำ แยก 2 หัวข้อใหญ่: ใบเบิก / ใบคืนของ */}
-        <div className="dash-split two dash-sections">
+        <div className={`dash-split two dash-sections${sections.every((s) => s.buttons.length === 1) ? ' dash-compact' : ''}`}>
           {sections.map((section) => (
             <section className={`dashboard-widget dash-widget dash-sec dash-sec-${section.key}`} key={section.key}>
               <div className="dash-head">

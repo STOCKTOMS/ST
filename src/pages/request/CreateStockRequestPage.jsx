@@ -91,6 +91,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [quantityText, setQuantityText] = useState('');
   const [items, setItems] = useState([]); // { part, description(auto), extra, quantity, note }
+  const [openRows, setOpenRows] = useState({}); // มือถือ: แถวที่กางช่องหมายเหตุ
   const [photos, setPhotos] = useState([]); // [{ path }] รูปที่อัปโหลดแล้ว รอผูกกับใบเบิก
 
   const [initLoading, setInitLoading] = useState(true);
@@ -649,8 +650,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
               )}
             </div>
             {!submitting && <ScanButton label="สแกนรหัสสินค้า" onDetected={pickScanned} />}
-            <details className="cr-browse">
-              <summary>หรือเลือกจากประเภทหลัก</summary>
+            <div className="cr-browse">
             <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
               <label className="form-row" style={label}>
                 <span>ประเภทหลัก</span>
@@ -680,7 +680,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                 </select>
               </label>
             </div>
-            </details>
+            </div>
 
             <div className="cr-add">
               <div className="cr-selected" aria-live="polite">
@@ -734,7 +734,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
             ) : (
               <div>
                 <div className="table-wrap">
-                  <table className="parts-table stack-table">
+                  <table className="parts-table stack-table cr-list">
                     <thead>
                       <tr>
                         <th>ลำดับ</th>
@@ -749,17 +749,17 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                     </thead>
                     <tbody>
                       {items.map((row, index) => (
-                        <tr key={row.part.id}>
+                        <tr key={row.part.id} className={openRows[row.part.id] || row.extra || row.note ? 'cr-open' : undefined}>
                           <td data-label="ลำดับ">{index + 1}</td>
                           <td data-label="รหัสวัสดุ">{row.part.part_code}</td>
                           <td data-label="รายละเอียดวัสดุ" style={{ minWidth: 180 }}>{row.description || '—'}</td>
-                          <td data-label="รายละเอียดเพิ่มเติม">
+                          <td data-label="รายละเอียดเพิ่มเติม" className="cr-opt">
                             <input
                               type="text"
                               value={row.extra}
                               onChange={(e) => updateItem(row.part.id, { extra: e.target.value })}
                               disabled={submitting}
-                              placeholder="ระบุเพิ่มเติม (ถ้ามี)"
+                              placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)"
                               style={{ ...input, minWidth: 180, padding: 8 }}
                               aria-label={`รายละเอียดเพิ่มเติม ${row.part.part_code}`}
                             />
@@ -776,7 +776,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                             />
                           </td>
                           <td data-label="หน่วย">{row.part.unit || '—'}</td>
-                          <td data-label="หมายเหตุ">
+                          <td data-label="หมายเหตุ" className="cr-opt">
                             <input
                               type="text"
                               value={row.note}
@@ -784,9 +784,13 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
                               disabled={submitting}
                               style={{ ...input, minWidth: 130, padding: 8 }}
                               aria-label={`หมายเหตุ ${row.part.part_code}`}
+                              placeholder="หมายเหตุ"
                             />
                           </td>
-                          <td>
+                          <td className="cr-act">
+                            <button type="button" className="cr-more" aria-expanded={Boolean(openRows[row.part.id] || row.extra || row.note)} onClick={() => setOpenRows((c) => ({ ...c, [row.part.id]: !c[row.part.id] }))}>
+                              ＋ หมายเหตุ
+                            </button>
                             <button type="button" className="text-action" onClick={() => removeItem(row.part.id)} disabled={submitting}>
                               ลบ
                             </button>
