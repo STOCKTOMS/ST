@@ -94,3 +94,63 @@
   /* กรอบซ้อนกรอบ ไม่ต้องตีกรอบซ้ำ */
   html #root .app-layout .app-main main .parts-panel :is(.parts-panel, .form-box) { padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 }
+
+/* ช่องค้นหาและตัวกรองเรียงลงมา เต็มความกว้าง ข้อความในช่องไม่ขาด */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .app-main main .request-list-page .request-list-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }
+  html #root .app-layout .app-main main .request-list-page .request-list-input { width: 100%; min-width: 0; }
+}
+
+/* สร้างใบเบิก ขั้นเลือกสินค้า: ช่องใหญ่ กดง่าย เห็นของที่เลือกชัด */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .app-main main .create-request .form-box.cr-s2 > strong { font-size: 18px; color: #123a63; }
+  html #root .app-layout .app-main main .create-request .cr-s2 input[type='search'] { min-height: 56px; font-size: 17px; border: 2px solid #1d5fd1 !important; border-radius: 16px; }
+  html #root .app-layout .app-main main .create-request [role='listbox'] { max-height: 55vh !important; border-radius: 16px !important; }
+  html #root .app-layout .app-main main .create-request [role='option'] { min-height: 72px; padding: 12px 14px !important; line-height: 1.5; border-radius: 0; }
+  html #root .app-layout .app-main main .create-request .cr-browse summary { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 14px; border: 1px solid #cfdcf3; border-radius: 14px; background: #f4f7fd; }
+  html #root .app-layout .app-main main .create-request .cr-add { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; border: 1px solid #cfdcf3; border-radius: 16px; background: #eef4fe; }
+  html #root .app-layout .app-main main .create-request .cr-selected { font-size: 16px; }
+  html #root .app-layout .app-main main .create-request .cr-add input { min-height: 56px; font-size: 24px !important; font-weight: 700; text-align: center; }
+  html #root .app-layout .app-main main .create-request .cr-add .btn-primary { width: 100%; min-height: 54px; font-size: 18px; }
+}
+
+/* ใบเบิก: รายการที่เพิ่มแล้ว เป็นการ์ดอ่านง่าย */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .create-request table.stack-table tbody tr { display: block; margin: 0 0 12px; padding: 14px !important; background: #fff; border: 1px solid #cfdcf3 !important; border-left: 6px solid #1d5fd1 !important; border-radius: 16px; }
+  html #root .app-layout .create-request table.stack-table td { padding: 4px 0 !important; }
+  html #root .app-layout .create-request table.stack-table td[data-label='ลำดับ'] { display: none; }
+  html #root .app-layout .create-request table.stack-table td[data-label='รหัสวัสดุ'] { justify-content: flex-start; font-size: 18px; font-weight: 700; color: #123a63; }
+  html #root .app-layout .create-request table.stack-table td[data-label='รหัสวัสดุ']::before,
+  html #root .app-layout .create-request table.stack-table td[data-label='รายละเอียดวัสดุ']::before { display: none; }
+  html #root .app-layout .create-request table.stack-table td[data-label='รายละเอียดวัสดุ'] { display: block; min-width: 0 !important; text-align: left; }
+  html #root .app-layout .create-request table.stack-table td:is([data-label='รายละเอียดเพิ่มเติม'], [data-label='หมายเหตุ']) { display: block; text-align: left; }
+  html #root .app-layout .create-request table.stack-table td input { width: 100% !important; min-height: 48px; text-align: left; }
+  html #root .app-layout .create-request table.stack-table td[data-label='จำนวนเบิก'] input { width: 130px !important; flex: 0 0 130px; font-size: 22px !important; font-weight: 700; text-align: center; }
+  html #root .app-layout .create-request table.stack-table td .text-action { width: 100%; min-height: 46px; margin-top: 6px; border: 1px solid #f2b8b5; border-radius: 12px; background: #fff5f5; color: #b42318; font-weight: 700; }
+}
+/* จอ 721–768px และแนวนอน: ให้เป็นการ์ดเหมือนจอแคบ */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .create-request table.stack-table,
+  html #root .app-layout .create-request table.stack-table tbody { display: block; width: 100%; min-width: 0; }
+  html #root .app-layout .create-request table.stack-table thead { display: none; }
+  html #root .app-layout .create-request table.stack-table :is(tr, td) { box-sizing: border-box; width: 100%; min-width: 0; }
+  html #root .app-layout .create-request table.stack-table td { display: flex; align-items: center; gap: 12px; text-align: left; }
+  html #root .app-layout .create-request table.stack-table td[data-label]::before { content: attr(data-label); flex: none; min-width: 90px; color: #64748b; }
+  html #root .app-layout .create-request table.stack-table td:is([data-label='รายละเอียดวัสดุ'], [data-label='รายละเอียดเพิ่มเติม'], [data-label='หมายเหตุ']) { display: block; }
+  html #root .app-layout .create-request table.stack-table td:not([data-label]) { display: block; }
+  html #root .app-layout .create-request table.stack-table td[data-label='ลำดับ'] { display: none; }
+}
+
+/* ใบเบิก: แถบขั้นตอนและปุ่มด้านล่าง */
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+  html #root .app-layout .create-request .cr-stepper { gap: 8px; margin: 0 0 6px; }
+  html #root .app-layout .create-request .cr-stepper li { padding: 10px 4px; border: 1px solid #e1e7ef; border-radius: 14px; background: #fff; }
+  html #root .app-layout .create-request .cr-stepper li[aria-current] { background: #1d5fd1; border-color: #1d5fd1; color: #fff; }
+  html #root .app-layout .create-request .cr-stepper li[aria-current] b { background: #fff; color: #1d5fd1; }
+  html #root .app-layout .create-request .cr-stepper li.done { background: #e9f7ee; border-color: #bfe5cc; color: #15803d; }
+  html #root .app-layout .create-request .cr-stepper li.done b { background: #15803d; color: #fff; }
+  html #root .app-layout .create-request .cr-actions .cr-status { font-size: 14px; color: #556274; }
+  html #root .app-layout .create-request .cr-actions .cr-status.cr-warn { color: #b91c1c; }
+  html #root .app-layout .create-request .cr-actions button { min-height: 56px; border-radius: 16px; font-size: 17px; }
+  html #root .app-layout .create-request .cr-actions .btn-primary:disabled { background: #e4e9f1 !important; border-color: #e4e9f1 !important; color: #7a8699 !important; opacity: 1; }
+}
