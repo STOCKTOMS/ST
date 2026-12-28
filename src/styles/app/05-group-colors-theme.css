@@ -19,7 +19,7 @@
   --status-ok-dark: #1b6b3c;
 }
 
-[data-group='home']      { --grp: #3f72a8; --grp-dark: #2f5d8f; --grp-soft: #edf3f9; --grp-line: #dbe6f1; --grp-on: #fff; }
+[data-group='home']      { --grp: var(--primary); --grp-dark: var(--primary-dark); --grp-soft: var(--primary-soft); --grp-line: var(--primary-line); --grp-on: #fff; }
 [data-group='request'] { --grp: #1d4ed8; --grp-dark: #1e40af; --grp-soft: #e8efff; --grp-line: #c7d6fb; --grp-on: #fff; }
 [data-group='warehouse'] { --grp: #0f766e; --grp-dark: #0b5f58; --grp-soft: #e3f6f4; --grp-line: #b5e6e1; --grp-on: #fff; }
 [data-group='lowstock'] { --grp: #c2410c; --grp-dark: #9a3412; --grp-soft: #fff0e6; --grp-line: #fdc9a6; --grp-on: #fff; }
@@ -29,7 +29,7 @@
 [data-group='notify'] { --grp: #15803d; --grp-dark: #166534; --grp-soft: #e3f6ea; --grp-line: #b9e3c9; --grp-on: #fff; }
 
 .app-main {
-  --page-accent: var(--grp, var(--primary, #3f72a8));
+  --page-accent: var(--grp, var(--primary, var(--primary)));
 }
 
 /* เส้นสีประจำกลุ่มใต้แถบบนสุดของทุกหน้า */
@@ -77,9 +77,9 @@
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
-  border: 1px solid var(--grp-line, #dbe6f1);
-  background: var(--grp-soft, #edf3f9);
-  color: var(--grp-dark, #2f5d8f);
+  border: 1px solid var(--grp-line, var(--primary-line));
+  background: var(--grp-soft, var(--primary-soft));
+  color: var(--grp-dark, var(--primary-dark));
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -256,7 +256,7 @@
   border-color: var(--grp);
 }
 .sidebar .sidebar-item[data-group='home'].active:not(.sidebar-subitem) .sidebar-icon {
-  background: #3f72a8;
+  background: var(--primary);
 }
 /* แถบบอกเมนูที่เปิดอยู่ ชิดขอบซ้าย */
 .sidebar .sidebar-item.active:not(.sidebar-subitem) { position: relative; }
@@ -308,7 +308,7 @@
 .btn-reject:hover:not(:disabled) { background: #991b1b; }
 .btn-cancel { background: #e5e7eb; border-color: #cbd5e1; color: #374151; }
 .btn-cancel:hover:not(:disabled) { background: #d1d5db; }
-.btn-action:focus-visible { outline: 2px solid #2f5d8f; outline-offset: 2px; }
+.btn-action:focus-visible { outline: 2px solid var(--primary-dark); outline-offset: 2px; }
 
 
 /* =====================================================
@@ -331,7 +331,7 @@
 .app-main :is(.description, .parts-heading p, .request-list-subtitle) {
   font-size: 13px;
   line-height: 1.7;
-  color: #667487;
+  color: var(--muted);
 }
 
 /* กรอบสีขาวแบบเดียวกัน */
@@ -339,7 +339,7 @@
   margin-top: 0;
   padding: 22px 24px;
   background: #fff;
-  border: 1px solid var(--grp-line, #e3e8ee);
+  border: 1px solid var(--grp-line, var(--border));
   border-radius: 14px;
   box-shadow: 0 1px 3px rgba(31, 45, 61, 0.06);
 }
@@ -351,7 +351,7 @@
   box-shadow: none;
 }
 .app-main .table-wrap {
-  border: 1px solid var(--grp-line, #e3e8ee);
+  border: 1px solid var(--grp-line, var(--border));
   border-radius: 12px;
   background: #fff;
 }
@@ -367,35 +367,35 @@
 .app-main .parts-heading {
   margin-bottom: 18px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--grp-line, #e3e8ee);
+  border-bottom: 1px solid var(--grp-line, var(--border));
 }
 .app-main :is(.parts-heading h3, .request-list-title, .history-section-heading h3) {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0;
-  color: var(--grp-dark, #2f5d8f);
+  color: var(--grp-dark, var(--primary-dark));
 }
 .app-main .history-detail-title {
   font-size: 20px;
   font-weight: 700;
-  color: var(--grp-dark, #2f5d8f);
+  color: var(--grp-dark, var(--primary-dark));
 }
-.app-main .history-detail-header { border-bottom-color: var(--grp-line, #e3e8ee); }
+.app-main .history-detail-header { border-bottom-color: var(--grp-line, var(--border)); }
 
 /* ปุ่มรอง: สีอ่อนของกลุ่ม */
 .app-main :is(.refresh-button, .request-list-refresh) {
   min-height: 40px;
   padding: 9px 14px;
-  border: 1px solid var(--grp-line, #dbe6f1);
+  border: 1px solid var(--grp-line, var(--primary-line));
   border-radius: 10px;
-  background: var(--grp-soft, #edf3f9);
-  color: var(--grp-dark, #2f5d8f);
+  background: var(--grp-soft, var(--primary-soft));
+  color: var(--grp-dark, var(--primary-dark));
   font-size: 13px;
   font-weight: 600;
 }
 .app-main :is(.refresh-button, .request-list-refresh):hover:not(:disabled) {
-  background: var(--grp-line, #dbe6f1);
+  background: var(--grp-line, var(--primary-line));
 }
 
 /* ช่องกรอก/ค้นหา */
@@ -403,23 +403,23 @@
   border: 1px solid #d5dde6;
   border-radius: 10px;
   font-size: 14px;
-  color: #2c3a4b;
+  color: var(--text);
   background: #fff;
 }
 .app-main :is(.search-input, .request-list-input, .form-row input, .form-row select, .form-row textarea):focus {
   outline: none;
-  border-color: var(--grp, #3f72a8);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grp, #3f72a8) 22%, transparent);
+  border-color: var(--grp, var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grp, var(--primary)) 22%, transparent);
 }
 
 /* ตาราง */
 .app-main .parts-table th {
-  background: var(--grp-soft, #f6f8fa);
+  background: var(--grp-soft, var(--bg));
   color: var(--grp-dark, #566579);
   font-weight: 700;
 }
 .app-main .parts-table tbody tr:hover {
-  background: color-mix(in srgb, var(--grp-soft, #f6f8fa) 55%, #fff);
+  background: color-mix(in srgb, var(--grp-soft, var(--bg)) 55%, #fff);
 }
 
 /* แถบค้นหา/กรองและการ์ดรายการ (ใบเบิก อนุมัติ จ่ายของ รับคืน) */
@@ -429,25 +429,25 @@
   border-radius: 12px;
 }
 .app-main .request-list-card {
-  border: 1px solid #e3e8ee;
-  border-left: 4px solid var(--grp, #3f72a8);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--grp, var(--primary));
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(31, 45, 61, 0.06);
 }
 .app-main .request-list-card:hover,
 .app-main .request-list-card:focus-visible {
   border-color: var(--grp-line, #93c5fd);
-  border-left-color: var(--grp, #3f72a8);
+  border-left-color: var(--grp, var(--primary));
   box-shadow: 0 4px 14px rgba(31, 45, 61, 0.1);
 }
 .app-main :is(.request-list-number-button, .history-back-button, .text-action, .ls-link) {
-  color: var(--grp-dark, #2f5d8f);
+  color: var(--grp-dark, var(--primary-dark));
 }
 
 /* สถานะว่าง */
 .app-main :is(.empty-state, .request-list-empty) {
-  background: var(--grp-soft, #f6f8fa);
-  border: 1px dashed var(--grp-line, #dbe6f1);
+  background: var(--grp-soft, var(--bg));
+  border: 1px dashed var(--grp-line, var(--primary-line));
   border-radius: 12px;
   color: #566579;
 }

@@ -17,18 +17,24 @@
   --font-sans: 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* โทนสีนุ่มตา: เทาอมน้ำเงินอ่อน + ฟ้าหม่น */
-  --primary: #3f72a8;
-  --primary-dark: #2f5d8f;
-  --primary-soft: #edf3f9;
-  --primary-line: #dbe6f1;
-  --text: #2c3a4b;
-  --text-strong: #26384d;
-  --muted: #667487;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-soft: #eff5ff;
+  --primary-line: #dbe7fd;
+  --text: #1e293b;
+  --text-strong: #172b4d;
+  --muted: #64748b;
   --muted-2: #7d8a9b;
-  --bg: #f6f8fa;
+  --bg: #f5f7fb;
   --surface: #ffffff;
-  --border: #e3e8ee;
-  --border-soft: #ebeff4;
+  --border: #e5eaf2;
+  --border-soft: #eef2f7;
+  --navy: #172b4d;
+  --secondary: #60a5fa;
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --danger: #dc2626;
+  --info: #0ea5e9;
   --radius: 12px;
   --shadow-sm: 0 1px 2px rgba(31, 45, 61, 0.05), 0 1px 3px rgba(31, 45, 61, 0.04);
 
@@ -120,4 +126,12 @@ p {
 code,
 pre {
   font-family: ui-monospace, Consolas, monospace;
+}
+
+/* สถานะโต้ตอบกลางของทั้งระบบ */
+:where(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
+:where(button:not(:disabled):active) { transform: translateY(1px); }
+:where(button:disabled) { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

@@ -78,14 +78,14 @@
   line-height: 1.35;
 }
 .history-summary-value small {
-  color: #667487;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 500;
 }
 .history-summary-value-issued { color: #0f766e; }
 .history-summary-date {
   margin-top: 5px;
-  color: #667487;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -106,7 +106,7 @@
   font-weight: 800;
 }
 .history-section-heading > span {
-  color: #667487;
+  color: var(--muted);
   font-size: 11px;
 }
 .history-items-list { display: grid; gap: 0; }
@@ -150,7 +150,7 @@
   overflow-wrap: anywhere;
 }
 .history-item-unit {
-  color: #667487;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
@@ -176,7 +176,7 @@
 }
 .history-quantity-reserved { background: #f5f3ff; color: #6d28d9; }
 .history-item-note {
-  color: #667487;
+  color: var(--muted);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -248,7 +248,7 @@
   overflow-wrap: anywhere;
 }
 .history-field-label {
-  color: #667487;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
   margin-bottom: 4px;
@@ -274,7 +274,7 @@
 .history-empty {
   padding: 22px 14px;
   text-align: center;
-  color: #667487;
+  color: var(--muted);
   border: 1px dashed #cbd5e1;
   border-radius: 12px;
 }
@@ -322,7 +322,7 @@
 }
 .request-list-page .request-person-sub {
   display: block;
-  color: #667487;
+  color: var(--muted);
   margin-top: 3px;
   font-size: 11px;
   font-weight: 400;
@@ -343,7 +343,7 @@
 }
 .request-list-subtitle {
   margin: 6px 0 0;
-  color: #667487;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -412,7 +412,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  color: #667487;
+  color: var(--muted);
   font-size: 13px;
 }
 .request-list-count strong {
@@ -559,14 +559,14 @@
   font-weight: 700;
 }
 .request-list-date {
-  color: #667487;
+  color: var(--muted);
 }
 .request-list-empty {
   padding: 32px 16px;
   border: 1px dashed #cbd5e1;
   border-radius: 14px;
   background: #f8fafc;
-  color: #667487;
+  color: var(--muted);
   text-align: center;
   line-height: 1.7;
 }

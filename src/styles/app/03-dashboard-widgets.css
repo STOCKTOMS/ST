@@ -97,12 +97,12 @@ option {
       จึงบังคับให้ใช้ธีมสว่างและกำหนดสีตัวอักษรให้ชัดเจน */
 :root {
   color-scheme: light;
-  color: #2c3a4b;
+  color: var(--text);
 }
 
 body,
 #root {
-  color: #2c3a4b;
+  color: var(--text);
 }
 
 #root h1,
@@ -111,7 +111,7 @@ body,
 #root h4,
 #root h5,
 #root h6 {
-  color: #2c3a4b;
+  color: var(--text);
 }
 
 #root p,
@@ -125,9 +125,9 @@ body,
 #root input,
 #root select,
 #root textarea {
-  color: #2c3a4b;
+  color: var(--text);
   background-color: #fff;
-  -webkit-text-fill-color: #2c3a4b;
+  -webkit-text-fill-color: var(--text);
 }
 
 #root input::placeholder,
@@ -139,8 +139,8 @@ body,
 #root input:disabled,
 #root select:disabled,
 #root textarea:disabled {
-  color: #667487;
-  -webkit-text-fill-color: #667487;
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
   background-color: #f1f4f9;
 }
 
@@ -162,7 +162,7 @@ body,
 
 #root .sidebar .sidebar-item.active,
 #root .sidebar .sidebar-item.active:hover {
-  color: #17243a;
+  color: var(--navy);
   background: #e5e8ec;
 }
 
@@ -310,7 +310,7 @@ body,
 }
 
 .summary-card-link:focus-visible {
-  outline: 2px solid #3f72a8;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -326,14 +326,14 @@ body,
 
 .recent-request-single .rr-no {
   flex: 0 0 auto;
-  color: #26384d;
+  color: var(--text-strong);
   font-size: 13px;
   white-space: nowrap;
 }
 
 .recent-request-single .rr-date {
   flex: 0 0 auto;
-  color: #667487;
+  color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -390,12 +390,12 @@ body,
 .stock-donut-center strong {
   font-size: 26px;
   line-height: 1.2;
-  color: #2c3a4b;
+  color: var(--text);
 }
 
 .stock-donut-center small {
   font-size: 11px;
-  color: #667487;
+  color: var(--muted);
 }
 
 .stock-donut-legend {
@@ -412,7 +412,7 @@ body,
   align-items: center;
   gap: 9px;
   font-size: 13px;
-  color: #2c3a4b;
+  color: var(--text);
 }
 
 .stock-donut-legend i {
@@ -521,27 +521,27 @@ td:has(> .admin-status-inactive) {
 }
 
 .page-tab {
-  border: 1px solid #e3e8ee;
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;
-  color: #2c3a4b;
+  color: var(--text);
   padding: 10px 18px;
   font-size: 13px;
   font-weight: 600;
 }
 
 .page-tab:hover {
-  background: #edf3f9;
+  background: var(--primary-soft);
 }
 
 .page-tab.active {
-  background: #2f5d8f;
-  border-color: #2f5d8f;
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
   color: #fff;
 }
 
 .page-tab:focus-visible {
-  outline: 2px solid #3f72a8;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
