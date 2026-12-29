@@ -20,7 +20,7 @@ vi.mock('../../lib/stock/parts.js', async (importActual) => ({ ...(await importA
 vi.mock('../../lib/core/toast.js', () => ({ notify: h.notify }));
 vi.mock('../../lib/export/excel.js', () => ({ exportRowsToXlsx: (...a) => h.exportRows(...a) }));
 vi.mock('../../components/stock/BarcodeScanner.jsx', () => ({
-  ScanButton: (props) => { h.scan = props.onDetected; return null; },
+  ScanButton: (props) => { h.scan = props.onDetected; return props.children ?? null; },
 }));
 
 import CycleCountPage from './CycleCountPage.jsx';
@@ -359,5 +359,47 @@ describe('CycleCountPage: ยืนยันผลนับ', () => {
     release();
     await screen.findByRole('status');
     await flush();
+  });
+});
+
+describe('CycleCountPage: มือถือ', () => {
+  beforeEach(() => {
+    window.matchMedia = (query) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} });
+  });
+  afterEach(() => { delete window.matchMedia; });
+
+  it('สแกนแล้วกรอกจำนวนในจอสแกนได้ และรายการแสดงเฉพาะที่สแกน', async () => {
+    await ready();
+    act(() => h.scan('abcde-002'));
+    fireEvent.change(screen.getByLabelText('จำนวนที่นับได้ ABCDE-002'), { target: { value: '7' } });
+    expect(draft('W1').counts.P2.qty).toBe('7');
+    expect(countInput('P2').value).toBe('7');
+    expect(countInput('P1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'ทั้งหมด' }));
+    expect(countInput('P1')).toBeTruthy();
+  });
+
+  it('สแกนรหัสที่ไม่มี → ไม่เหลือช่องกรอกของรายการก่อนหน้า', async () => {
+    await ready();
+    act(() => h.scan('ABCDE-002'));
+    act(() => h.scan('NOPE'));
+    expect(screen.queryByLabelText('จำนวนที่นับได้ ABCDE-002')).toBeNull();
+    expect(screen.getByText('ไม่พบสินค้ารหัส NOPE')).toBeTruthy();
+  });
+
+  it('เปิดหน้าใหม่แล้วกลับมาที่คลังและวันที่เดิม', async () => {
+    h.tables.warehouses = ok([{ id: 'W1', name: 'คลัง 1' }, { id: 'W2', name: 'คลัง 2' }]);
+    view = render(<CycleCountPage />);
+    await screen.findByText('เลือกคลังก่อนเริ่มนับ');
+    fireEvent.change(selects()[0], { target: { value: 'W1' } });
+    await screen.findByText(/ในระบบ 10 ตัว/);
+    fireEvent.change(dateInput(), { target: { value: '2026-12-17' } });
+    type('P1', '3');
+    cleanup();
+    view = render(<CycleCountPage />);
+    await screen.findByText(/ในระบบ 10 ตัว/);
+    expect(selects()[0].value).toBe('W1');
+    expect(dateInput().value).toBe('2026-12-17');
+    expect(countInput('P1').value).toBe('3');
   });
 });

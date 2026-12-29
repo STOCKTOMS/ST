@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
  * สแกนบาร์โค้ด/QR ด้วยกล้องมือถือ
  * - ใช้ BarcodeDetector ของเบราว์เซอร์ (Android Chrome) ถ้ามี
  * - ถ้าไม่มี (เช่น iOS Safari) จะ fallback ไปใช้ @zxing/browser (โหลดเมื่อเปิดสแกนเท่านั้น)
- * props: open, onClose, onDetected(code), continuous=false (สแกนต่อเนื่อง เช่น ตอนนับสต็อก), note (ผลของการสแกนล่าสุด)
+ * props: open, onClose, onDetected(code), continuous=false (สแกนต่อเนื่อง เช่น ตอนนับสต็อก), note (ผลของการสแกนล่าสุด), children (ส่วนกรอกข้อมูลในจอสแกน)
  */
 const FORMATS = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'data_matrix'];
 
@@ -21,7 +21,7 @@ function feedback() {
   } catch { /* ignore */ }
 }
 
-export default function BarcodeScanner({ open, onClose, onDetected, continuous = false, note = '' }) {
+export default function BarcodeScanner({ open, onClose, onDetected, continuous = false, note = '', children }) {
   const videoRef = useRef(null);
   const [error, setError] = useState('');
   const [manual, setManual] = useState('');
@@ -191,6 +191,7 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
         {error && <div className="scan-error" role="alert">{error}</div>}
         {continuous && last && <div className="scan-last">สแกนล่าสุด: {last}</div>}
         {note && <div className="scan-note" role="status">{note}</div>}
+        {children}
         <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (manual.trim()) { onDetectedRef.current?.(manual.trim()); setManual(''); if (!continuous) onClose?.(); } }}>
           <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="หรือพิมพ์รหัสสินค้า" inputMode="text" autoCapitalize="characters" />
           <button type="submit">ตกลง</button>
@@ -202,14 +203,14 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
 }
 
 /** ปุ่มเปิดสแกน วางข้างช่องค้นหาได้เลย */
-export function ScanButton({ onDetected, onOpen, continuous = false, label = 'สแกน', style, note }) {
+export function ScanButton({ onDetected, onOpen, continuous = false, label = 'สแกน', style, note, children }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="refresh-button" style={{ minHeight: 44, ...style }} onClick={() => { onOpen?.(); setOpen(true); }}>
         📷 {label}
       </button>
-      <BarcodeScanner open={open} continuous={continuous} note={note} onClose={() => setOpen(false)} onDetected={onDetected} />
+      <BarcodeScanner open={open} continuous={continuous} note={note} onClose={() => setOpen(false)} onDetected={onDetected}>{children}</BarcodeScanner>
     </>
   );
 }
