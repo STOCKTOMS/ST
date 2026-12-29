@@ -203,3 +203,11 @@ describe('useUserAccess', () => {
     expect(result.current.userFullName).toBe('คนใหม่');
   });
 });
+
+describe('accessReady', () => {
+  it('เป็น false จนกว่าบทบาทจะโหลดเสร็จ (กันข้อความ "ไม่มีสิทธิ์" เด้งก่อนเวลา)', async () => {
+    const { result } = renderHook(() => useUserAccess({ id: 'u1' }));
+    expect(result.current.accessReady).toBe(false);
+    await waitFor(() => expect(result.current.accessReady).toBe(true));
+  });
+});

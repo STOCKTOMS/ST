@@ -19,6 +19,8 @@ export default function useUserAccess(user) {
   // ผูกกับ id ไม่ใช่ตัว object: Supabase ส่ง user object ใหม่ทุกครั้งที่ token ต่ออายุหรือกลับมาที่แท็บ
   // ถ้าผูกกับ object จะยิงคิวรีบทบาท/โปรไฟล์/แผนกซ้ำและกะพริบสถานะโหลดโดยไม่จำเป็น
   const userId = user?.id;
+  // id ของผู้ใช้ที่โหลดบทบาทเสร็จแล้ว (สำเร็จหรือไม่ก็ตาม) ก่อนหน้านั้นห้ามสรุปว่า "ไม่มีสิทธิ์"
+  const [accessUserId, setAccessUserId] = useState('');
 
   useEffect(() => {
     if (!userId) {
@@ -59,6 +61,7 @@ export default function useUserAccess(user) {
         setIsApprover(
           roleValues.includes('approver') || roleValues.includes('department_approver')
         );
+        setAccessUserId(userId);
 
         // ชื่อ-นามสกุลและบทบาทสำหรับแสดงในเมนูซ้ายล่าง (ถ้าโหลดไม่ได้ จะไม่ขัดขวางส่วนอื่น)
         const topRole = ROLE_DISPLAY_ORDER.find((role) => roleValues.includes(role));
@@ -101,6 +104,7 @@ export default function useUserAccess(user) {
       } catch (err) {
         console.error('Load departments error:', err);
         if (active) {
+          setAccessUserId(userId);
           setDepartmentError(
             `โหลดแผนกไม่สำเร็จ: ${err?.message || 'กรุณาตรวจสอบสิทธิ์ RLS ใน Supabase'}`
           );
@@ -124,6 +128,7 @@ export default function useUserAccess(user) {
     departmentError,
     clearDepartmentError: () => setDepartmentError(''),
     reloadDepartments: () => setDepartmentReloadKey((current) => current + 1),
+    accessReady: Boolean(userId) && accessUserId === userId,
     isAdmin,
     isStoreHead,
     isApprover,

@@ -45,6 +45,8 @@ export default function AppPages({
   dashboardReturnStatusCounts,
   dashboardStatusCounts,
   departmentError,
+  accessReady = true,
+  specialReady = true,
   departmentLoading,
   departments,
   focusId,
@@ -373,7 +375,13 @@ export default function AppPages({
       </>
     )}
 
-    {!isAdmin && !isApprover && !(hasSpecialApproval && activePage === 'approvals') && (activePage === 'approvals' || activePage === 'return-approvals') && (
+    {/* ยังโหลดสิทธิ์ไม่เสร็จ: บอกว่ากำลังตรวจ ไม่ใช่ปฏิเสธ */}
+    {(!accessReady || (!specialReady && activePage === 'approvals')) && !isAdmin && !isApprover && !hasSpecialApproval &&
+      ['approvals', 'return-approvals', 'store-issue', 'store-return', 'departments', 'invite', 'admin-users', 'chain-of-command'].includes(activePage) && !isStoreHead && (
+        <p className="empty-state">กำลังตรวจสอบสิทธิ์...</p>
+      )}
+
+    {accessReady && (specialReady || activePage !== 'approvals') && !isAdmin && !isApprover && !(hasSpecialApproval && activePage === 'approvals') && (activePage === 'approvals' || activePage === 'return-approvals') && (
       <section className="parts-panel">
         <p className="error-message">
           หน้านี้อนุญาตเฉพาะผู้อนุมัติใบเบิกและผู้ดูแลระบบ
@@ -382,7 +390,7 @@ export default function AppPages({
     )}
 
     {/* จำกัดหน้าผู้ดูแลระบบ */}
-    {!isAdmin &&
+    {accessReady && !isAdmin &&
       [
         'departments',
         'invite',

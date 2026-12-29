@@ -8,6 +8,7 @@ import './styles/typography.css';
 import './styles/usability.css';
 import './styles/mobile-refresh.css';
 import './styles/mobile-colors.css';
+import './styles/design-refresh.css';
 import AppSidebar from './components/layout/AppSidebar.jsx';
 import AppTopbar from './components/layout/AppTopbar.jsx';
 import AppPages from './components/layout/AppPages.jsx';
@@ -88,6 +89,7 @@ function MainApp() {
     departmentError,
     clearDepartmentError,
     reloadDepartments,
+    accessReady,
     isAdmin,
     isStoreHead,
     isApprover,
@@ -146,7 +148,8 @@ function MainApp() {
   });
 
   // ผู้ที่ถูกกำหนดเป็นผู้อนุมัติกรณีพิเศษ ต้องเห็นเมนู "อนุมัติใบเบิก" แม้ไม่มีบทบาทผู้อนุมัติ
-  const hasSpecialApproval = useSpecialApproval(user, reloadKey, liveRefreshKey);
+  const [specialCheckedUser, setSpecialCheckedUser] = useState('');
+  const hasSpecialApproval = useSpecialApproval(user, reloadKey, liveRefreshKey, setSpecialCheckedUser);
 
   // --------------------------------------------------
   // 7. ฟังก์ชันทั่วไป
@@ -423,6 +426,8 @@ function MainApp() {
 
         <main className="dashboard" id="main-content" tabIndex={-1}>
           <AppPages
+            accessReady={accessReady}
+            specialReady={Boolean(user?.id) && specialCheckedUser === user.id}
             activePage={activePage}
             createTab={createTab}
             dashboardError={dashboardError}
