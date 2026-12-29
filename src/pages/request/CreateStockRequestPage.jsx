@@ -301,6 +301,20 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     setSearchOpen(true);
   };
 
+  // สแกนหลายรายการ (มือถือ): เจอรหัสแล้วใส่ใบเบิกจำนวน 1 ทันที กล้องไม่ปิด
+  // รายการที่มีอยู่แล้วจะไม่บวกเพิ่ม เพราะกล้องที่ค้างอยู่บนป้ายเดิมจะอ่านซ้ำทุก 2 วินาที
+  const [batchNote, setBatchNote] = useState('');
+  const addScanned = (code) => {
+    const key = String(code).trim().toLowerCase();
+    const part = parts.find((row) => String(row.part_code).trim().toLowerCase() === key);
+    if (!part) return setBatchNote(`ไม่พบสินค้ารหัส ${code}`);
+    if (items.some((row) => row.part.id === part.id)) {
+      return setBatchNote(`${part.part_code} อยู่ในใบเบิกแล้ว — แก้จำนวนได้ในรายการ`);
+    }
+    setItems((current) => [...current, { part, description: part.part_name || '', extra: '', quantity: '1', note: '' }]);
+    setBatchNote(`เพิ่ม ${part.part_code} ${part.part_name} จำนวน 1 · ${stockSummary(part).text} (รวม ${items.length + 1} รายการ)`);
+  };
+
   const selectedPart = useMemo(
     () => parts.find((part) => part.id === partId) || null,
     [parts, partId]
@@ -690,6 +704,9 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
               )}
             </div>
             {!submitting && <ScanButton label="สแกนรหัสสินค้า" onDetected={pickScanned} />}
+            {!submitting && mobile && (
+              <ScanButton label="สแกนหลายรายการ" continuous note={batchNote} onOpen={() => setBatchNote('')} onDetected={addScanned} />
+            )}
             <div className="cr-browse">
             <div className="form-rows" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
               <label className="form-row" style={label}>

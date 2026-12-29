@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * สแกนบาร์โค้ด/QR ด้วยกล้องมือถือ
  * - ใช้ BarcodeDetector ของเบราว์เซอร์ (Android Chrome) ถ้ามี
  * - ถ้าไม่มี (เช่น iOS Safari) จะ fallback ไปใช้ @zxing/browser (โหลดเมื่อเปิดสแกนเท่านั้น)
- * props: open, onClose, onDetected(code), continuous=false (สแกนต่อเนื่อง เช่น ตอนนับสต็อก)
+ * props: open, onClose, onDetected(code), continuous=false (สแกนต่อเนื่อง เช่น ตอนนับสต็อก), note (ผลของการสแกนล่าสุด)
  */
 const FORMATS = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'data_matrix'];
 
@@ -20,7 +21,7 @@ function feedback() {
   } catch { /* ignore */ }
 }
 
-export default function BarcodeScanner({ open, onClose, onDetected, continuous = false }) {
+export default function BarcodeScanner({ open, onClose, onDetected, continuous = false, note = '' }) {
   const videoRef = useRef(null);
   const [error, setError] = useState('');
   const [manual, setManual] = useState('');
@@ -147,7 +148,8 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
 
   if (!open) return null;
 
-  return (
+  // วางที่ body: จอสแกนมีฟอร์มของตัวเอง ถ้าซ้อนอยู่ในฟอร์มของหน้า การกด "ตกลง" จะทำให้ฟอร์มหน้าถูกส่ง/หน้าโหลดใหม่
+  return createPortal(
     <div className="scan-overlay" role="dialog" aria-modal="true" aria-label="สแกนบาร์โค้ด">
       <style>{`
         .scan-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(8,15,28,.92); display: grid; grid-template-rows: auto 1fr auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -164,6 +166,7 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
         .scan-bottom form button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #1d4ed8; color: #fff; font: inherit; font-weight: 700; }
         .scan-error { color: #fecaca; font-size: 14px; }
         .scan-last { font-size: 13px; color: #bbf7d0; }
+        .scan-note { font-size: 16px; font-weight: 700; }
       `}</style>
       <div className="scan-top">
         <span>สแกนบาร์โค้ด / QR</span>
@@ -179,24 +182,26 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
       <div className="scan-bottom">
         {error && <div className="scan-error" role="alert">{error}</div>}
         {continuous && last && <div className="scan-last">สแกนล่าสุด: {last}</div>}
-        <form onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onDetectedRef.current?.(manual.trim()); setManual(''); if (!continuous) onClose?.(); } }}>
+        {note && <div className="scan-note" role="status">{note}</div>}
+        <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (manual.trim()) { onDetectedRef.current?.(manual.trim()); setManual(''); if (!continuous) onClose?.(); } }}>
           <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="หรือพิมพ์รหัสสินค้า" inputMode="text" autoCapitalize="characters" />
           <button type="submit">ตกลง</button>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 /** ปุ่มเปิดสแกน วางข้างช่องค้นหาได้เลย */
-export function ScanButton({ onDetected, continuous = false, label = 'สแกน', style }) {
+export function ScanButton({ onDetected, onOpen, continuous = false, label = 'สแกน', style, note }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="refresh-button" style={{ minHeight: 44, ...style }} onClick={() => setOpen(true)}>
+      <button type="button" className="refresh-button" style={{ minHeight: 44, ...style }} onClick={() => { onOpen?.(); setOpen(true); }}>
         📷 {label}
       </button>
-      <BarcodeScanner open={open} continuous={continuous} onClose={() => setOpen(false)} onDetected={onDetected} />
+      <BarcodeScanner open={open} continuous={continuous} note={note} onClose={() => setOpen(false)} onDetected={onDetected} />
     </>
   );
 }

@@ -755,3 +755,47 @@ describe('มือถือ: เก็บแบบฟอร์มไว้ใ�
     expect(window.localStorage.getItem(KEY)).toBeNull();
   });
 });
+
+describe('มือถือ: สแกนหลายรายการ', () => {
+  afterEach(() => {
+    delete window.matchMedia;
+    window.localStorage.clear();
+  });
+  const scan = (code) => {
+    fireEvent.change(screen.getByPlaceholderText('หรือพิมพ์รหัสสินค้า'), { target: { value: code } });
+    fireEvent.click(screen.getByRole('button', { name: 'ตกลง' }));
+  };
+
+  it('ใส่รายการละ 1 โดยกล้องไม่ปิด ; รหัสซ้ำไม่บวกจำนวน ; รหัสไม่พบแจ้งให้ทราบ', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /สแกนหลายรายการ/ }));
+    const dialog = screen.getByRole('dialog', { name: 'สแกนบาร์โค้ด' });
+    scan('wir-001');
+    scan('BRG-001');
+    scan('WIR-001');
+    expect(within(dialog).getByRole('status').textContent).toContain('อยู่ในใบเบิกแล้ว');
+    scan('ZZZ');
+    expect(within(dialog).getByRole('status').textContent).toBe('ไม่พบสินค้ารหัส ZZZ');
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('toms_req_autosave:u1')).items)
+      .toMatchObject([{ partId: 'p2', quantity: '1' }, { partId: 'p1', quantity: '1' }]));
+  });
+
+  it('จอคอมไม่มีปุ่มนี้', async () => {
+    await renderPage();
+    expect(screen.queryByRole('button', { name: /สแกนหลายรายการ/ })).toBeNull();
+  });
+});
+
+it('พิมพ์รหัสในจอสแกนแล้วกดตกลง ไม่ส่งฟอร์มใบเบิก', async () => {
+  await renderPage();
+  fillJob();
+  addPart('WIR-001', '5');
+  fireEvent.click(screen.getByRole('button', { name: /สแกนรหัสสินค้า/ }));
+  const dialog = screen.getByRole('dialog', { name: 'สแกนบาร์โค้ด' });
+  expect(dialog.closest('form')).toBeNull();
+  fireEvent.change(screen.getByPlaceholderText('หรือพิมพ์รหัสสินค้า'), { target: { value: 'BRG-001' } });
+  fireEvent.click(screen.getByRole('button', { name: 'ตกลง' }));
+  expect(confirmSpy).not.toHaveBeenCalled();
+  expect(h.rpc).not.toHaveBeenCalled();
+});
