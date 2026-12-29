@@ -248,7 +248,7 @@ export default function CycleCountPage({ openPage }) {
         .cc-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 12px; }
         .cc-item { display: grid; grid-template-columns: 1fr 110px; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #dbe6f3; border-radius: 14px; background: #fff; margin-bottom: 8px; }
         .cc-item input { min-height: 46px; font-size: 18px; text-align: right; padding: 0 10px; border: 1.5px solid #c9d7e8; border-radius: 12px; }
-        .cc-item small { color: #667487; } .cc-diff-pos { color: #047857; font-weight: 700; } .cc-diff-neg { color: #b91c1c; font-weight: 700; }
+        .cc-item small { color: #667487; } .cc-item small .cc-diff-pos, .cc-item small .cc-diff-neg { white-space: nowrap; } .cc-diff-pos { color: #047857; font-weight: 700; } .cc-diff-neg { color: #b91c1c; font-weight: 700; }
         .cc-view { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
         .cc-view button { min-height: 44px; border: 1.5px solid #c9d7e8; border-radius: 12px; background: #fff; color: #14508c; font: inherit; font-weight: 700; }
         .cc-view button[aria-pressed='true'] { background: #14508c; border-color: #14508c; color: #fff; }

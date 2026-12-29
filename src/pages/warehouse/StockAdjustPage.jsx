@@ -313,7 +313,7 @@ export default function StockAdjustPage({ openPage }) {
       {error && <p className="error-message" role="alert">{error}</p>}
       {done && (
         <div className="sa-ok" role="status">
-          บันทึก{done.mode === 'receive' ? 'รับเข้า' : 'ปรับยอด'}สำเร็จ: {done.part.part_code} ({done.delta > 0 ? '+' : ''}{fmt(done.delta)}) คงเหลือใหม่ {fmt(done.balance)} {done.part.unit || ''}{' '}
+          บันทึก{done.mode === 'receive' ? 'รับเข้า' : 'ปรับยอด'}สำเร็จ: <span style={{ whiteSpace: 'nowrap' }}>{done.part.part_code}</span> ({done.delta > 0 ? '+' : ''}{fmt(done.delta)}) คงเหลือใหม่ <span style={{ whiteSpace: 'nowrap' }}>{fmt(done.balance)} {done.part.unit || ''}</span>{' '}
           <button type="button" className="sa-link" onClick={() => openPage?.('stock-card', done.part.id)}>ดูสต็อคการ์ด</button>
           {mobile && done.mode === 'receive' && <div style={{ marginTop: 10 }}><ScanButton onDetected={onScan} label="สแกนรายการถัดไป" style={{ width: '100%' }} /></div>}
         </div>
