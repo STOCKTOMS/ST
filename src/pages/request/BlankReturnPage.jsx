@@ -318,6 +318,20 @@ export default function BlankReturnPage() {
     if (!stepMissing.length) goStep(step + 1);
   }
 
+  // สแกนหลายรายการ (มือถือ): เหมือนหน้าสร้างใบเบิก ใส่จำนวน 1 โดยกล้องไม่ปิด
+  // รายการที่มีอยู่แล้วไม่บวกเพิ่ม เพราะกล้องที่ค้างอยู่บนป้ายเดิมจะอ่านซ้ำ
+  const [batchNote, setBatchNote] = useState('');
+  const addScanned = (code) => {
+    const key = String(code).trim().toLowerCase();
+    const part = parts.find((row) => String(row.part_code).trim().toLowerCase() === key);
+    if (!part) return setBatchNote(`ไม่พบสินค้ารหัส ${code}`);
+    if (items.some((row) => row.part.id === part.id)) {
+      return setBatchNote(`${part.part_code} อยู่ในใบคืนแล้ว — แก้จำนวนได้ในรายการ`);
+    }
+    setItems((current) => [...current, { part, quantity: '1', note: '' }]);
+    setBatchNote(`เพิ่ม ${part.part_code} ${part.part_name} จำนวน 1 ${part.unit || ''} (รวม ${items.length + 1} รายการ)`);
+  };
+
   const scanButton = (
     <ScanButton
       label={mobile ? 'สแกนรหัสสินค้า' : undefined}
@@ -468,6 +482,9 @@ export default function BlankReturnPage() {
             {mobile ? (
               <>
                 {!submitting && scanButton}
+                {!submitting && (
+                  <ScanButton label="สแกนหลายรายการ" continuous note={batchNote} onOpen={() => setBatchNote('')} onDetected={addScanned} />
+                )}
                 <div className="cr-browse">
                   <div className="form-rows" style={{ display: 'grid', gap: 12 }}>{categoryFields}</div>
                 </div>

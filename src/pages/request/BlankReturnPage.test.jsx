@@ -35,7 +35,9 @@ vi.mock('../../components/request/PhotoAttach.jsx', () => ({
   savePhotoLinks: (...a) => h.savePhotoLinks(...a),
 }));
 vi.mock('../../components/stock/BarcodeScanner.jsx', () => ({
-  ScanButton: ({ onDetected }) => <button type="button" onClick={() => onDetected(h.scanCode)}>สแกนทดสอบ</button>,
+  ScanButton: ({ onDetected, continuous, note }) => (continuous
+    ? <><button type="button" onClick={() => onDetected(h.scanCode)}>สแกนต่อเนื่องทดสอบ</button><p data-testid="batch-note">{note}</p></>
+    : <button type="button" onClick={() => onDetected(h.scanCode)}>สแกนทดสอบ</button>),
 }));
 
 import BlankReturnPage from './BlankReturnPage.jsx';
@@ -733,4 +735,23 @@ describe('มือถือ: เก็บแบบฟอร์มใบคื�
     expect(screen.getByLabelText(/เหตุผลในการคืนของ/).value).toBe('');
     expect(window.localStorage.getItem(KEY)).toBeNull();
   });
+});
+
+it('มือถือ: สแกนหลายรายการใส่จำนวน 1 และรหัสซ้ำไม่บวกเพิ่ม', async () => {
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  try {
+    render(<BlankReturnPage />);
+    const scan = await screen.findByRole('button', { name: 'สแกนต่อเนื่องทดสอบ' });
+    h.scanCode = 'wir-001';
+    fireEvent.click(scan);
+    fireEvent.click(scan);
+    expect(screen.getByTestId('batch-note').textContent).toContain('อยู่ในใบคืนแล้ว');
+    expect(screen.getByLabelText('จำนวนคืน WIR-001').value).toBe('1');
+    h.scanCode = 'ZZZ';
+    fireEvent.click(scan);
+    expect(screen.getByTestId('batch-note').textContent).toBe('ไม่พบสินค้ารหัส ZZZ');
+  } finally {
+    delete window.matchMedia;
+    window.localStorage.clear();
+  }
 });
