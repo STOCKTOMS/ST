@@ -243,7 +243,7 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
                 <PhotoCount info={photoCounts.request[String(draft.id)]} />
                 <ExpiryNote updatedAt={draft.updated_at} />
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="draft-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="refresh-button" onClick={() => onOpenRequest?.(draft.id)} disabled={!!busyId}>
                   เปิด / แก้ไข
                 </button>
@@ -282,7 +282,7 @@ export default function MyDraftsPage({ onOpenRequest, onEditReturnDraft }) {
                 <PhotoCount info={photoCounts.ret[String(draft.id)]} />
                 <ExpiryNote updatedAt={draft.updated_at} />
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="draft-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="refresh-button"

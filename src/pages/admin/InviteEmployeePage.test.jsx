@@ -212,3 +212,18 @@ describe('InviteEmployeePage', () => {
     expect(mocks.ops.some((op) => op.calls.some(([m]) => m === 'upsert' || m === 'insert'))).toBe(false);
   });
 });
+
+describe('InviteEmployeePage: มือถือ', () => {
+  it('เลือกหลายแผนกด้วยการติ๊ก และแสดงจำนวนที่เลือก', () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    setup();
+    const boxes = screen.getAllByRole('checkbox');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ซ่อมบำรุง' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'คลัง' }));
+    expect(screen.getByText(/เลือกแล้ว 2/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'คลัง' }));
+    expect(screen.getByText(/เลือกแล้ว 1/)).toBeTruthy();
+    expect(boxes.length).toBeGreaterThanOrEqual(2);
+    delete window.matchMedia;
+  });
+});

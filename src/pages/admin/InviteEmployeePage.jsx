@@ -343,28 +343,58 @@ export default function InviteEmployeePage({ isAdmin, departments, departmentLoa
             required
           />
 
-          <label htmlFor="invite-department">แผนก</label>
+          {mobile ? (
+            // มือถือ: ติ๊กเลือกเป็นรายการ อ่านชื่อแผนกได้เต็ม และเลือกหลายแผนกได้ง่าย
+            <div className="invite-departments" role="group" aria-label="แผนก">
+              <span>แผนก</span>
+              <style>{`
+                .invite-departments { display: grid; gap: 6px; }
+                .invite-departments > div { max-height: 260px; overflow-y: auto; border: 1.5px solid #c9d7e8; border-radius: 12px; background: #fff; }
+                #root .app-main .invite-departments label { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 8px 12px; font-weight: 500; border-bottom: 1px solid #e5edf7; }
+                #root .app-main .invite-departments input { flex: none; width: 22px; height: 22px; margin: 0; }
+              `}</style>
+              <div>
+                {departments.filter((department) => department.is_active).map((department) => (
+                  <label key={department.id}>
+                    <input
+                      type="checkbox"
+                      checked={inviteDepartmentIds.includes(department.id)}
+                      onChange={(event) => {
+                        const { checked } = event.target;
+                        setInviteDepartmentIds((ids) => (checked ? [...ids, department.id] : ids.filter((id) => id !== department.id)));
+                      }}
+                    />
+                    <span>{department.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              <label htmlFor="invite-department">แผนก</label>
 
-          <select
-            id="invite-department"
-            className="search-input"
-            multiple
-            value={inviteDepartmentIds}
-            onChange={(event) =>
-              setInviteDepartmentIds(Array.from(event.target.selectedOptions, (option) => option.value))
-            }
-            required
-            style={{ minHeight: 110 }}
-          >
-            {departments
-              .filter((department) => department.is_active)
-              .map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-          </select>
-          <small className="description">เลือกได้มากกว่า 1 แผนก{mobile ? '' : ' (กด Ctrl ค้างไว้เพื่อเลือกหลายรายการ)'}</small>
+              <select
+                id="invite-department"
+                className="search-input"
+                multiple
+                value={inviteDepartmentIds}
+                onChange={(event) =>
+                  setInviteDepartmentIds(Array.from(event.target.selectedOptions, (option) => option.value))
+                }
+                required
+                style={{ minHeight: 110 }}
+              >
+                {departments
+                  .filter((department) => department.is_active)
+                  .map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+              </select>
+            </>
+          )}
+          <small className="description">เลือกได้มากกว่า 1 แผนก{mobile ? (inviteDepartmentIds.length ? ` · เลือกแล้ว ${inviteDepartmentIds.length}` : '') : ' (กด Ctrl ค้างไว้เพื่อเลือกหลายรายการ)'}</small>
 
           <label htmlFor="invite-role">
             บทบาทผู้ใช้งาน
