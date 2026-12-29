@@ -1,3 +1,4 @@
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
 import Icon from '../../components/common/Icon.jsx';
@@ -21,7 +22,19 @@ const fmt = (v) => num(v).toLocaleString('th-TH', { maximumFractionDigits: 3 });
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `adj-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+// มือถือ: จำข้อมูลใบส่งของไว้ในแท็บ (รับหลายรายการ / หน้าโหลดใหม่) — ไม่เก็บสินค้าและจำนวน กันบันทึกซ้ำ
+const HEADER_KEY = 'toms-receive-header';
+const isPhone = () => Boolean(window.matchMedia?.('(max-width: 768px)').matches);
+function readHeader() {
+  if (!isPhone()) return {};
+  try { return JSON.parse(window.sessionStorage.getItem(HEADER_KEY) || 'null') || {}; } catch { return {}; }
+}
+
 export default function StockAdjustPage({ openPage }) {
+  const mobile = useIsMobile();
+  const [savedHeader] = useState(readHeader);
+  // true = ช่อง PO/ใบส่งของ/Vendor เป็นค่าที่ยกมาจากรายการก่อน → แสดงแถบบอกและปุ่มเริ่มใบใหม่
+  const [carried, setCarried] = useState(() => Boolean(savedHeader.poNo || savedHeader.deliveryNo || savedHeader.vendor));
   const [allParts, setAllParts] = useState([]);
   const [partsLoading, setPartsLoading] = useState(true);
   const [category, setCategory] = useState('');
@@ -36,9 +49,9 @@ export default function StockAdjustPage({ openPage }) {
   const [mode, setMode] = useState('receive'); // receive | adjust
   const [quantity, setQuantity] = useState('');
   const [referenceNo, setReferenceNo] = useState('');
-  const [poNo, setPoNo] = useState('');
-  const [deliveryNo, setDeliveryNo] = useState('');
-  const [vendor, setVendor] = useState('');
+  const [poNo, setPoNo] = useState(savedHeader.poNo || '');
+  const [deliveryNo, setDeliveryNo] = useState(savedHeader.deliveryNo || '');
+  const [vendor, setVendor] = useState(savedHeader.vendor || '');
   const [vendorList, setVendorList] = useState([]);
   // สินค้าใหม่ที่ยังไม่มีในระบบ
   const [newMode, setNewMode] = useState(false);
@@ -87,6 +100,26 @@ export default function StockAdjustPage({ openPage }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!mobile) return;
+    try {
+      if (poNo || deliveryNo || vendor) window.sessionStorage.setItem(HEADER_KEY, JSON.stringify({ poNo, deliveryNo, vendor }));
+      else window.sessionStorage.removeItem(HEADER_KEY);
+    } catch { /* ข้ามได้ */ }
+  }, [mobile, poNo, deliveryNo, vendor]);
+
+  function clearHeader() {
+    setPoNo(''); setDeliveryNo(''); setVendor('');
+    setCarried(false);
+  }
+
+  function onScan(code) {
+    const hit = allParts.find((p) => String(p.part_code).trim().toLowerCase() === String(code).trim().toLowerCase());
+    if (!hit) { setSearch(code); return; }
+    handlePartPick(hit);
+    if (mobile) setTimeout(() => document.getElementById('sa-qty')?.focus(), 80);
+  }
 
   const categories = useMemo(
     () => [...new Set(allParts.map((p) => getCategoryCode(p)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th', { numeric: true })),
@@ -226,9 +259,8 @@ export default function StockAdjustPage({ openPage }) {
       setDone({ part: target, delta: data?.delta ?? delta, balance: data?.balance ?? newBalance, mode });
       setQuantity('');
       setReferenceNo('');
-      setPoNo('');
-      setDeliveryNo('');
-      setVendor('');
+      if (mobile && isReceive) setCarried(Boolean(poNo.trim() || deliveryNo.trim() || vendor.trim()));
+      else if (!mobile) clearHeader();
       setNewCode(''); setNewName(''); setNewUnit(''); setNewMin(''); setNewMax('');
       setNote('');
       setIdemKey(newKey());
@@ -283,6 +315,7 @@ export default function StockAdjustPage({ openPage }) {
         <div className="sa-ok" role="status">
           บันทึก{done.mode === 'receive' ? 'รับเข้า' : 'ปรับยอด'}สำเร็จ: {done.part.part_code} ({done.delta > 0 ? '+' : ''}{fmt(done.delta)}) คงเหลือใหม่ {fmt(done.balance)} {done.part.unit || ''}{' '}
           <button type="button" className="sa-link" onClick={() => openPage?.('stock-card', done.part.id)}>ดูสต็อคการ์ด</button>
+          {mobile && done.mode === 'receive' && <div style={{ marginTop: 10 }}><ScanButton onDetected={onScan} label="สแกนรายการถัดไป" style={{ width: '100%' }} /></div>}
         </div>
       )}
 
@@ -325,12 +358,7 @@ export default function StockAdjustPage({ openPage }) {
                 placeholder="พิมพ์รหัสหรือชื่อสินค้า หรือกดสแกน"
               />
             </div>
-            <ScanButton
-              onDetected={(code) => {
-                const hit = allParts.find((p) => String(p.part_code).trim().toLowerCase() === String(code).trim().toLowerCase());
-                if (hit) handlePartPick(hit); else setSearch(code);
-              }}
-            />
+            <ScanButton onDetected={onScan} />
           </div>
         </div>
         <label className="sa-field">
@@ -395,7 +423,7 @@ export default function StockAdjustPage({ openPage }) {
 
         <label className="sa-field">
           {mode === 'receive' ? 'จำนวนที่รับเข้า' : 'ยอดที่นับได้จริง'}
-          <input type="number" inputMode="decimal" min="0" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          <input id="sa-qty" type="number" inputMode="decimal" min="0" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </label>
 
         {delta != null && !Number.isNaN(delta) && (
@@ -406,6 +434,12 @@ export default function StockAdjustPage({ openPage }) {
 
         {mode === 'receive' ? (
           <>
+            {mobile && carried && (
+              <div className="sa-preview" role="note">
+                ใช้ PO / ใบส่งของ / Vendor จากรายการก่อน{' '}
+                <button type="button" className="sa-link" style={{ display: 'inline-block', paddingBlock: 12 }} onClick={clearHeader}>เริ่มใบใหม่</button>
+              </div>
+            )}
             <div className="sa-row2">
               <label className="sa-field">
                 เลขที่ PO

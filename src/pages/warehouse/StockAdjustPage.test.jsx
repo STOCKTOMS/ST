@@ -399,3 +399,31 @@ describe('StockAdjustPage: คำตอบยอดที่มาช้า', ()
     expect(submitBtn().disabled).toBe(false);
   });
 });
+
+describe('StockAdjustPage: มือถือ รับหลายรายการจากใบส่งของเดียว', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    window.matchMedia = (query) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} });
+  });
+  afterEach(() => { delete window.matchMedia; sessionStorage.clear(); });
+
+  const field = (name) => screen.getByLabelText(name);
+
+  it('บันทึกแล้วคง PO/ใบส่งของ/Vendor ไว้ โหลดใหม่ก็ยังอยู่ และกดเริ่มใบใหม่เพื่อล้าง', async () => {
+    await ready();
+    choose(field('เลขที่ PO'), 'PO-1');
+    choose(field('ชื่อ Vendor'), 'บ.เอ');
+    choose(qtyInput(), '5');
+    fireEvent.click(submitBtn());
+    await screen.findByRole('note');
+    expect(field('เลขที่ PO').value).toBe('PO-1');
+    expect(qtyInput().value).toBe('');
+    cleanup();
+    await ready({ pick: null });
+    expect(field('ชื่อ Vendor').value).toBe('บ.เอ');
+    expect(qtyInput().value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'เริ่มใบใหม่' }));
+    expect(field('เลขที่ PO').value).toBe('');
+    expect(sessionStorage.getItem('toms-receive-header')).toBeNull();
+  });
+});
