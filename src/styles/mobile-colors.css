@@ -208,7 +208,8 @@
   html #root .app-layout .app-main .request-list-subtitle { display: none; }
   html #root .app-layout .app-main .request-list-header { display: flex; flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: 8px; }
   html #root .app-layout .app-main .request-list-header > div { flex: 1; min-width: 0; }
-  html #root .app-layout .app-main main .request-list-header .request-list-refresh { flex: none; width: auto; min-height: 40px; margin: 0; padding: 0 10px; font-size: 13px; }
+  html #root .app-layout .app-main main .request-list-header .request-list-refresh { flex: none; width: auto; min-height: 44px; margin: 0; padding: 0 10px; font-size: 13px; }
+  html #root .app-layout .app-main main .request-list-page .request-list-count { flex-wrap: wrap; column-gap: 8px; }
 }
 @media (max-width: 599px) {
   /* คำอธิบายใต้หัวข้อหน้า: ซ่อนเพื่อให้ช่องค้นหา/ตัวกรองขึ้นมาก่อน */

@@ -223,8 +223,8 @@ function IssuePanel({ request, onDone, onCancel }) {
   return (
     <div style={{ padding: '4px 0 8px' }}>
       {restored && (
-        <div role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 }}>
-          <span style={{ flex: '1 1 200px' }}>เติมจำนวนที่กรอกค้างไว้ให้แล้ว กรุณาตรวจก่อนจ่าย</span>
+        <div role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10, padding: 12, borderRadius: 12, border: '1px solid #fcd34d', background: '#fffbeb', color: '#78350f' }}>
+          <span style={{ flex: '1 1 150px', fontWeight: 600 }}>เติมจำนวนที่กรอกค้างไว้ให้แล้ว กรุณาตรวจก่อนจ่าย</span>
           <button type="button" className="refresh-button" onClick={startOver} disabled={submitting}>เริ่มกรอกใหม่</button>
         </div>
       )}
@@ -251,8 +251,10 @@ function IssuePanel({ request, onDone, onCancel }) {
                   <td data-label="ขอเบิก">{fmtQty(item.quantity_requested)} {item.part?.unit || ''}</td>
                   <td data-label="จ่ายแล้ว">{fmtQty(item.quantity_issued)}</td>
                   <td data-label="ค้างจ่าย">{fmtQty(remaining)}</td>
-                  <td data-label="พร้อมจ่าย" style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}
-                    {hasBalance && !done && available < remaining && <small style={{ display: 'block' }}>ขาด {fmtQty(round(remaining - Math.max(0, available)))}</small>}
+                  <td data-label="พร้อมจ่าย" style={{ color: !hasBalance || available < remaining ? '#b45309' : undefined }}>
+                    <span>{hasBalance ? fmtQty(available) : 'ไม่พบยอดสต็อก'}
+                      {hasBalance && !done && available < remaining && <small style={{ display: 'block' }}>ขาด {fmtQty(round(remaining - Math.max(0, available)))}</small>}
+                    </span>
                   </td>
                   <td data-label="จ่ายครั้งนี้">
                     {done ? <span className="description">จ่ายครบแล้ว</span> : (
