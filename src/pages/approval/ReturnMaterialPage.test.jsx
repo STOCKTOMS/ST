@@ -742,3 +742,20 @@ describe('ใบคืนของเปล่า', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('not allowed');
   });
 });
+
+describe('ไม่รับคืนบนมือถือ', () => {
+  afterEach(() => { delete window.matchMedia; });
+
+  it('เปิดแผงเหตุผล แล้วยืนยันครั้งเดียว', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    render(<ReturnMaterialPage />);
+    await openDetail();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    confirmSpy.mockClear();
+    fireEvent.click(rejectBtn());
+    fireEvent.click(screen.getByRole('button', { name: 'วัสดุชำรุด' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันไม่รับคืน' }));
+    expect((await screen.findByRole('status')).textContent).toContain('บันทึกไม่รับคืนตามใบคืนของ RT-001 แล้ว');
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+});

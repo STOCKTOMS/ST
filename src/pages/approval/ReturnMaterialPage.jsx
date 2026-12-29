@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
+import ReasonSheet from '../../components/common/ReasonSheet.jsx';
+import { isPhone } from '../../lib/core/isPhone.js';
 import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import { rememberReturnNo } from '../../lib/core/activityLog.js';
 import { loadPendingBlankReturnReceives } from '../../lib/stock/blankReturn.js';
@@ -60,6 +62,7 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
   const [search, setSearch] = useState('');
   const [warehouses, setWarehouses] = useState([]); // ใช้เลือกคลังเฉพาะใบคืนของเปล่า
   const [warehouseId, setWarehouseId] = useState('');
+  const [asking, setAsking] = useState(null); // มือถือ: ใบที่กำลังกรอกเหตุผลไม่รับคืน
 
   // โหลดใบคืนของที่ผู้ขอเบิกส่งมา และรอคลังตรวจรับ
   const loadReturns = useCallback(async () => {
@@ -263,15 +266,17 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
     }
   };
 
-  const rejectBlankReturn = async (header) => {
+  const rejectBlankReturn = async (header, sheetReason) => {
     if (submittingRef.current) return;
-    const note = (notes[header.id] || '').trim();
+    const note = (sheetReason ?? notes[header.id] ?? '').trim();
+    if (sheetReason === undefined && isPhone()) { setAsking(header); return; }
     if (!note) {
       setPageError('กรุณาระบุเหตุผลที่ไม่อนุมัติรับคืนในช่องหมายเหตุจากคลัง');
       return;
     }
     const returnNo = returnNoOf(header);
-    if (!window.confirm(`ยืนยันไม่อนุมัติรับคืนตามใบคืนของ ${returnNo} หรือไม่?\nสต็อกจะไม่เปลี่ยนแปลง`)) return;
+    // แผงมือถือเป็นการยืนยันแล้ว ไม่ต้องถามซ้ำ
+    if (sheetReason === undefined && !window.confirm(`ยืนยันไม่อนุมัติรับคืนตามใบคืนของ ${returnNo} หรือไม่?\nสต็อกจะไม่เปลี่ยนแปลง`)) return;
 
     submittingRef.current = true;
     setSubmittingId(header.id);
@@ -436,16 +441,18 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
     }
   };
 
-  const rejectReturn = async (header) => {
-    if (header._blank) return rejectBlankReturn(header);
+  const rejectReturn = async (header, sheetReason) => {
+    if (header._blank) return rejectBlankReturn(header, sheetReason);
     if (submittingRef.current) return;
-    const note = (notes[header.id] || '').trim();
+    const note = (sheetReason ?? notes[header.id] ?? '').trim();
+    if (sheetReason === undefined && isPhone()) { setAsking(header); return; }
     if (!note) {
       setPageError('กรุณาระบุเหตุผลที่ไม่อนุมัติรับคืนในช่องหมายเหตุจากคลัง');
       return;
     }
     const returnNo = returnNoOf(header);
-    if (!window.confirm(`ยืนยันไม่อนุมัติรับคืนตามใบคืนของ ${returnNo} หรือไม่?\nสต็อกจะไม่เปลี่ยนแปลง`)) return;
+    // แผงมือถือเป็นการยืนยันแล้ว ไม่ต้องถามซ้ำ
+    if (sheetReason === undefined && !window.confirm(`ยืนยันไม่อนุมัติรับคืนตามใบคืนของ ${returnNo} หรือไม่?\nสต็อกจะไม่เปลี่ยนแปลง`)) return;
 
     submittingRef.current = true;
     setSubmittingId(header.id);
@@ -754,6 +761,22 @@ export default function ReturnMaterialPage({ focusId = '', refreshKey = 0 }) {
                     </>
           )}
         </div>
+        {asking && (
+          <ReasonSheet
+            title={`ไม่รับคืน ${returnNoOf(asking)}`}
+            message="สต็อกจะไม่เปลี่ยนแปลง"
+            suggestions={['ยังไม่ได้รับวัสดุ', 'จำนวนไม่ตรง', 'วัสดุชำรุด']}
+            initialReason={notes[asking.id] || ''}
+            required
+            confirmLabel="ยืนยันไม่รับคืน"
+            onConfirm={(reason) => {
+              setAsking(null);
+              setNotes((current) => ({ ...current, [asking.id]: reason }));
+              rejectReturn(asking, reason);
+            }}
+            onClose={() => setAsking(null)}
+          />
+        )}
       </section>
     );
   }
