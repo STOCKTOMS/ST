@@ -155,18 +155,26 @@ export default function BarcodeScanner({ open, onClose, onDetected, continuous =
         .scan-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(8,15,28,.92); display: grid; grid-template-rows: auto 1fr auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
         .scan-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; color: #fff; font-weight: 700; }
         .scan-top button { all: unset; cursor: pointer; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.16); }
-        .scan-stage { position: relative; display: grid; place-items: center; overflow: hidden; }
+        .scan-stage { position: relative; display: grid; place-items: center; overflow: hidden; min-height: 0; container-type: size; }
         .scan-top button.scan-torch { margin-left: auto; margin-right: 8px; }
         .scan-top button.scan-torch[aria-pressed='true'] { background: #facc15; color: #111827; }
         .scan-stage video { width: 100%; height: 100%; object-fit: cover; }
         .scan-frame { position: absolute; width: min(72vw, 320px); aspect-ratio: 1; border: 3px solid #4ade80; border-radius: 20px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
-        .scan-bottom { padding: 14px 16px 18px; display: grid; gap: 10px; color: #fff; }
+        .scan-bottom { padding: 14px 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; color: #fff; min-width: 0; }
         .scan-bottom form { display: flex; gap: 8px; }
-        .scan-bottom input { flex: 1; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; font: inherit; }
-        .scan-bottom form button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #1d4ed8; color: #fff; font: inherit; font-weight: 700; }
+        .scan-bottom input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; font: inherit; }
+        .scan-bottom form button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #1d4ed8; color: #fff; font: inherit; font-weight: 700; }
         .scan-error { color: #fecaca; font-size: 14px; }
         .scan-last { font-size: 13px; color: #bbf7d0; }
         .scan-note { font-size: 16px; font-weight: 700; }
+        /* กรอบเล็งไม่สูงเกินพื้นที่กล้อง (เบราว์เซอร์เก่าที่ไม่รู้จัก cqh ใช้ค่าเดิมด้านบน) */
+        .scan-frame { width: min(72vw, 320px, 88cqh); }
+        /* แนวนอน: กล้องซ้าย แผงพิมพ์รหัส/ผลสแกนขวา จะได้เหลือพื้นที่กล้องพอ */
+        @media (orientation: landscape) and (max-height: 500px) {
+          .scan-overlay { grid-template-columns: minmax(0, 1fr) minmax(240px, 40%); grid-template-rows: auto minmax(0, 1fr); }
+          .scan-top { grid-column: 1 / -1; padding-block: 8px; }
+          .scan-bottom { align-content: end; overflow-y: auto; min-height: 0; }
+        }
       `}</style>
       <div className="scan-top">
         <span>สแกนบาร์โค้ด / QR</span>
