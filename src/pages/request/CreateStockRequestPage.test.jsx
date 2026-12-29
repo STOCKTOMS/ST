@@ -708,3 +708,50 @@ describe('สแกนรหัสสินค้า', () => {
     expect(screen.getByText('ไม่พบสินค้าที่ตรงกับคำค้น')).toBeTruthy();
   });
 });
+
+describe('มือถือ: เก็บแบบฟอร์มไว้ในเครื่อง', () => {
+  const KEY = 'toms_req_autosave:u1';
+  const asMobile = () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  };
+  afterEach(() => {
+    delete window.matchMedia;
+    window.localStorage.clear();
+  });
+
+  it('กรอกแล้วเปิดหน้าใหม่ ข้อมูลและรายการกลับมา และล้างได้', async () => {
+    asMobile();
+    await renderPage();
+    fillJob();
+    addPart('WIR-001', '5');
+    cleanup();
+    await renderPage();
+    expect(field('ชื่องาน').value).toBe('  ซ่อมปั๊ม  ');
+    expect(JSON.parse(window.localStorage.getItem(KEY)).items).toMatchObject([{ partId: 'p2', quantity: '5' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'เริ่มใบใหม่' }));
+    expect(field('ชื่องาน').value).toBe('');
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('บันทึกฉบับร่างสำเร็จแล้วลบของที่เก็บไว้', async () => {
+    asMobile();
+    await renderPage();
+    fillJob();
+    addPart('WIR-001', '5');
+    fireEvent.click(draftButton());
+    await waitFor(() => expect(window.localStorage.getItem(KEY)).toBeNull());
+  });
+
+  it('เก่าเกิน 3 วันไม่นำกลับมา', async () => {
+    asMobile();
+    window.localStorage.setItem(KEY, JSON.stringify({ jobName: 'เก่า', items: [], savedAt: 0 }));
+    await renderPage();
+    expect(field('ชื่องาน').value).toBe('');
+  });
+
+  it('จอคอมไม่เก็บ', async () => {
+    await renderPage();
+    fillJob();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+});

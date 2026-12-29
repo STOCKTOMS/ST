@@ -14,6 +14,7 @@ import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import AiDraftBox from '../../components/request/AiDraftBox.jsx';
 import QtyStep from '../../components/stock/QtyStep.jsx';
+import { readRequestAutosave, writeRequestAutosave } from '../../lib/stock/requestAutosave.js';
 
 const CATEGORY_COLUMN = 'ประเภทหลัก';
 const NO_CATEGORY = 'ไม่ระบุประเภท';
@@ -101,6 +102,11 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
   const [step, setStep] = useState(1);
   const [pageError, setPageError] = useState('');
   const [pageMessage, setPageMessage] = useState('');
+  // มือถือ: เก็บแบบฟอร์มที่ยังไม่ส่งไว้ในเครื่อง (autosaveUser ว่าง = ไม่เก็บ)
+  const [autosaveUser, setAutosaveUser] = useState('');
+  const [restored, setRestored] = useState(false);
+  const mobileRef = useRef(mobile);
+  useEffect(() => { mobileRef.current = mobile; }, [mobile]);
 
   // เบิกซ้ำ: เปิดจากหน้าประวัติด้วย /request-create?copy=<id ใบเดิม> แล้วเติมงาน+รายการสินค้าจากใบเดิมให้ตรวจแก้ก่อนส่ง
   const navigate = useNavigate();
@@ -218,7 +224,24 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
         setAuthorizedDepartments(availableDepartments);
         setDepartmentId(availableDepartments[0].id);
         setWarehouseId(wh.id);
-        setParts(allParts.map((part) => ({ ...part, stock: stockMap[part.id] || { onHand: 0, reserved: 0 } })));
+        const loadedParts = allParts.map((part) => ({ ...part, stock: stockMap[part.id] || { onHand: 0, reserved: 0 } }));
+        setParts(loadedParts);
+
+        if (mobileRef.current) {
+          // กู้แบบฟอร์มที่ค้างไว้ (ยกเว้นตอนกด "เบิกซ้ำ" ซึ่งจะเติมจากใบเดิมแทน)
+          const saved = new URLSearchParams(window.location.search).get('copy') ? null : readRequestAutosave(auth.user.id);
+          if (saved) {
+            const byId = new Map(loadedParts.map((part) => [part.id, part]));
+            setJobName(saved.jobName || '');
+            setJobNo(saved.jobNo || '');
+            setCustomerName(saved.customerName || '');
+            setOtherReason(saved.otherReason || '');
+            setItems(saved.items.filter((row) => byId.has(row.partId)).map(({ partId: id, ...row }) => ({ ...row, part: byId.get(id) })));
+            if (availableDepartments.some((department) => department.id === saved.departmentId)) setDepartmentId(saved.departmentId);
+            setRestored(true);
+          }
+          setAutosaveUser(auth.user.id);
+        }
 
       } catch (error) {
         console.error('Init create request error:', error);
@@ -231,6 +254,14 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!autosaveUser) return;
+    writeRequestAutosave(autosaveUser, {
+      departmentId, jobName, jobNo, customerName, otherReason,
+      items: items.map(({ part, ...row }) => ({ ...row, partId: part.id })),
+    });
+  }, [autosaveUser, departmentId, jobName, jobNo, customerName, otherReason, items]);
 
   const categories = useMemo(() => {
     const set = new Set(parts.map(categoryOf));
@@ -331,6 +362,13 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
     setPartSearch('');
     setQuantityText('');
     setPhotos([]);
+    setRestored(false);
+  };
+
+  const discardRestored = () => {
+    if (!window.confirm('ล้างข้อมูลที่กรอกค้างไว้ทั้งหมดหรือไม่?')) return;
+    resetForm();
+    setStep(1);
   };
 
   // ผูกรูปกับใบเบิกที่บันทึกแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบเบิกล้มเหลว แต่แจ้งผู้ใช้
@@ -526,6 +564,12 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
 
       {pageError && <p className="error-message" role="alert">{pageError}</p>}
       {pageMessage && <p className="message" role="status">{pageMessage}</p>}
+      {restored && (
+        <div className="cr-restored" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 12px', marginBottom: 12, borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', fontSize: 14 }}>
+          <span style={{ flex: '1 1 180px' }}>เติมข้อมูลที่กรอกค้างไว้ในเครื่องนี้ให้แล้ว กรุณาตรวจก่อนส่ง</span>
+          <button type="button" className="refresh-button" onClick={discardRestored} disabled={submitting}>เริ่มใบใหม่</button>
+        </div>
+      )}
       {createdRequest && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '4px 0 12px' }}>
           <button type="button" className="refresh-button" onClick={exportCreatedPdf} disabled={exporting}>
