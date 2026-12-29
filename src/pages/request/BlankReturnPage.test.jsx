@@ -714,3 +714,23 @@ describe('BlankReturnPage บนมือถือ', () => {
     expect(next().disabled).toBe(true);
   });
 });
+
+describe('มือถือ: เก็บแบบฟอร์มใบคืนของเปล่าไว้ในเครื่อง', () => {
+  const KEY = 'toms_blank_autosave:u1';
+  afterEach(() => {
+    delete window.matchMedia;
+    window.localStorage.clear();
+  });
+
+  it('เติมข้อมูลที่ค้างไว้กลับมา และกดเริ่มใบใหม่แล้วลบ', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    window.localStorage.setItem(KEY, JSON.stringify({ reason: 'ใช้ไม่หมด', jobName: 'ซ่อมปั๊ม', jobNo: '', customerName: '', departmentId: '', items: [], savedAt: Date.now() }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<BlankReturnPage />);
+    const discard = await screen.findByRole('button', { name: 'เริ่มใบใหม่' });
+    expect(screen.getByLabelText(/เหตุผลในการคืนของ/).value).toBe('ใช้ไม่หมด');
+    fireEvent.click(discard);
+    expect(screen.getByLabelText(/เหตุผลในการคืนของ/).value).toBe('');
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+});

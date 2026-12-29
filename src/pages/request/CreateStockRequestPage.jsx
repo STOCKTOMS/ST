@@ -13,6 +13,7 @@ import { AI_DRAFT_ENABLED, PHOTO_ATTACH_ENABLED } from '../../lib/core/features.
 import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import AiDraftBox from '../../components/request/AiDraftBox.jsx';
+import RestoredNotice from '../../components/request/RestoredNotice.jsx';
 import QtyStep from '../../components/stock/QtyStep.jsx';
 import { readRequestAutosave, writeRequestAutosave } from '../../lib/stock/requestAutosave.js';
 
@@ -564,12 +565,7 @@ export default function CreateStockRequestPage({ onCreated, onViewRequests }) {
 
       {pageError && <p className="error-message" role="alert">{pageError}</p>}
       {pageMessage && <p className="message" role="status">{pageMessage}</p>}
-      {restored && (
-        <div className="cr-restored" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 12px', marginBottom: 12, borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', fontSize: 14 }}>
-          <span style={{ flex: '1 1 180px' }}>เติมข้อมูลที่กรอกค้างไว้ในเครื่องนี้ให้แล้ว กรุณาตรวจก่อนส่ง</span>
-          <button type="button" className="refresh-button" onClick={discardRestored} disabled={submitting}>เริ่มใบใหม่</button>
-        </div>
-      )}
+      {restored && <RestoredNotice onDiscard={discardRestored} disabled={submitting} />}
       {createdRequest && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '4px 0 12px' }}>
           <button type="button" className="refresh-button" onClick={exportCreatedPdf} disabled={exporting}>

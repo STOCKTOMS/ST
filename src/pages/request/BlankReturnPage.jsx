@@ -10,6 +10,8 @@ import { PHOTO_ATTACH_FAILED_NOTE } from '../../lib/stock/photoLinks.js';
 import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
 import './createStockRequest.css';
 import QtyStep from '../../components/stock/QtyStep.jsx';
+import RestoredNotice from '../../components/request/RestoredNotice.jsx';
+import { readRequestAutosave, writeRequestAutosave } from '../../lib/stock/requestAutosave.js';
 
 // ใบคืนของเปล่า: คืนของโดยไม่อ้างอิงใบเบิก (เลือกสินค้าเอง เหมือนหน้าสร้างใบเบิก)
 // ขั้นตอน: ส่งให้ผู้อนุมัติของแผนก -> อนุมัติแล้วจึงส่งต่อให้คลังตรวจรับ -> สต็อกเพิ่มเมื่อคลังกดรับคืนเท่านั้น
@@ -79,13 +81,42 @@ export default function BlankReturnPage() {
   const mobile = useIsMobile(); // มือถือ: แบ่ง 3 ขั้นเหมือนหน้าสร้างใบเบิก
   const [step, setStep] = useState(1);
   const qtyRef = useRef(null);
+  // มือถือ: เก็บแบบฟอร์มที่ยังไม่ส่งไว้ในเครื่อง (autosaveUser ว่าง = ไม่เก็บ)
+  const [autosaveUser, setAutosaveUser] = useState('');
+  const [restored, setRestored] = useState(false);
+  const mobileRef = useRef(mobile);
+  useEffect(() => { mobileRef.current = mobile; }, [mobile]);
+  const savedDepartmentRef = useRef('');
 
   useEffect(() => {
     let active = true;
+    async function restoreAutosave(loadedParts) {
+      try {
+        const { data: auth } = await supabase.auth.getUser();
+        const uid = auth?.user?.id;
+        if (!uid || !active) return;
+        const saved = readRequestAutosave(uid, Date.now(), 'blank');
+        if (saved) {
+          const byId = new Map(loadedParts.map((part) => [part.id, part]));
+          setReason(saved.reason || '');
+          setJobName(saved.jobName || '');
+          setJobNo(saved.jobNo || '');
+          setCustomerName(saved.customerName || '');
+          setItems(saved.items.filter((row) => byId.has(row.partId)).map(({ partId, ...row }) => ({ ...row, part: byId.get(partId) })));
+          savedDepartmentRef.current = saved.departmentId;
+          setRestored(true);
+        }
+        setAutosaveUser(uid);
+      } catch (error) {
+        console.warn('Restore blank return form failed:', error);
+      }
+    }
     (async () => {
       try {
         const list = await loadAllActiveParts();
         if (active) setParts(list);
+        // กู้ก่อนแสดงฟอร์ม จะได้ไม่เขียนทับสิ่งที่ผู้ใช้เพิ่งพิมพ์
+        if (mobileRef.current) await restoreAutosave(list);
       } catch (error) {
         if (active) setPageError(`โหลดรายการสินค้าไม่สำเร็จ: ${errorText(error)}`);
       } finally {
@@ -107,7 +138,8 @@ export default function BlankReturnPage() {
         }
         if (active && list.length) {
           setDepartments(list);
-          setDepartmentId((profile.data?.department_id && list.find((d) => d.id === profile.data.department_id)?.id) || list[0].id);
+          const saved = list.find((d) => d.id === savedDepartmentRef.current);
+          setDepartmentId(saved?.id || (profile.data?.department_id && list.find((d) => d.id === profile.data.department_id)?.id) || list[0].id);
         }
       } catch (error) {
         console.warn('Load departments for blank return failed:', error);
@@ -117,6 +149,14 @@ export default function BlankReturnPage() {
     })();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!autosaveUser) return;
+    writeRequestAutosave(autosaveUser, {
+      departmentId, reason, jobName, jobNo, customerName,
+      items: items.map(({ part, ...row }) => ({ ...row, partId: part.id })),
+    }, Date.now(), 'blank');
+  }, [autosaveUser, departmentId, reason, jobName, jobNo, customerName, items]);
 
   const quantity = parseQuantity(quantityText);
   const canAdd = Boolean(selectedPart) && quantity != null && !submitting;
@@ -188,6 +228,11 @@ export default function BlankReturnPage() {
     setScanMiss('');
     setPhotos([]);
     setStep(1);
+    setRestored(false);
+  }
+
+  function discardRestored() {
+    if (window.confirm('ล้างข้อมูลที่กรอกค้างไว้ทั้งหมดหรือไม่?')) resetForm();
   }
 
   // ผูกรูปกับใบคืนของเปล่าที่สร้างแล้ว ถ้าผูกไม่สำเร็จไม่ทำให้การส่งใบคืนล้มเหลว แต่แจ้งผู้ใช้
@@ -354,6 +399,7 @@ export default function BlankReturnPage() {
 
       {pageError && <p className="error-message" role="alert">{pageError}</p>}
       {pageMessage && <p className="message" role="status">{pageMessage}</p>}
+      {restored && <RestoredNotice onDiscard={discardRestored} disabled={submitting} />}
 
       {loading ? (
         <p className="empty-state">กำลังโหลดรายการสินค้า...</p>
