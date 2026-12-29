@@ -1,6 +1,7 @@
 import Icon from '../common/Icon.jsx';
 import { useState } from 'react';
 import { supabase } from '../../lib/core/supabase.js';
+import ReasonSheet from '../common/ReasonSheet.jsx';
 
 // ใบเบิกที่ผู้ขอแก้ไข/ยกเลิกเองได้ = ยังไม่ผ่านการอนุมัติจากใครเลย
 // (ฝั่งฐานข้อมูลตรวจซ้ำอีกครั้งใน update_stock_request / cancel_stock_request)
@@ -54,6 +55,7 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
   const [jobValues, setJobValues] = useState({});
   const [rows, setRows] = useState([]);
   const [localError, setLocalError] = useState('');
+  const [askingCancel, setAskingCancel] = useState(false); // มือถือ: แผงกรอกเหตุผลยกเลิก
 
   const isOwner = currentUserId && request.requester_id === currentUserId;
   const editable = OWNER_EDITABLE_REQUEST_STATUSES.includes(request.status);
@@ -150,10 +152,16 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
 
   async function cancel() {
     if (busy) return;
+    if (window.matchMedia?.('(max-width: 768px)').matches) { setAskingCancel(true); return; }
     const reason = window.prompt(`ระบุเหตุผลในการยกเลิกใบเบิก ${request.request_no} (ไม่บังคับ):`, '');
     if (reason === null) return;
     if (!window.confirm(`ยืนยันยกเลิกใบเบิก ${request.request_no} ใช่หรือไม่?\n\nระบบจะเก็บประวัติใบเบิกไว้ และไม่ลบข้อมูลถาวร`)) return;
 
+    await cancelWith(reason);
+  }
+
+  async function cancelWith(reason) {
+    setAskingCancel(false);
     setBusy(true);
     setLocalError('');
     try {
@@ -213,6 +221,17 @@ export function RequestOwnerActions({ request, items = [], currentUserId, onDone
       </div>
 
       {localError && <p className="error-message" role="alert">{localError}</p>}
+
+      {askingCancel && (
+        <ReasonSheet
+          title={`ยกเลิกใบเบิก ${request.request_no}`}
+          message="ระบบจะเก็บประวัติใบเบิกไว้ และไม่ลบข้อมูลถาวร"
+          suggestions={['สร้างผิดหรือซ้ำ', 'ไม่ต้องใช้แล้ว']}
+          confirmLabel="ยืนยันยกเลิกใบเบิก"
+          onConfirm={cancelWith}
+          onClose={() => setAskingCancel(false)}
+        />
+      )}
 
       {mode === 'edit' && (
         <div style={box}>
