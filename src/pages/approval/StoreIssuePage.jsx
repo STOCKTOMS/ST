@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReasonSheet from '../../components/common/ReasonSheet.jsx';
+import { issuedStamp, readIssueDraft, saveIssueDraft, clearIssueDraft, closeIssueDraft, openIssueDraftId } from '../../lib/stock/issueDraft.js';
 import { isPhone } from '../../lib/core/isPhone.js';
 import { supabase } from '../../lib/core/supabase.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
@@ -50,6 +51,8 @@ function IssuePanel({ request, onDone, onCancel }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const submittingRef = useRef(false);
+  const editedRef = useRef(false); // เก็บเฉพาะเมื่อผู้ใช้แก้เอง
+  const [restored, setRestored] = useState(false);
   const keyRef = useRef(null); // ใช้ key เดิมเมื่อกดซ้ำ เพื่อให้ฐานข้อมูลกันตัดสต็อกซ้ำ
 
   const load = useCallback(async () => {
@@ -84,11 +87,25 @@ function IssuePanel({ request, onDone, onCancel }) {
     }
     setItems(itemRows || []);
     setBalances(map);
-    setQty(initial);
+    const draft = isPhone() ? readIssueDraft(request.id, issuedStamp(itemRows || [])) : null;
+    editedRef.current = Boolean(draft);
+    setRestored(Boolean(draft));
+    if (draft) setNote(draft.note || '');
+    setQty(draft ? draft.qty : initial);
     setLoading(false);
   }, [request.id, request.warehouse_id]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!loading && editedRef.current && isPhone()) saveIssueDraft(request.id, { qty, note, stamp: issuedStamp(items) });
+  }, [loading, qty, note, items, request.id]);
+
+  const startOver = () => {
+    clearIssueDraft(request.id);
+    setNote('');
+    load();
+  };
 
   const rows = useMemo(() => items.map((item) => {
     const balance = balances.get(`${item.part_id}|${item.location_id || ''}`);
@@ -101,7 +118,8 @@ function IssuePanel({ request, onDone, onCancel }) {
 
   const pending = rows.filter((row) => row.remaining > 0);
   const short = pending.filter((row) => row.available < row.remaining);
-  const fillSuggested = () => setQty(Object.fromEntries(pending.map(({ item, remaining, available }) => {
+  const editQty = (next) => { editedRef.current = true; setQty(next); };
+  const fillSuggested = () => editQty(Object.fromEntries(pending.map(({ item, remaining, available }) => {
     const suggest = Math.max(0, Math.min(remaining, available));
     return [item.id, suggest > 0 ? String(round(suggest)) : ''];
   })));
@@ -154,6 +172,7 @@ function IssuePanel({ request, onDone, onCancel }) {
       if (rpcError) throw rpcError;
       const result = Array.isArray(data) ? data[0] : data;
       keyRef.current = null;
+      clearIssueDraft(request.id);
       onDone(result?.out_duplicate
         ? `รายการนี้ถูกบันทึกไปแล้ว (เลขที่จ่าย ${result.out_issue_no}) ไม่มีการตัดสต็อกซ้ำ`
         : `จ่ายวัสดุตามใบเบิก ${requestNo} สำเร็จ เลขที่จ่าย ${result?.out_issue_no || '—'}`);
@@ -189,6 +208,7 @@ function IssuePanel({ request, onDone, onCancel }) {
         p_reason: reason,
       });
       if (rpcError) throw rpcError;
+      clearIssueDraft(request.id);
       onDone(`ไม่อนุมัติจ่ายของใบเบิก ${requestNo} แล้ว — ไม่มีการตัดสต็อก`);
     } catch (err) {
       setError(errorText(err));
@@ -202,13 +222,19 @@ function IssuePanel({ request, onDone, onCancel }) {
 
   return (
     <div style={{ padding: '4px 0 8px' }}>
+      {restored && (
+        <div role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 }}>
+          <span style={{ flex: '1 1 200px' }}>เติมจำนวนที่กรอกค้างไว้ให้แล้ว กรุณาตรวจก่อนจ่าย</span>
+          <button type="button" className="refresh-button" onClick={startOver} disabled={submitting}>เริ่มกรอกใหม่</button>
+        </div>
+      )}
       {pending.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 }}>
           <strong style={{ flex: '1 1 200px', color: short.length ? '#b45309' : '#047857' }}>
             {short.length ? `สต็อกไม่พอ ${short.length} จาก ${pending.length} รายการ` : `จ่ายครบได้ทั้ง ${pending.length} รายการ`}
           </strong>
           <button type="button" className="refresh-button" onClick={fillSuggested} disabled={submitting}>เติมตามที่จ่ายได้</button>
-          <button type="button" className="refresh-button" onClick={() => setQty({})} disabled={submitting}>ล้างจำนวน</button>
+          <button type="button" className="refresh-button" onClick={() => editQty({})} disabled={submitting}>ล้างจำนวน</button>
         </div>
       )}
       {pending.length > 0 && <ScanButton label="สแกนหารายการ" onDetected={findScanned} style={{ marginBottom: 10 }} />}
@@ -235,7 +261,7 @@ function IssuePanel({ request, onDone, onCancel }) {
                         className="search-input" style={{ width: 110 }}
                         value={qty[item.id] ?? ''} disabled={submitting || !hasBalance}
                         aria-label={`จำนวนจ่าย ${item.part?.part_code || ''}`}
-                        onChange={(e) => setQty((cur) => ({ ...cur, [item.id]: e.target.value }))}
+                        onChange={(e) => editQty((cur) => ({ ...cur, [item.id]: e.target.value }))}
                       />
                     )}
                   </td>
@@ -253,7 +279,7 @@ function IssuePanel({ request, onDone, onCancel }) {
         className="search-input"
         rows={3}
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        onChange={(e) => { editedRef.current = true; setNote(e.target.value); }}
         placeholder="หากไม่อนุมัติจ่ายของ กรุณาระบุเหตุผล"
         disabled={submitting}
         style={{ width: '100%', marginTop: 8, boxSizing: 'border-box' }}
@@ -266,7 +292,7 @@ function IssuePanel({ request, onDone, onCancel }) {
         <button type="button" className="btn-action btn-reject" onClick={() => reject()} disabled={submitting}>
           {submitting ? 'กำลังบันทึก...' : 'ไม่อนุมัติจ่ายของ'}
         </button>
-        <button type="button" className="btn-action btn-cancel" onClick={onCancel} disabled={submitting}>
+        <button type="button" className="btn-action btn-cancel" onClick={() => { clearIssueDraft(request.id); onCancel(); }} disabled={submitting}>
           ยกเลิก
         </button>
       </div>
@@ -278,7 +304,7 @@ function IssuePanel({ request, onDone, onCancel }) {
           initialReason={note}
           required
           confirmLabel="ยืนยันไม่อนุมัติ"
-          onConfirm={(reason) => { setAsking(false); setNote(reason); reject(reason); }}
+          onConfirm={(reason) => { setAsking(false); editedRef.current = true; setNote(reason); reject(reason); }}
           onClose={() => setAsking(false)}
         />
       )}
@@ -316,6 +342,18 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
 
   useEffect(() => {
     if (focusId && rows.some((row) => row.id === focusId)) setExpandedId(focusId);
+  }, [focusId, rows]);
+
+  // มือถือ: หน้าโหลดใหม่ระหว่างกรอก → เปิดใบเดิม (ครั้งเดียว)
+  const reopenedRef = useRef(false);
+  useEffect(() => {
+    if (reopenedRef.current || !rows.length) return;
+    reopenedRef.current = true;
+    if (focusId || !isPhone()) return;
+    const index = rows.findIndex((row) => row.id === openIssueDraftId());
+    if (index < 0) return;
+    setPage(Math.floor(index / PAGE_SIZE));
+    setExpandedId(rows[index].id);
   }, [focusId, rows]);
 
   const filtered = useMemo(() => {
@@ -394,7 +432,7 @@ export default function StoreIssuePage({ focusId = '', refreshKey = 0 }) {
           {visible.map((row) => {
             const open = expandedId === row.id;
             const chip = STATUS_COLORS[row.status] || ['#f1f5f9', '#475569'];
-            const toggle = () => { setMessage(''); setExpandedId(open ? '' : row.id); };
+            const toggle = () => { setMessage(''); if (open) closeIssueDraft(); setExpandedId(open ? '' : row.id); };
             return (
               <div key={row.id} style={{ display: 'grid', gap: 10, minWidth: 0 }}>
                 <article

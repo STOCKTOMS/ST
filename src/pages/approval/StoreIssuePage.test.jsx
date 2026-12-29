@@ -374,6 +374,33 @@ describe('StoreIssuePage: ไม่อนุมัติบนมือถือ
   });
 });
 
+describe('StoreIssuePage: จำที่กรอกค้างบนมือถือ', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  });
+  afterEach(() => { delete window.matchMedia; localStorage.clear(); });
+
+  it('หน้าโหลดใหม่ เปิดใบเดิมพร้อมจำนวนและหมายเหตุ', async () => {
+    await openPanel();
+    setQty('P-001', '1');
+    setNote('รอของอีกชุด');
+    cleanup();
+    render(<StoreIssuePage />);
+    expect((await screen.findByLabelText('จำนวนจ่าย P-001')).value).toBe('1');
+    expect(screen.getByLabelText(/หมายเหตุการจ่าย/).value).toBe('รอของอีกชุด');
+  });
+
+  it('ยอดจ่ายแล้วเปลี่ยน ไม่เอาของเก่ามาเติม', async () => {
+    await openPanel();
+    setNote('ของเก่า');
+    cleanup();
+    mocks.tables.stock_request_items = ok(ITEMS.map((item) => ({ ...item, quantity_issued: Number(item.quantity_issued || 0) + 1 })));
+    render(<StoreIssuePage />);
+    expect((await screen.findByLabelText(/หมายเหตุการจ่าย/)).value).toBe('');
+  });
+});
+
 describe('StoreIssuePage: สแกนหารายการ', () => {
   // jsdom ไม่มีกล้อง จึงส่งรหัสผ่านช่องพิมพ์ในหน้าต่างสแกน
   const scan = (code) => {
