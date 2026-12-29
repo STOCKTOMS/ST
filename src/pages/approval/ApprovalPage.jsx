@@ -1,5 +1,7 @@
 import Icon from '../../components/common/Icon.jsx';
 import { useCallback, useEffect, useState, useRef } from 'react';
+import ReasonSheet from '../../components/common/ReasonSheet.jsx';
+import { isPhone } from '../../lib/core/isPhone.js';
 import { supabase } from '../../lib/core/supabase.js';
 import { RequestListStyle, RequestDetailStyle } from '../../components/request/RequestListStyle.jsx';
 import {
@@ -32,6 +34,7 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
   const [details, setDetails] = useState({});
   const [detailLoadingId, setDetailLoadingId] = useState('');
   const [comments, setComments] = useState({});
+  const [asking, setAsking] = useState(null); // มือถือ: ใบที่กำลังกรอกเหตุผลไม่อนุมัติ
   const [submittingId, setSubmittingId] = useState('');
   const [search, setSearch] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
@@ -144,8 +147,9 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
     }
   };
 
-  const decide = async (request, action) => {
-    const comment = (comments[request.id] || '').trim();
+  const decide = async (request, action, sheetReason) => {
+    const comment = (sheetReason ?? comments[request.id] ?? '').trim();
+    if (action === 'rejected' && sheetReason === undefined && isPhone()) { setAsking(request); return; }
     if (action === 'rejected' && !comment) {
       setPageError(`กรุณาระบุเหตุผลที่ไม่อนุมัติใบเบิก ${request.request_no || ''}`);
       return;
@@ -160,7 +164,8 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
       action === 'approved'
         ? `ยืนยันอนุมัติใบเบิก ${request.request_no || ''} หรือไม่?\nลายเซ็นของคุณจะถูกใส่อัตโนมัติ และใบเบิกจะถูกส่งต่อให้คลังจ่ายวัสดุ\n(การอนุมัติจะไม่ตัดสต็อกสินค้า)`
         : `ยืนยันไม่อนุมัติใบเบิก ${request.request_no || ''} หรือไม่?`;
-    if (!window.confirm(confirmText)) return;
+    // แผงมือถือเป็นการยืนยันแล้ว ไม่ต้องถามซ้ำ
+    if (sheetReason === undefined && !window.confirm(confirmText)) return;
 
     setSubmittingId(request.id);
     setPageError('');
@@ -545,6 +550,21 @@ export default function ApprovalPage({ onOpenSignature, focusId = '', refreshKey
         onDone={loadRequests}
         onClear={() => setSelectedIds([])}
       />
+      {asking && (
+        <ReasonSheet
+          title={`ไม่อนุมัติใบเบิก ${asking.request_no || ''}`}
+          suggestions={['ข้อมูลไม่ครบ', 'จำนวนไม่ถูกต้อง', 'รายการวัสดุไม่ถูกต้อง']}
+          initialReason={comments[asking.id] || ''}
+          required
+          confirmLabel="ยืนยันไม่อนุมัติ"
+          onConfirm={(reason) => {
+            setAsking(null);
+            setComments((current) => ({ ...current, [asking.id]: reason }));
+            decide(asking, 'rejected', reason);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </section>
   );
 }

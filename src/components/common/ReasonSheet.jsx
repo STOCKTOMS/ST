@@ -5,8 +5,8 @@ import { createPortal } from 'react-dom';
  * แผงกรอกเหตุผลสำหรับมือถือ (ใช้แทน window.prompt + window.confirm)
  * วางชิดขอบบนของจอ แป้นพิมพ์จะได้ไม่บังช่องกรอกและปุ่มยืนยัน
  */
-export default function ReasonSheet({ title, message, suggestions = [], required = false, confirmLabel, onConfirm, onClose }) {
-  const [reason, setReason] = useState('');
+export default function ReasonSheet({ title, message, suggestions = [], required = false, initialReason = '', confirmLabel, onConfirm, onClose }) {
+  const [reason, setReason] = useState(initialReason);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
 

@@ -1,5 +1,7 @@
 import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ReasonSheet from '../../components/common/ReasonSheet.jsx';
+import { isPhone } from '../../lib/core/isPhone.js';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { PhotoGallery } from '../../components/request/PhotoAttach.jsx';
@@ -21,6 +23,7 @@ export default function BlankReturnApprovalSection({ search = '', refreshKey = 0
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [comments, setComments] = useState({});
+  const [asking, setAsking] = useState(null); // มือถือ: ใบที่กำลังกรอกเหตุผลไม่อนุมัติ
   const [busyId, setBusyId] = useState('');
   const [expandedId, setExpandedId] = useState('');
   const busyRef = useRef(false);
@@ -42,9 +45,10 @@ export default function BlankReturnApprovalSection({ search = '', refreshKey = 0
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
-  const decide = async (row, action) => {
+  const decide = async (row, action, sheetReason) => {
     if (busyRef.current) return;
-    const comment = (comments[row.id] || '').trim();
+    const comment = (sheetReason ?? comments[row.id] ?? '').trim();
+    if (action === 'rejected' && sheetReason === undefined && isPhone()) { setAsking(row); return; }
     if (action === 'rejected' && !comment) {
       setError('กรุณาระบุเหตุผลที่ไม่อนุมัติ');
       return;
@@ -52,7 +56,8 @@ export default function BlankReturnApprovalSection({ search = '', refreshKey = 0
     const text = action === 'approved'
       ? `ยืนยันอนุมัติใบคืนของเปล่า ${row.slip_no} ?\n\nอนุมัติแล้วจะส่งต่อให้คลังตรวจรับ สต็อกยังไม่เพิ่มจนกว่าคลังจะรับคืน`
       : `ยืนยันไม่อนุมัติใบคืนของเปล่า ${row.slip_no} ?\n\nเหตุผล: ${comment}`;
-    if (!window.confirm(text)) return;
+    // แผงมือถือเป็นการยืนยันแล้ว ไม่ต้องถามซ้ำ
+    if (sheetReason === undefined && !window.confirm(text)) return;
 
     busyRef.current = true;
     setBusyId(row.id);
@@ -168,6 +173,21 @@ export default function BlankReturnApprovalSection({ search = '', refreshKey = 0
           </div>
         );
       })}
+      {asking && (
+        <ReasonSheet
+          title={`ไม่อนุมัติใบคืนของเปล่า ${asking.slip_no || ''}`}
+          suggestions={['ข้อมูลไม่ครบ', 'จำนวนไม่ถูกต้อง', 'รายการวัสดุไม่ถูกต้อง']}
+          initialReason={comments[asking.id] || ''}
+          required
+          confirmLabel="ยืนยันไม่อนุมัติ"
+          onConfirm={(reason) => {
+            setAsking(null);
+            setComments((cur) => ({ ...cur, [asking.id]: reason }));
+            decide(asking, 'rejected', reason);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </section>
   );
 }

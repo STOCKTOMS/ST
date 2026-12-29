@@ -358,6 +358,22 @@ describe('StoreIssuePage: ไม่อนุมัติจ่ายของ', 
   });
 });
 
+describe('StoreIssuePage: ไม่อนุมัติบนมือถือ', () => {
+  afterEach(() => { delete window.matchMedia; });
+
+  it('เปิดแผงเหตุผลแม้ยังไม่พิมพ์ และยืนยันครั้งเดียวโดยไม่มีกล่องของเบราว์เซอร์', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    mocks.tables.stock_request_items = ok([{ ...ITEMS[0], quantity_issued: 0 }]);
+    await openPanel();
+        clickReject();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'สินค้าไม่พอ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันไม่อนุมัติ' }));
+    await vi.waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('reject_stock_request_issue', { p_request_id: 'a', p_reason: 'สินค้าไม่พอ' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe('StoreIssuePage: สแกนหารายการ', () => {
   // jsdom ไม่มีกล้อง จึงส่งรหัสผ่านช่องพิมพ์ในหน้าต่างสแกน
   const scan = (code) => {

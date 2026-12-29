@@ -1,5 +1,7 @@
 import { matchesAllTerms } from '../../lib/stock/textSearch.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ReasonSheet from '../../components/common/ReasonSheet.jsx';
+import { isPhone } from '../../lib/core/isPhone.js';
 import { supabase } from '../../lib/core/supabase.js';
 import { clickable } from '../../lib/core/clickable.js';
 import { RECENT_RETURN_COLORS, RECENT_RETURN_LABELS } from '../../lib/core/constants.js';
@@ -25,6 +27,7 @@ export default function ReturnApprovalSection({ search = '', refreshKey = 0, onC
   const [details, setDetails] = useState({});
   const [detailLoadingId, setDetailLoadingId] = useState('');
   const [comments, setComments] = useState({});
+  const [asking, setAsking] = useState(null); // มือถือ: ใบที่กำลังกรอกเหตุผลไม่อนุมัติ
   const [busyId, setBusyId] = useState('');
   const busyRef = useRef(false);
 
@@ -66,9 +69,10 @@ export default function ReturnApprovalSection({ search = '', refreshKey = 0, onC
     }
   };
 
-  const decide = async (row, action) => {
+  const decide = async (row, action, sheetReason) => {
     if (busyRef.current) return;
-    const comment = (comments[row.id] || '').trim();
+    const comment = (sheetReason ?? comments[row.id] ?? '').trim();
+    if (action === 'rejected' && sheetReason === undefined && isPhone()) { setAsking(row); return; }
     if (action === 'rejected' && !comment) {
       setError('กรุณาระบุเหตุผลที่ไม่อนุมัติ');
       return;
@@ -77,7 +81,8 @@ export default function ReturnApprovalSection({ search = '', refreshKey = 0, onC
     const text = action === 'approved'
       ? `ยืนยันอนุมัติใบคืนของ ${no} ?\n\nอนุมัติแล้วจะส่งต่อให้คลัง (ผู้รับคืน) ตรวจรับ สต็อกยังไม่เพิ่มจนกว่าคลังจะตรวจรับ`
       : `ยืนยันไม่อนุมัติใบคืนของ ${no} ?\n\nเหตุผล: ${comment}`;
-    if (!window.confirm(text)) return;
+    // แผงมือถือเป็นการยืนยันแล้ว ไม่ต้องถามซ้ำ
+    if (sheetReason === undefined && !window.confirm(text)) return;
 
     busyRef.current = true;
     setBusyId(row.id);
@@ -213,6 +218,21 @@ export default function ReturnApprovalSection({ search = '', refreshKey = 0, onC
           </div>
         );
       })}
+      {asking && (
+        <ReasonSheet
+          title={`ไม่อนุมัติใบคืนของ ${asking.return_request_no || ''}`}
+          suggestions={['ข้อมูลไม่ครบ', 'จำนวนไม่ถูกต้อง', 'รายการวัสดุไม่ถูกต้อง']}
+          initialReason={comments[asking.id] || ''}
+          required
+          confirmLabel="ยืนยันไม่อนุมัติ"
+          onConfirm={(reason) => {
+            setAsking(null);
+            setComments((cur) => ({ ...cur, [asking.id]: reason }));
+            decide(asking, 'rejected', reason);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </section>
   );
 }

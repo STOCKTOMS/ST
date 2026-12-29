@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ReasonSheet from '../../components/common/ReasonSheet.jsx';
+import { isPhone } from '../../lib/core/isPhone.js';
 import { supabase } from '../../lib/core/supabase.js';
 import { ScanButton } from '../../components/stock/BarcodeScanner.jsx';
 import { clickable } from '../../lib/core/clickable.js';
@@ -43,6 +45,7 @@ function IssuePanel({ request, onDone, onCancel }) {
   const [balances, setBalances] = useState(new Map());
   const [qty, setQty] = useState({});
   const [note, setNote] = useState('');
+  const [asking, setAsking] = useState(false); // มือถือ: แผงกรอกเหตุผลไม่อนุมัติ
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -163,17 +166,20 @@ function IssuePanel({ request, onDone, onCancel }) {
   };
 
   // ไม่อนุมัติจ่ายของ: ต้องระบุเหตุผล แล้วปิดใบเบิกเป็น "ไม่อนุมัติ" และปล่อยยอดจอง (ไม่ตัดสต็อก)
-  const reject = async () => {
+  const reject = async (sheetReason) => {
     if (submittingRef.current) return;
     setError('');
-    const reason = note.trim();
-    if (!reason) { setError(`กรุณาระบุเหตุผลที่ไม่อนุมัติจ่ายของใบเบิก ${request.request_no || ''}`); return; }
+    const reason = (sheetReason ?? note).trim();
+    const useSheet = sheetReason === undefined && isPhone();
+    if (!reason && !useSheet) { setError(`กรุณาระบุเหตุผลที่ไม่อนุมัติจ่ายของใบเบิก ${request.request_no || ''}`); return; }
     if (items.some((item) => num(item.quantity_issued) > 0)) {
       setError('ใบเบิกนี้จ่ายวัสดุไปบางส่วนแล้ว ไม่สามารถไม่อนุมัติได้');
       return;
     }
+    if (useSheet) { setAsking(true); return; }
     const requestNo = request.request_no || String(request.id).slice(0, 8);
-    if (!window.confirm(`ยืนยันไม่อนุมัติจ่ายของใบเบิก ${requestNo} หรือไม่?\n\nเหตุผล: ${reason}\n(ระบบจะไม่ตัดสต็อก และปล่อยยอดจองของใบเบิกนี้)`)) return;
+    // แผงมือถือเป็นการยืนยันแล้ว ไม่ต้องถามซ้ำ
+    if (sheetReason === undefined && !window.confirm(`ยืนยันไม่อนุมัติจ่ายของใบเบิก ${requestNo} หรือไม่?\n\nเหตุผล: ${reason}\n(ระบบจะไม่ตัดสต็อก และปล่อยยอดจองของใบเบิกนี้)`)) return;
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -257,13 +263,25 @@ function IssuePanel({ request, onDone, onCancel }) {
         <button type="button" className="btn-action btn-approve" onClick={submit} disabled={submitting}>
           {submitting ? 'กำลังบันทึก...' : 'อนุมัติจ่ายของและตัดสต็อก'}
         </button>
-        <button type="button" className="btn-action btn-reject" onClick={reject} disabled={submitting}>
+        <button type="button" className="btn-action btn-reject" onClick={() => reject()} disabled={submitting}>
           {submitting ? 'กำลังบันทึก...' : 'ไม่อนุมัติจ่ายของ'}
         </button>
         <button type="button" className="btn-action btn-cancel" onClick={onCancel} disabled={submitting}>
           ยกเลิก
         </button>
       </div>
+      {asking && (
+        <ReasonSheet
+          title={`ไม่อนุมัติจ่ายของ ${request.request_no || ''}`}
+          message="ระบบจะไม่ตัดสต็อก และปล่อยยอดจองของใบเบิกนี้"
+          suggestions={['สินค้าไม่พอ', 'เลือกวัสดุไม่ถูกต้อง', 'ข้อมูลงานไม่ครบ']}
+          initialReason={note}
+          required
+          confirmLabel="ยืนยันไม่อนุมัติ"
+          onConfirm={(reason) => { setAsking(false); setNote(reason); reject(reason); }}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </div>
   );
 }
