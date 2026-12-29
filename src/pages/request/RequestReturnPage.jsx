@@ -5,6 +5,9 @@ import { clickable } from '../../lib/core/clickable.js';
 import PhotoAttach, { savePhotoLinks } from '../../components/request/PhotoAttach.jsx';
 import { PHOTO_ATTACH_ENABLED } from '../../lib/core/features.js';
 import { PHOTO_ATTACH_FAILED_NOTE, loadDraftPhotos, moveDraftPhotosToReturn, resolveReturnRefId, syncDraftPhotos } from '../../lib/stock/photoLinks.js';
+import { useIsMobile } from '../../components/layout/MobileMenu.jsx';
+import RestoredNotice from '../../components/request/RestoredNotice.jsx';
+import { readRequestAutosave, writeRequestAutosave } from '../../lib/stock/requestAutosave.js';
 
 // ใบเบิกที่คืนของได้ = จ่ายวัสดุแล้ว (ครบหรือบางส่วน) และยังคืนไม่ครบ
 const RETURNABLE_STATUSES = ['partially_issued', 'issued', 'partially_returned'];
@@ -149,7 +152,7 @@ async function dropFullyReturned(list) {
 }
 
 export default function RequestReturnPage({ canReturnForOthers = false, focus = null, onFocusHandled }) {
-  const [, setUserId] = useState('');
+  const [userId, setUserId] = useState('');
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -170,6 +173,13 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
   const [drafts, setDrafts] = useState([]);
   const [draftId, setDraftId] = useState('');
   const [draftBusy, setDraftBusy] = useState(false);
+  // มือถือ: เก็บใบคืนที่กรอกค้างไว้ในเครื่อง แล้วเปิดใบเดิมให้เมื่อกลับมา
+  const mobile = useIsMobile();
+  const [restored, setRestored] = useState(false);
+  const restoreTriedRef = useRef(false);
+  const clearAutosave = () => {
+    if (mobile && userId) writeRequestAutosave(userId, { items: [] }, Date.now(), 'return');
+  };
 
   // ---------- โหลดผู้ใช้ + ใบเบิกที่คืนของได้ ----------
   useEffect(() => {
@@ -327,6 +337,8 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
   }, []);
 
   function selectRequest(requestId) {
+    setRestored(false);
+    if (!requestId) clearAutosave(); // กดกลับ (ยืนยันทิ้งข้อมูลแล้ว)
     setSelectedId(requestId);
     setReason('');
     setPageMessage('');
@@ -341,6 +353,41 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       setRows([]);
       setQuantities({});
     }
+  }
+
+  // ---------- เก็บ / กู้ข้อมูลที่กรอกค้าง (มือถือ) ----------
+  useEffect(() => {
+    if (!mobile || !userId || loading || restoreTriedRef.current) return;
+    restoreTriedRef.current = true;
+    if (focus || selectedId) return; // เปิดฉบับร่างหรือเลือกใบอยู่แล้ว
+    const saved = readRequestAutosave(userId, Date.now(), 'return');
+    if (!saved || !requests.some((request) => request.id === saved.requestId)) return;
+    selectRequest(saved.requestId);
+    setReason(saved.reason || '');
+    setQuantities(Object.fromEntries(saved.items.map((row) => [row.rowId, row.quantity])));
+    setDirty(true);
+    setRestored(true);
+    // เรียกครั้งเดียวหลังโหลดรายการเสร็จ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobile, userId, loading, requests]);
+
+  useEffect(() => {
+    if (!mobile || !userId || !selectedId || draftId || !dirty) return;
+    writeRequestAutosave(userId, {
+      requestId: selectedId,
+      reason,
+      items: Object.entries(quantities).filter(([, quantity]) => quantity).map(([rowId, quantity]) => ({ rowId, quantity })),
+    }, Date.now(), 'return');
+  }, [mobile, userId, selectedId, draftId, dirty, reason, quantities]);
+
+  function discardRestored() {
+    if (!window.confirm('ล้างข้อมูลที่กรอกค้างไว้ทั้งหมดหรือไม่?')) return;
+    setReason('');
+    setQuantities({});
+    setPhotos([]);
+    setDirty(false);
+    setRestored(false);
+    clearAutosave();
   }
 
   // ---------- ฉบับร่างใบคืนของ ----------
@@ -381,6 +428,8 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       const savedId = typeof data === 'string' ? data : '';
       setDraftId(savedId);
       setDirty(false);
+      setRestored(false);
+      clearAutosave();
       let photoNote = '';
       if (PHOTO_ATTACH_ENABLED && savedId && (photos.length > 0 || draftId)) {
         try {
@@ -401,6 +450,8 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
   }
 
   function editDraft(draft) {
+    setRestored(false);
+    clearAutosave(); // ฉบับร่างอยู่บนเซิร์ฟเวอร์แล้ว ไม่เก็บซ้ำในเครื่อง
     setPageError('');
     setPageMessage('');
     setDraftId(draft.id);
@@ -469,7 +520,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       editDraft(draft);
       setPendingDraftFocus('');
     }
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drafts, pendingDraftFocus]);
 
   async function submitDraft(draft) {
@@ -621,6 +672,8 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
       setPhotos([]);
       setQuantities({});
       setDirty(false);
+      setRestored(false);
+      clearAutosave();
       if (draftId) {
         // ส่งจริงจากฟอร์มที่โหลดมาจากฉบับร่าง: ลบฉบับร่างนั้นทิ้ง
         await supabase.rpc('delete_return_draft', { p_draft_id: draftId });
@@ -717,6 +770,7 @@ export default function RequestReturnPage({ canReturnForOthers = false, focus = 
         </section>
 
         {pageMessage && <p className="success-message" role="status">{pageMessage}</p>}
+        {restored && <RestoredNotice onDiscard={discardRestored} disabled={submitting} />}
         {pageError && (itemsLoading || returnableRows.length === 0) && <p className="error-message" role="alert">{pageError}</p>}
 
         {drafts.length > 0 && (

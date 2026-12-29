@@ -42,3 +42,25 @@ it('ถามยืนยันก่อนกลับเมื่อกรอ�
   expect(confirm).toHaveBeenCalled();
   expect(screen.getByLabelText('จำนวนคืน ลูกปืน')).toBeTruthy();
 });
+
+it('มือถือ: เปิดหน้าใหม่แล้วกลับมาที่ใบเดิมพร้อมจำนวนและเหตุผล ; กดเริ่มใบใหม่แล้วลบ', async () => {
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  const KEY = 'toms_return_autosave:u1';
+  try {
+    fireEvent.click(await open());
+    fireEvent.change(screen.getByLabelText(/เหตุผลในการคืน/), { target: { value: 'ใช้ไม่หมด' } });
+    expect(JSON.parse(window.localStorage.getItem(KEY))).toMatchObject({ requestId: 'a', reason: 'ใช้ไม่หมด' });
+    cleanup();
+    render(<RequestReturnPage />);
+    const discard = await screen.findByRole('button', { name: 'เริ่มใบใหม่' });
+    expect((await screen.findByLabelText('จำนวนคืน ลูกปืน')).value).toBe('4');
+    expect(screen.getByLabelText(/เหตุผลในการคืน/).value).toBe('ใช้ไม่หมด');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(discard);
+    expect(screen.getByLabelText('จำนวนคืน ลูกปืน').value).toBe('');
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  } finally {
+    delete window.matchMedia;
+    window.localStorage.clear();
+  }
+});

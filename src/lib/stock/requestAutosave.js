@@ -1,7 +1,7 @@
 // เก็บแบบฟอร์มใบเบิก / ใบคืนของเปล่าที่ยังไม่ส่งไว้ในเครื่อง (ใช้บนมือถือ) กันข้อมูลหายเมื่อเบราว์เซอร์โหลดหน้าใหม่
 // แยกตามผู้ใช้ และทิ้งเองเมื่อเก่าเกิน 3 วัน ; อ่าน/เขียนไม่ได้ (เช่น โหมดส่วนตัว) ก็ทำงานต่อได้ตามปกติ
 export const AUTOSAVE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
-// kind: 'req' = ใบเบิก, 'blank' = ใบคืนของเปล่า
+// kind: 'req' = ใบเบิก, 'blank' = ใบคืนของเปล่า, 'return' = ใบคืนของอ้างอิงใบเบิก
 const keyOf = (userId, kind) => `toms_${kind}_autosave:${userId}`;
 const TEXT_FIELDS = ['jobName', 'jobNo', 'customerName', 'otherReason', 'reason'];
 
